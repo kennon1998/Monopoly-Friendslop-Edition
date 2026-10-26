@@ -41,3 +41,4 @@ Private learning project (never released): a 1:1 clone of Monopoly, US standard 
 - Money is an integer; the bank never runs out of money; houses (32) and hotels (12) are limited.
 - Card decks are queues: shuffle once, drawn cards go to the bottom, Get Out of Jail Free is held out until used.
 - Every change gets an entry in `CHANGELOG.md` (newest first, dated) and is committed and pushed to `main` on GitHub (`kennon1998/Monopoly-Friendslop-Edition`) along with the change.
+- The project enters Play mode without a domain reload (Editor Settings), so statics survive between Play sessions while objects created at runtime are destroyed when Play stops. Any static cache of a Unity object (fonts, textures, materials) must use HideAndDontSave and re-create itself when it compares equal to null.

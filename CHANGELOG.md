@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Text looked right only on the first Play
+
+### Fixed
+- **Small, blurry text and plain panels from the second Play onward.** The project enters Play mode without a domain reload, so the game kept its UI font (Segoe UI) and gradient textures in static fields between Play sessions, but Unity destroys runtime objects when Play stops. From the second Play on, the text fell back to Unity's small default font. The font is now kept alive across sessions (HideAndDontSave) and both it and the gradient textures are remade if they were destroyed.
+
 ## 2026-10-26: Bigger money animation
 
 ### Changed

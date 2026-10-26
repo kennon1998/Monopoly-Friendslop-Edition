@@ -79,7 +79,8 @@ namespace Monopoly.Game
         /// <summary>A vertical gradient from <paramref name="top"/> to <paramref name="bottom"/>, with rounded corners.</summary>
         public static void Gradient(Rect r, Color top, Color bottom, float radius = 0f)
         {
-            if (!gradients.TryGetValue((top, bottom), out var t))
+            // "t == null" also catches a texture Unity destroyed between Play sessions (see UiFont).
+            if (!gradients.TryGetValue((top, bottom), out var t) || t == null)
             {
                 t = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
                 for (int y = 0; y < 32; y++) t.SetPixel(0, y, Color.Lerp(bottom, top, y / 31f));
@@ -150,23 +151,27 @@ namespace Monopoly.Game
         }
 
         static Font font;
-        static bool fontLooked;
+        static bool fontFailed;
 
-        /// <summary>A rounder, cleaner UI font than the default (Segoe UI on Windows), or null to keep the default.</summary>
+        /// <summary>
+        /// A rounder, cleaner UI font than the default (Segoe UI on Windows), or null to keep the default. The project
+        /// enters Play mode without a domain reload, so statics outlive Play sessions while Unity destroys objects made
+        /// at runtime when Play stops: the font is kept alive with HideAndDontSave and remade if it was destroyed anyway.
+        /// </summary>
         public static Font UiFont
         {
             get
             {
-                if (!fontLooked)
+                if (font == null && !fontFailed)
                 {
-                    fontLooked = true;
                     try
                     {
                         font = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Semibold", "Segoe UI", "Arial" }, 16);
+                        if (font != null) font.hideFlags = HideFlags.HideAndDontSave;
                     }
                     catch (System.Exception)
                     {
-                        font = null;
+                        fontFailed = true;
                     }
                 }
                 return font;
