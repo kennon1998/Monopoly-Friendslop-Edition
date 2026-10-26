@@ -4,7 +4,7 @@ Open work, deliberate skips, and the drop-in points for assets that are still be
 
 ## Sounds (drop-in)
 
-Put audio files in `Assets/Resources/Audio/Sfx/` with these exact names (any format Unity imports: `.wav`, `.ogg`, `.mp3`). A missing file is skipped silently, so add them one at a time. Everything follows the Effects volume setting (`Sfx.cs`).
+The five dice and token sounds (`dice_shake`, `dice_throw`, `dice_bounce`, `token_step`, `token_land`) exist already: synthesized by `Tools~/SfxGen` (`dotnet run -- <Sfx folder>` rebuilds them). Replace any of them with a real recording of the same name. Put the rest of the audio files in `Assets/Resources/Audio/Sfx/` with these exact names (any format Unity imports: `.wav`, `.ogg`, `.mp3`). A missing file is skipped silently, so add them one at a time. Everything follows the Effects volume setting (`Sfx.cs`).
 
 | File name | Plays when | Notes |
 |---|---|---|

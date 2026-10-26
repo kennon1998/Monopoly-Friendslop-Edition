@@ -120,3 +120,7 @@ InitTestScene*.unity*
 # Unity crash-recovery scene backups
 /[Aa]ssets/_Recovery/
 /[Aa]ssets/_Recovery.meta
+
+# Sound generator build output
+/Tools~/*/bin/
+/Tools~/*/obj/

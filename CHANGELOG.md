@@ -2,6 +2,13 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Dice and token sounds
+
+### Added
+- **Dice sounds:** a rattle that loops while you hold to roll, a soft whoosh on release, and a wooden clack on each bounce. The clacks get quieter bounce by bounce and vary in pitch.
+- **Token sounds (subtle):** a quiet tap for each space a piece hops, and a soft low thud when it stops.
+- All five are synthesized WAVs in `Resources/Audio/Sfx/`, made by `Tools~/SfxGen` (`dotnet run -- <Sfx folder>` rebuilds them). A real recording with the same name can replace any of them.
+
 ## 2026-10-26: Property popup on player cards
 
 ### Added
