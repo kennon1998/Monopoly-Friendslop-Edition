@@ -79,7 +79,7 @@ namespace Monopoly.Game
         /// <summary>A vertical gradient from <paramref name="top"/> to <paramref name="bottom"/>, with rounded corners.</summary>
         public static void Gradient(Rect r, Color top, Color bottom, float radius = 0f)
         {
-            // "t == null" also catches a texture Unity destroyed between Play sessions (see UiFont).
+            // "t == null" also catches a texture Unity destroyed when a Play session ended (Play mode has no domain reload).
             if (!gradients.TryGetValue((top, bottom), out var t) || t == null)
             {
                 t = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
@@ -148,34 +148,6 @@ namespace Monopoly.Game
             Fill(Inset(r, 1.5f), new Color(1f, 1f, 1f, 0.12f), height / 2f - 1.5f);
             GUI.Label(r, key, style);
             return r.width;
-        }
-
-        static Font font;
-        static bool fontFailed;
-
-        /// <summary>
-        /// A rounder, cleaner UI font than the default (Segoe UI on Windows), or null to keep the default. The project
-        /// enters Play mode without a domain reload, so statics outlive Play sessions while Unity destroys objects made
-        /// at runtime when Play stops: the font is kept alive with HideAndDontSave and remade if it was destroyed anyway.
-        /// </summary>
-        public static Font UiFont
-        {
-            get
-            {
-                if (font == null && !fontFailed)
-                {
-                    try
-                    {
-                        font = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Semibold", "Segoe UI", "Arial" }, 16);
-                        if (font != null) font.hideFlags = HideFlags.HideAndDontSave;
-                    }
-                    catch (System.Exception)
-                    {
-                        fontFailed = true;
-                    }
-                }
-                return font;
-            }
         }
 
         public static Texture2D Solid(Color c)

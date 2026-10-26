@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Broken text styles fixed
+
+### Fixed
+- **Tiny gray text stuck in the top-left of buttons and labels** (main menu and in game). The UI font was loaded from Windows (Segoe UI), but Unity 6's text system can't use fonts loaded that way ("Unable to load font face"). Each label that used it lost its whole style: size, alignment and color. The game uses Unity's built-in font again. The previous entry's font change didn't fix this; the gradient part of it stays.
+
 ## 2026-10-26: Text looked right only on the first Play
 
 ### Fixed

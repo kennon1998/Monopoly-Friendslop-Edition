@@ -414,7 +414,7 @@ namespace Monopoly.Game
         void EnsureStyles()
         {
             if (label != null) return;
-            label = new GUIStyle(GUI.skin.label) { font = UiFont, fontSize = 18, wordWrap = true, alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
+            label = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
             small = new GUIStyle(label) { fontSize = 14 };
             center = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
             title = new GUIStyle(label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };

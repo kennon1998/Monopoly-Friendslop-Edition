@@ -1357,7 +1357,7 @@ namespace Monopoly.Game
         void EnsureStyles()
         {
             if (label != null) return;
-            label = new GUIStyle(GUI.skin.label) { font = UiFont, fontSize = 17, wordWrap = true, normal = { textColor = Color.white } };
+            label = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, normal = { textColor = Color.white } };
             bold = new GUIStyle(label) { fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
             small = new GUIStyle(label) { fontSize = 14 };
             header = new GUIStyle(label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false };
@@ -1366,7 +1366,7 @@ namespace Monopoly.Game
             centered = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
             dialogTitle = new GUIStyle(header) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
 
-            button = new GUIStyle(GUI.skin.button) { font = UiFont, fontSize = 16, fontStyle = FontStyle.Bold };
+            button = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold };
             button.normal.background = Solid(new Color(0.12f, 0.40f, 0.26f));
             button.hover.background = Solid(new Color(0.20f, 0.52f, 0.35f));
             button.active.background = Solid(new Color(0.08f, 0.30f, 0.19f));
@@ -1389,7 +1389,6 @@ namespace Monopoly.Game
             deedRowRight = new GUIStyle(deedRow) { alignment = TextAnchor.MiddleRight };
             keyPill = new GUIStyle(small) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             promptText = new GUIStyle(label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false };
-            field.font = UiFont;
             iconText = new GUIStyle(small) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             cardTitle = new GUIStyle(header) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
             cardText = new GUIStyle(label) { fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = ink } };
