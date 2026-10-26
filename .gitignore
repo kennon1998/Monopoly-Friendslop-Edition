@@ -124,3 +124,4 @@ InitTestScene*.unity*
 # Sound generator build output
 /Tools~/*/bin/
 /Tools~/*/obj/
+!/Tools~/SfxGen/SfxGen.csproj
