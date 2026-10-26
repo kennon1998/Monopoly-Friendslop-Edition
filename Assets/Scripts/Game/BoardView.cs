@@ -20,7 +20,6 @@ namespace Monopoly.Game
             new Color(0.95f, 0.80f, 0.10f), new Color(0.60f, 0.30f, 0.85f), new Color(0.98f, 0.50f, 0.10f),
         };
 
-        static readonly string[] TokenParts = { "Top Hat", "Thimble", "Iron", "Wheel Barrow" };
 
         /// <summary>Pip positions per face value, in face coordinates from -1 to 1.</summary>
         internal static readonly Vector2[][] Pips =
@@ -87,8 +86,19 @@ namespace Monopoly.Game
         public int PlayedTotal { get; private set; }
         const int LogLength = 60;
 
+        /// <summary>Events played only for show (the turn order throws), which the log already has.</summary>
+        readonly HashSet<GameEvent> unlogged = new HashSet<GameEvent>();
+
+        /// <summary>Plays an animation for an event without adding it to the log, e.g. a turn order throw.</summary>
+        public void PlayUnlogged(GameEvent e)
+        {
+            unlogged.Add(e);
+            Play(new[] { e });
+        }
+
         void Log(GameEvent e)
         {
+            if (unlogged.Remove(e)) return;
             Played.Add(e.ToString());
             if (Played.Count > LogLength) Played.RemoveAt(0);
             PlayedTotal++;
@@ -129,7 +139,7 @@ namespace Monopoly.Game
             city.Build(kit, D, root, () => Speed);
             BuildTokens();
             BuildDice();
-            StartCoroutine(BuildTokenIcons());
+            BuildTokenIcons();
 
             director = gameObject.AddComponent<CameraDirector>();
             director.Init(cam);
@@ -932,87 +942,21 @@ namespace Monopoly.Game
             }
         }
 
-        Material tokenMetal, guyMaterial;
-
-        GameObject MakeTokenModel(int player, float size)
-        {
-            if (tokenMetal == null)
-            {
-                tokenMetal = kit.Lit(new Color(0.80f, 0.80f, 0.83f), 0.85f, 0.65f);
-                guyMaterial = kit.Lit(Color.white, 0f, 0.3f, Resources.Load<Texture2D>("Art/MonopolyGuy/tex_6"));
-            }
-            int token = S.Players[player].Token;
-            GameObject model = null;
-            if (token < TokenParts.Length) model = kit.Part(TokenParts[token], size, tokenMetal);
-            else if (token == TokenParts.Length) model = kit.Model("Art/MonopolyGuy/Monopoly Guy", size * 1.2f, guyMaterial);
-            if (model == null)
-            {
-                model = Pawn(PlayerColors[player]);
-                model.transform.localScale = Vector3.one * (size / TokenSize);
-            }
-            return model;
-        }
+        GameObject MakeTokenModel(int player, float size) => TokenStudio.Make(kit, S.Players[player].Token, PlayerColors[player], size);
 
         /// <summary>
-        /// Renders each token once into <see cref="TokenIcons"/> for the player cards, using a small orthographic
-        /// camera far below the table so the main camera never sees the studio.
+        /// Renders each player's token, plus Mr. Monopoly for the dialogs, once into <see cref="TokenIcons"/> for the
+        /// interface, in a studio far below the table so the main camera never sees it.
         /// </summary>
-        IEnumerator BuildTokenIcons()
+        void BuildTokenIcons()
         {
-            int count = S.Players.Count, slots = IconSlots;
             var studio = new GameObject("Token Studio").transform;
             studio.SetParent(root, false);
             studio.position = new Vector3(0f, -60f, 0f);
-            for (int i = 0; i < count; i++)
-            {
-                var model = MakeTokenModel(i, 0.8f);
-                model.transform.SetParent(studio, false);
-                model.transform.localPosition = new Vector3(i + 0.5f, 0f, 0f);
-                model.transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
-            }
-            // The last slot is Mr. Monopoly, presenting cards and bills in the dialogs.
-            var presenter = kit.Model("Art/MonopolyGuy/Monopoly Guy", 0.9f, guyMaterial);
-            if (presenter != null)
-            {
-                presenter.transform.SetParent(studio, false);
-                presenter.transform.localPosition = new Vector3(count + 0.5f, 0f, 0f);
-                presenter.transform.localRotation = Quaternion.Euler(0f, 200f, 0f);
-            }
-
-            TokenIcons = new RenderTexture(192 * slots, 192, 16, RenderTextureFormat.ARGB32) { name = "Token Icons", antiAliasing = 4 };
-            var cameraObject = new GameObject("Token Camera");
-            cameraObject.transform.SetParent(studio, false);
-            cameraObject.transform.localPosition = new Vector3(slots / 2f, 0.42f + 4f * Mathf.Tan(12f * Mathf.Deg2Rad), -4f);
-            cameraObject.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
-            var studioCamera = cameraObject.AddComponent<Camera>();
-            studioCamera.orthographic = true;
-            studioCamera.orthographicSize = 0.5f;
-            studioCamera.clearFlags = CameraClearFlags.SolidColor;
-            studioCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            studioCamera.allowHDR = false;
-            studioCamera.allowMSAA = false;
-            studioCamera.nearClipPlane = 0.1f;
-            studioCamera.farClipPlane = 10f;
-            studioCamera.depth = -10f;
-            studioCamera.targetTexture = TokenIcons;
-
-            yield return null;
-            yield return null;
-            studioCamera.enabled = false;
-            studio.gameObject.SetActive(false);
-        }
-
-        GameObject Pawn(Color color)
-        {
-            var pawn = new GameObject("Pawn");
-            var m = kit.Lit(color, 0.1f, 0.6f);
-            var body = kit.Primitive(PrimitiveType.Cylinder, m, pawn.transform);
-            body.transform.localScale = new Vector3(0.18f, 0.12f, 0.18f);
-            body.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-            var head = kit.Primitive(PrimitiveType.Sphere, m, pawn.transform);
-            head.transform.localScale = Vector3.one * 0.16f;
-            head.transform.localPosition = new Vector3(0f, 0.3f, 0f);
-            return pawn;
+            var slots = new List<(GameObject, float)>();
+            for (int i = 0; i < S.Players.Count; i++) slots.Add((MakeTokenModel(i, 0.8f), 30f));
+            slots.Add((kit.Model(TokenStudio.GuyModel, 0.9f, TokenStudio.GuyMaterial(kit)), 200f));
+            TokenIcons = TokenStudio.Render(this, studio, slots);
         }
 
         void BuildDice()

@@ -2,6 +2,19 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Roll for turn order, token pictures in the lobby, auction fix
+
+### Added
+- **Roll for turn order at the start of a match.** Before the Turn Order list, each player in turn gets a "Roll for turn order" dialog and holds Space (or the strip) to throw. The dice land on the rolls the engine made for the order, and ties roll again ("Tie! Roll again"). A "Roll for Turn Order" panel shows everyone's result as they roll and highlights who is up. Enter skips to the results.
+  - Online, each player throws their own dice; other players' throws play by themselves on every screen.
+- **Token pictures in the lobby.** Each player row shows a picture of their piece, and yours pops in with a bounce as you step through the tokens with < and >.
+
+### Changed
+- Token models and their pictures are built by the new `TokenStudio`, shared by the board and the lobby.
+
+### Fixed
+- **The auction's Pass button stuck out of its row.** The bid buttons and Pass now share the row's width evenly, and the auction dialog is a little wider.
+
 ## 2026-10-26: Dice and token sounds
 
 ### Added

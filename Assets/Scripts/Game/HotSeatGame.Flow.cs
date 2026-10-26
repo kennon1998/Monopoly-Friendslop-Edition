@@ -51,16 +51,38 @@ namespace Monopoly.Game
 
         bool introActive;
         float introStart;
-        /// <summary>Each player's opening roll for turn order, shown in the intro.</summary>
+        /// <summary>Each player's opening roll for turn order so far, shown in the intro.</summary>
         readonly Dictionary<int, int> openingRolls = new Dictionary<int, int>();
+
+        /// <summary>
+        /// The turn order rolls the engine made when the game was created (ties roll again), thrown one at a time at
+        /// the start: in hot seat each player holds to roll, online other players' throws play by themselves.
+        /// </summary>
+        readonly List<GameEvent> orderRolls = new List<GameEvent>();
+        /// <summary>The roll waiting to be thrown; equal to the count once all are done.</summary>
+        int orderStep;
+        /// <summary>The current roll's dice are in the air.</summary>
+        bool orderThrown;
+        /// <summary>When a throw for a player this screen doesn't control plays by itself.</summary>
+        float orderAutoAt;
+
+        bool RollingForOrder => introActive && orderStep < orderRolls.Count;
+        int OrderRoller => orderRolls[orderStep].Player;
+        bool CanRollForOrder => RollingForOrder && !orderThrown && view != null && !view.Busy && !Paused && Mine(OrderRoller);
+        /// <summary>The current roller already rolled once: a tie, rolling again.</summary>
+        bool OrderReroll => RollingForOrder && orderRolls.Take(orderStep).Any(e => e.Player == OrderRoller);
 
         void BeginFlow()
         {
             introActive = true;
             introStart = Time.time;
             openingRolls.Clear();
+            orderRolls.Clear();
             foreach (var e in S.Log)
-                if (e.Type == Monopoly.Core.EventType.TurnOrderRoll) openingRolls[e.Player] = e.Amount;
+                if (e.Type == Monopoly.Core.EventType.TurnOrderRoll) orderRolls.Add(e);
+            orderStep = 0;
+            orderThrown = false;
+            orderAutoAt = Time.time + 1f;
             shownCash = S.Players.Select(p => (float)p.Cash).ToArray();
             cashTarget = S.Players.Select(p => p.Cash).ToArray();
             flights.Clear();
@@ -73,8 +95,9 @@ namespace Monopoly.Game
         void UpdateFlow()
         {
             var kb = Keyboard.current;
-            if (introActive && (Time.time - introStart > 9f || (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))))
-                EndIntro();
+            bool enter = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+            if (RollingForOrder) UpdateOrderRolls(enter);
+            else if (introActive && (Time.time - introStart > 9f || enter)) EndIntro();
             if (showTrade && kb != null && kb.escapeKey.wasPressedThisFrame) showTrade = false;
             UpdateAuctionTimer();
             UpdateCash();
@@ -86,6 +109,113 @@ namespace Monopoly.Game
             view.FocusTile(S.Player(S.CurrentPlayer).Position);
         }
 
+        // ---- rolling for turn order ----
+
+        /// <summary>Waits for each throw to land, records it, and moves on; Enter skips to the results.</summary>
+        void UpdateOrderRolls(bool enter)
+        {
+            if (enter)
+            {
+                if (view.Busy) view.SkipAll();
+                while (orderStep < orderRolls.Count) RecordOrderRoll();
+                FinishOrderRolls();
+                return;
+            }
+            if (orderThrown)
+            {
+                if (view.Busy) return;
+                RecordOrderRoll();
+                if (orderStep >= orderRolls.Count) FinishOrderRolls();
+                else orderAutoAt = Time.time + 0.8f;
+                return;
+            }
+            if (!Mine(OrderRoller) && !view.Busy && !Paused && Time.time >= orderAutoAt) ThrowOrderRoll();
+        }
+
+        /// <summary>Throws the dice for the current turn order roll; they land on the values the engine rolled.</summary>
+        void ThrowOrderRoll()
+        {
+            if (!RollingForOrder || orderThrown) return;
+            var roll = orderRolls[orderStep];
+            orderThrown = true;
+            view.PlayUnlogged(new GameEvent { Type = Monopoly.Core.EventType.DiceRolled, Player = roll.Player, Dice = roll.Dice, Amount = roll.Amount });
+        }
+
+        void RecordOrderRoll()
+        {
+            var roll = orderRolls[orderStep];
+            openingRolls[roll.Player] = roll.Amount;
+            orderStep++;
+            orderThrown = false;
+        }
+
+        void FinishOrderRolls()
+        {
+            orderThrown = false;
+            introStart = Time.time;
+            // Back to the tokens on GO for the turn order list and its numbered pins.
+            view.FocusTile(S.Player(S.CurrentPlayer).Position);
+        }
+
+        /// <summary>
+        /// The left panel while players roll for turn order: everyone in seat order with their roll so far, the
+        /// current roller highlighted.
+        /// </summary>
+        void DrawOrderPanel()
+        {
+            var players = S.Players;
+            var r = new Rect(40f, 110f, 400f, 92f + players.Count * 54f);
+            Shadow(r, 14f);
+            GlassRim(r, 14f);
+            Gradient(r, new Color(1f, 1f, 0.99f, 0.98f), new Color(0.90f, 0.91f, 0.89f, 0.98f), 14f);
+            var pill = new Rect(r.center.x - 140f, r.y - 18f, 280f, 40f);
+            GlassRim(pill, 20f, 3f);
+            Gradient(pill, new Color(0.80f, 0.68f, 0.24f), new Color(0.56f, 0.45f, 0.12f), 20f);
+            ShadowLabel(pill, "Roll for Turn Order", Style(dialogTitle, 21));
+
+            int roller = OrderRoller;
+            for (int n = 0; n < players.Count; n++)
+            {
+                var p = players[n];
+                var color = BoardView.PlayerColors[p.Id];
+                var row = new Rect(r.x + 16f, r.y + 36f + n * 54f, r.width - 32f, 46f);
+                bool current = p.Id == roller;
+                if (current) Fill(Inset(row, -4f), Gold, 27f);
+                Fill(Inset(row, -2f), new Color(1f, 1f, 1f, 0.9f), 25f);
+                Gradient(row, Color.Lerp(color, Color.white, 0.25f), Color.Lerp(color, Color.black, 0.12f), 23f);
+                var disc = new Rect(row.x + 2f, row.y + 2f, 42f, 42f);
+                Fill(disc, new Color(0.96f, 0.96f, 0.96f), 21f);
+                TokenIcon(Inset(disc, -4f), p.Id);
+                ShadowLabel(new Rect(row.x + 54f, row.y, row.width - 170f, row.height), p.Name, Style(bold, 20, TextAnchor.MiddleLeft), 0.35f);
+                string result = current ? (orderThrown ? "Rolling..." : OrderReroll ? "Tie! Again" : "Up next")
+                    : openingRolls.TryGetValue(p.Id, out int roll) ? roll.ToString() : "-";
+                int size = openingRolls.ContainsKey(p.Id) && !current ? 26 : 15;
+                ShadowLabel(new Rect(row.xMax - 116f, row.y, 104f, row.height), result, Style(bold, size, TextAnchor.MiddleRight), 0.35f);
+            }
+        }
+
+        /// <summary>The roller's dialog: hold to throw for turn order (or a waiting strip when it is someone else's online).</summary>
+        void DrawOrderRollDialog()
+        {
+            if (orderThrown) return;
+            int pid = OrderRoller;
+            if (!Mine(pid))
+            {
+                DrawWaiting(pid);
+                return;
+            }
+            var p = S.Player(pid);
+            var r = DialogRect(440f, 280f);
+            if (rollCharge <= 0f)
+            {
+                DialogFrame(r, pid, p.Name);
+                DrawDie(new Rect(r.center.x - 70f, r.y + 72f, 64f, 64f), 6, -10f);
+                DrawDie(new Rect(r.center.x + 4f, r.y + 78f, 64f, 64f), 5, 12f);
+                ShadowLabel(new Rect(r.x, r.y + 152f, r.width, 34f), OrderReroll ? "Tie! Roll again" : "Roll for turn order", Style(dialogTitle, 26));
+            }
+            RollStrip(StripRect(r), "Hold to roll", CanRollForOrder);
+        }
+
         // ---- turn order intro ----
 
         /// <summary>
@@ -94,6 +224,11 @@ namespace Monopoly.Game
         /// </summary>
         void DrawIntro()
         {
+            if (RollingForOrder)
+            {
+                DrawOrderRollDialog();
+                return;
+            }
             var order = S.TurnOrder;
             var r = new Rect(40f, 110f, 400f, 92f + order.Count * 54f);
             Shadow(r, 14f);

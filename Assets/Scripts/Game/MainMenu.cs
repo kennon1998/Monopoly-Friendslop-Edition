@@ -259,14 +259,16 @@ namespace Monopoly.Game
                         net.SetProfile(playerName, -1);
                     }
                     if (GUI.Button(new Rect(row.x + 310f, row.y + 10f, 34f, 34f), "<")) net.SetProfile(playerName, NextToken(p.Token, -1));
-                    GUI.Label(new Rect(row.x + 344f, row.y, 170f, row.height), HotSeatGame.TokenName(p.Token), Style(center, font: FontStyle.Bold));
+                    TokenPicture(new Rect(row.x + 350f, row.y + 2f, 50f, 50f), p.Token, true);
+                    GUI.Label(new Rect(row.x + 402f, row.y, 112f, row.height), HotSeatGame.TokenName(p.Token), Style(center, 16, font: FontStyle.Bold));
                     if (GUI.Button(new Rect(row.x + 514f, row.y + 10f, 34f, 34f), ">")) net.SetProfile(playerName, NextToken(p.Token, 1));
                     GUI.Label(new Rect(row.xMax - 90f, row.y, 80f, row.height), "(you)", Style(small, align: TextAnchor.MiddleRight, color: Gold));
                 }
                 else
                 {
                     GUI.Label(new Rect(row.x + 60f, row.y, 260f, row.height), p.Name, Style(label, 20, font: FontStyle.Bold));
-                    GUI.Label(new Rect(row.x + 344f, row.y, 170f, row.height), HotSeatGame.TokenName(p.Token), center);
+                    TokenPicture(new Rect(row.x + 350f, row.y + 2f, 50f, 50f), p.Token, false);
+                    GUI.Label(new Rect(row.x + 402f, row.y, 112f, row.height), HotSeatGame.TokenName(p.Token), Style(center, 16));
                     if (seat == 0) GUI.Label(new Rect(row.xMax - 90f, row.y, 80f, row.height), "host", Style(small, align: TextAnchor.MiddleRight));
                 }
             }
@@ -282,6 +284,51 @@ namespace Monopoly.Game
                 if (!ready) GUI.Label(new Rect(bottom.x + 170f, bottom.y, bottom.width - 440f, bottom.height), "Need at least 2 players", Style(small, align: TextAnchor.MiddleCenter));
             }
             else GUI.Label(new Rect(bottom.x + 170f, bottom.y, bottom.width - 170f, bottom.height), "Waiting for the host to start the game...", center);
+        }
+
+        // ---- token pictures ----
+
+        RenderTexture tokenPictures;
+        ModelKit pictureKit;
+        GameObject pictureStudio;
+        int shownToken = -1;
+        float tokenChangedAt;
+
+        /// <summary>
+        /// A picture of a playing piece on a light disc. The player's own one pops in with a bounce each time they
+        /// switch tokens. The pictures are rendered once, the first time the lobby shows them.
+        /// </summary>
+        void TokenPicture(Rect r, int token, bool mine)
+        {
+            if (tokenPictures == null)
+            {
+                pictureStudio = new GameObject("Lobby Token Studio");
+                pictureStudio.transform.position = new Vector3(0f, -200f, 0f);
+                pictureKit = new ModelKit(pictureStudio.transform);
+                var slots = new System.Collections.Generic.List<(GameObject, float)>();
+                for (int t = 0; t < HotSeatGame.TokenCount; t++) slots.Add((TokenStudio.Make(pictureKit, t, Gold, 0.8f), 30f));
+                tokenPictures = TokenStudio.Render(this, pictureStudio.transform, slots);
+            }
+            Fill(r, new Color(1f, 1f, 1f, 0.85f), r.width / 2f);
+            var saved = GUI.matrix;
+            if (mine)
+            {
+                if (token != shownToken)
+                {
+                    shownToken = token;
+                    tokenChangedAt = Time.unscaledTime;
+                }
+                ScaleAround(Mathf.Max(0.05f, Ease.OutBack(Mathf.Clamp01((Time.unscaledTime - tokenChangedAt) / 0.3f))), r.center);
+            }
+            GUI.DrawTextureWithTexCoords(Inset(r, -6f), tokenPictures, TokenStudio.Slot(Mathf.Clamp(token, 0, HotSeatGame.TokenCount - 1), HotSeatGame.TokenCount), true);
+            GUI.matrix = saved;
+        }
+
+        void OnDestroy()
+        {
+            if (tokenPictures != null) tokenPictures.Release();
+            pictureKit?.Dispose();
+            if (pictureStudio != null) Destroy(pictureStudio);
         }
 
         /// <summary>The next token in the given direction that nobody else in the lobby has.</summary>

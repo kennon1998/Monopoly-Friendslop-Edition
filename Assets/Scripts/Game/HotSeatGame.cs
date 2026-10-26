@@ -134,8 +134,10 @@ namespace Monopoly.Game
                 }
             }
 
-            // Hold to roll: fill the meter, release when full to throw. Releasing early cancels.
-            bool canRoll = CanRoll;
+            // Hold to roll: fill the meter, release when full to throw. Releasing early cancels. The same hold throws
+            // the dice for turn order at the start of a game.
+            bool forOrder = CanRollForOrder;
+            bool canRoll = CanRoll || forOrder;
             if (kb != null && kb.spaceKey.wasPressedThisFrame && canRoll) spaceHolding = true;
             bool held = canRoll && ((spaceHolding && kb != null && kb.spaceKey.isPressed)
                                     || (mouseHolding && mouse != null && mouse.leftButton.isPressed));
@@ -143,14 +145,15 @@ namespace Monopoly.Game
             else if (wasHolding && rollCharge >= 1f && canRoll)
             {
                 rollCharge = 0f;
-                Act(S.CurrentPlayer, GameAction.Of(ActionType.Roll));
+                if (forOrder) ThrowOrderRoll();
+                else Act(S.CurrentPlayer, GameAction.Of(ActionType.Roll));
             }
             else rollCharge = Mathf.Max(0f, rollCharge - Time.deltaTime * 2.5f);
             wasHolding = held;
             if (kb == null || !kb.spaceKey.isPressed) spaceHolding = false;
             if (mouse == null || !mouse.leftButton.isPressed) mouseHolding = false;
 
-            view.SetRollCharge(S.CurrentPlayer, rollCharge);
+            view.SetRollCharge(RollingForOrder ? OrderRoller : S.CurrentPlayer, rollCharge);
         }
 
         void StartGame()
@@ -270,6 +273,7 @@ namespace Monopoly.Game
                 DrawPlayerCards();
                 DrawMoneyFlights();
                 if (!paused) DrawTrades();
+                if (!paused && RollingForOrder) DrawOrderPanel();
 
                 bool idle = !view.Busy;
                 GUI.enabled = idle;
@@ -684,11 +688,20 @@ namespace Monopoly.Game
                 }
             }
 
+            RollStrip(strip, p.InJail ? "Hold to roll for doubles" : "Hold to roll the dice", CanRoll);
+        }
+
+        /// <summary>
+        /// The hold-to-roll strip: a gold meter that fills while Space (or the mouse on the strip) is held, with the
+        /// prompt and a Space key pill. Pressing the mouse on it starts a hold when <paramref name="canRoll"/>.
+        /// </summary>
+        void RollStrip(Rect strip, string holdPrompt, bool canRoll)
+        {
             if (rollCharge > 0f) GlassRim(strip, 10f, 3f);
             Gradient(strip, StripTop, StripBottom, 10f);
             if (rollCharge > 0f)
                 Gradient(new Rect(strip.x, strip.y, Mathf.Max(20f, strip.width * rollCharge), strip.height), new Color(1f, 0.9f, 0.45f), new Color(0.95f, 0.68f, 0.12f), 10f);
-            string prompt = rollCharge >= 1f ? "Release to throw!" : p.InJail ? "Hold to roll for doubles" : "Hold to roll the dice";
+            string prompt = rollCharge >= 1f ? "Release to throw!" : holdPrompt;
             var promptStyle = Style(dialogTitle, 20, color: rollCharge > 0.5f ? new Color(0.25f, 0.16f, 0.02f) : Color.white);
             float textW = promptStyle.CalcSize(new GUIContent(prompt)).x;
             float pillW = rollCharge >= 1f ? 0f : Mathf.Max(22f, keyPill.CalcSize(new GUIContent("Space")).x + 12f) + 10f;
@@ -696,7 +709,7 @@ namespace Monopoly.Game
             if (pillW > 0f) KeyPill(new Vector2(px, strip.center.y - 11f), "Space", keyPill);
             GUI.Label(new Rect(px + pillW, strip.y, textW + 4f, strip.height), prompt, promptStyle);
             var e = Event.current;
-            if (e.type == EventType.MouseDown && e.button == 0 && strip.Contains(e.mousePosition) && CanRoll)
+            if (e.type == EventType.MouseDown && e.button == 0 && strip.Contains(e.mousePosition) && canRoll)
             {
                 mouseHolding = true;
                 e.Use();
@@ -781,7 +794,7 @@ namespace Monopoly.Game
             var deed = data.Deed(a.DeedIndex);
             var bidders = S.ActivePlayers.ToList();
             float h = Mathf.Max(440f, 160f + bidders.Count * 46f);
-            var r = DialogRect(860f, h);
+            var r = DialogRect(900f, h);
             DialogFrame(r, -1, "Auction");
             DrawDeed(new Rect(r.x + 24f, r.y + 68f, 240f, 300f), deed.Index);
 
@@ -811,15 +824,20 @@ namespace Monopoly.Game
                 else if (a.HighBidder == pid) GUI.Label(new Rect(bx, row.y + 6f, 200f, 28f), "High bidder", Style(bold, color: Gold));
                 else
                 {
+                    // The bid buttons and Pass share the rest of the row evenly, so they always fit inside it.
+                    const float spacing = 4f;
+                    int buttons = amounts.Length + 1;
+                    float bw = (row.xMax - 6f - bx - (buttons - 1) * spacing) / buttons;
+                    var bidStyle = Style(button, 15);
                     foreach (int amount in amounts)
                     {
                         int bid = amount;
                         GUI.enabled = bid <= p.Cash;
-                        if (GUI.Button(new Rect(bx, row.y + 4f, 62f, 32f), Money(bid), button)) Do(() => Act(pid, GameAction.BidOf(bid)));
-                        bx += 66f;
+                        if (GUI.Button(new Rect(bx, row.y + 4f, bw, 32f), Money(bid), bidStyle)) Do(() => Act(pid, GameAction.BidOf(bid)));
+                        bx += bw + spacing;
                     }
                     GUI.enabled = true;
-                    if (GUI.Button(new Rect(bx, row.y + 4f, 58f, 32f), "Pass", button)) Do(() => Act(pid, GameAction.Of(ActionType.PassAuction)));
+                    if (GUI.Button(new Rect(bx, row.y + 4f, bw, 32f), "Pass", bidStyle)) Do(() => Act(pid, GameAction.Of(ActionType.PassAuction)));
                 }
                 y += 46f;
             }
