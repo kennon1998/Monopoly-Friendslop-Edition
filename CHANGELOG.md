@@ -2,6 +2,12 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Bigger money animation
+
+### Changed
+- Flying bills are about twice as big (roughly 115 to 160 px wide, largest mid-flight), arc higher and spread wider. Each flight takes 1 second instead of 0.8.
+- The +/- amount pop-ups use a larger font (42 instead of 28), rise further and stay up a little longer.
+
 ## 2026-10-26: Dialog background fix
 
 ### Fixed

@@ -19,7 +19,7 @@ namespace Monopoly.Game
         /// <summary>The official starting hand ($1500): 2 x $500, 2 x $100, 2 x $50, 6 x $20, 5 x $10, 5 x $5, 5 x $1.</summary>
         static readonly int[] StartingHand = { 2, 2, 2, 6, 5, 5, 5 };
 
-        const float FlightTime = 0.8f, BillStagger = 0.08f, PopupTime = 1.4f;
+        const float FlightTime = 1.0f, BillStagger = 0.09f, PopupTime = 1.6f;
         const int MaxFlyingBills = 8;
         /// <summary>A bill is twice as wide as it is tall, like the art.</summary>
         const float BillW = 76f, BillH = 38f;
@@ -138,8 +138,9 @@ namespace Monopoly.Game
                 var b = to >= 0 && cardRects.TryGetValue(to, out var rb) ? rb.center : bank;
                 // An arc up and over, a little bigger in the middle of the flight, turning and flipping as it goes.
                 float e = Mathf.SmoothStep(0f, 1f, t);
-                var p = Vector2.Lerp(a, b, e) + Vector2.down * (Mathf.Sin(t * Mathf.PI) * 110f) + Vector2.right * (Mathf.Sin(t * Mathf.PI) * (n % 3 - 1) * 26f);
-                float scale = 0.75f + 0.35f * Mathf.Sin(t * Mathf.PI);
+                var p = Vector2.Lerp(a, b, e) + Vector2.down * (Mathf.Sin(t * Mathf.PI) * 170f) + Vector2.right * (Mathf.Sin(t * Mathf.PI) * (n % 3 - 1) * 50f);
+                // Flying bills are drawn large (about 1.5 to 2.1 times the base size, biggest mid-flight).
+                float scale = 1.5f + 0.6f * Mathf.Sin(t * Mathf.PI);
                 float flip = Mathf.Cos(t * Mathf.PI * 2f);
                 float alpha = Mathf.Clamp01((1f - t) * 6f);
                 DrawBill(p, denomination, scale, Mathf.Sin(t * 9f + n) * 18f, flip, alpha);
@@ -182,15 +183,15 @@ namespace Monopoly.Game
                     popups.RemoveAt(n);
                     continue;
                 }
-                float rise = Mathf.Sqrt(t) * 46f, alpha = t < 0.75f ? 1f : (1f - t) / 0.25f;
+                float rise = Mathf.Sqrt(t) * 64f, alpha = t < 0.75f ? 1f : (1f - t) / 0.25f;
                 var color = amount >= 0 ? new Color(0.55f, 1f, 0.55f, alpha) : new Color(1f, 0.5f, 0.45f, alpha);
-                var r = new Rect(card.x, card.y - 34f - rise, card.width, 34f);
+                var r = new Rect(card.x - 40f, card.y - 50f - rise, card.width + 80f, 50f);
                 // Scale in quickly so it pops.
                 var saved = GUI.matrix;
                 ScaleAround(Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(t * 6f)), r.center);
                 string text = (amount >= 0 ? "+" : "-") + Money(Mathf.Abs(amount));
-                GUI.Label(new Rect(r.x + 1f, r.y + 2f, r.width, r.height), text, Style(money, 28, TextAnchor.MiddleCenter, color: new Color(0f, 0f, 0f, 0.55f * alpha)));
-                GUI.Label(r, text, Style(money, 28, TextAnchor.MiddleCenter, color: color));
+                GUI.Label(new Rect(r.x + 2f, r.y + 3f, r.width, r.height), text, Style(money, 42, TextAnchor.MiddleCenter, color: new Color(0f, 0f, 0f, 0.55f * alpha)));
+                GUI.Label(r, text, Style(money, 42, TextAnchor.MiddleCenter, color: color));
                 GUI.matrix = saved;
             }
         }
