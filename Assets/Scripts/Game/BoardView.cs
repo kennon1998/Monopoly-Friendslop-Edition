@@ -146,10 +146,6 @@ namespace Monopoly.Game
             if (director != null) Destroy(director);
             if (city != null) Destroy(city);
             if (TokenIcons != null) TokenIcons.Release();
-            if (blurring) cam.cullingMask = savedMask;
-            blurring = false;
-            if (blurCamera != null) Destroy(blurCamera.gameObject);
-            if (blurTarget != null) blurTarget.Release();
             kit?.Dispose();
             Sfx.Ambience(null);
             Sfx.Loop(null);
@@ -205,61 +201,6 @@ namespace Monopoly.Game
                     dice[d].rotation = Quaternion.Slerp(dice[d].rotation, diceRestRotation[d], k);
                 }
             }
-        }
-
-        // ---- dialog backdrop blur ----
-
-        /// <summary>Set by the interface each GUI pass: a dialog is open, so show the board blurred behind it.</summary>
-        public bool Blur { get; set; }
-        /// <summary>The blurred board to draw full screen behind a dialog, or null when the board is shown normally.</summary>
-        public Texture BlurTexture => blurring ? blurTarget : null;
-
-        const int BlurDivisor = 6;
-        Camera blurCamera;
-        RenderTexture blurTarget;
-        int savedMask;
-        bool blurring;
-
-        /// <summary>
-        /// Like Monopoly Plus, the board goes soft behind dialogs: a copy of the main camera renders it at a sixth of
-        /// the screen size (antialiased), which the interface stretches over the screen. The main camera meanwhile
-        /// draws nothing but the sky, so the blur costs no extra scene render.
-        /// </summary>
-        void LateUpdate()
-        {
-            if (cam == null) return;
-            if (Blur && !blurring)
-            {
-                if (blurCamera == null)
-                {
-                    blurCamera = new GameObject("Blur Camera").AddComponent<Camera>();
-                    blurCamera.transform.SetParent(cam.transform, false);
-                }
-                blurCamera.CopyFrom(cam);
-                blurCamera.depth = cam.depth - 1f;
-                savedMask = cam.cullingMask;
-                cam.cullingMask = 0;
-                blurring = true;
-            }
-            else if (!Blur && blurring)
-            {
-                cam.cullingMask = savedMask;
-                blurCamera.enabled = false;
-                blurring = false;
-                return;
-            }
-            if (!blurring) return;
-
-            int w = Mathf.Max(1, Screen.width / BlurDivisor), h = Mathf.Max(1, Screen.height / BlurDivisor);
-            if (blurTarget == null || blurTarget.width != w || blurTarget.height != h)
-            {
-                if (blurTarget != null) blurTarget.Release();
-                blurTarget = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, filterMode = FilterMode.Bilinear, name = "Blurred Board" };
-            }
-            blurCamera.fieldOfView = cam.fieldOfView;
-            blurCamera.cullingMask = savedMask;
-            blurCamera.targetTexture = blurTarget;
-            blurCamera.enabled = true;
         }
 
         /// <summary>Moves the camera to a tile and its city lot (property management), unless an animation is running.</summary>

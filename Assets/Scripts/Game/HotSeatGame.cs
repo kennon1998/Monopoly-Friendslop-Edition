@@ -54,8 +54,11 @@ namespace Monopoly.Game
         bool showProperties, showTrade, showLog = true;
         /// <summary>Enter was pressed: the next dialog strip drawn presses its first button.</summary>
         bool confirmKey;
-        /// <summary>A dialog was drawn this GUI pass, so the board behind it is shown blurred.</summary>
-        bool wantBlur;
+        /// <summary>A dialog was drawn this GUI pass, so the board behind it is dimmed.</summary>
+        bool wantDim;
+        /// <summary>How dark the board is behind dialogs right now; eases toward <see cref="DialogDim"/> or 0.</summary>
+        float dim;
+        const float DialogDim = 0.38f;
         int manageFor;
         Vector2 logScroll;
         int propCursor;
@@ -248,14 +251,9 @@ namespace Monopoly.Game
             W = BeginScaled();
             H = RefHeight;
 
-            // Behind a dialog the board is drawn blurred (see BoardView.Blur), with a light veil over it.
-            var blurred = view != null ? view.BlurTexture : null;
-            if (blurred != null)
-            {
-                GUI.DrawTexture(new Rect(0f, 0f, W, H), blurred, ScaleMode.StretchToFill, false);
-                Fill(new Rect(0f, 0f, W, H), new Color(0.95f, 0.97f, 1f, 0.08f));
-            }
-            if (Event.current.type == EventType.Layout) wantBlur = false;
+            // While a dialog is open the board behind it is dimmed (fading in and out), so the panel and its white text stand out.
+            if (dim > 0.005f) Fill(new Rect(0f, 0f, W, H), new Color(0f, 0f, 0f, dim));
+            if (Event.current.type == EventType.Layout) wantDim = false;
 
             if (engine == null)
             {
@@ -303,7 +301,7 @@ namespace Monopoly.Game
 
             if (Event.current.type == EventType.Repaint)
             {
-                if (view != null) view.Blur = wantBlur;
+                dim = Mathf.MoveTowards(dim, wantDim ? DialogDim : 0f, Time.unscaledDeltaTime * 2.5f);
                 confirmKey = false;
             }
             if (pending != null && Event.current.type != EventType.Layout)
@@ -634,7 +632,7 @@ namespace Monopoly.Game
             var saved = GUI.matrix;
             ScaleAround(scale, r.center);
 
-            wantBlur = true;
+            wantDim = true;
             Frame(r, 46f);
             ShadowLabel(new Rect(r.x, r.y, r.width, 46f), p.Name, Style(dialogTitle, 24));
             TokenIcon(new Rect(r.x - 32f, r.y - 38f, 80f, 80f), pid);
@@ -1275,11 +1273,11 @@ namespace Monopoly.Game
 
         /// <summary>
         /// Green Monopoly Plus panel (see <see cref="Gui.Frame"/>) with the title in the header and the player's token
-        /// as a sticker over the top left corner. Drawing one also blurs the board behind it.
+        /// as a sticker over the top left corner. Drawing one also dims the board behind it.
         /// </summary>
         void DialogFrame(Rect r, int player, string title, float headerHeight = 54f, int titleSize = 28)
         {
-            wantBlur = true;
+            wantDim = true;
             Frame(r, headerHeight);
             ShadowLabel(new Rect(r.x, r.y, r.width, headerHeight), title, Style(dialogTitle, titleSize));
             if (player >= 0) TokenIcon(new Rect(r.x - 34f, r.y - 46f, 92f, 92f), player);

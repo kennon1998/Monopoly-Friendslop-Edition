@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Dialog background fix
+
+### Fixed
+- **Blue sky covering the screen behind dialogs, making text unreadable.** The blurred backdrop rendered only the sky instead of the board. The blur is removed. Instead the board stays visible behind dialogs with a dark tint that fades in, so the panels and their white text stand out.
+
 ## 2026-10-26: Monopoly money
 
 ### Added

@@ -36,7 +36,7 @@ Put audio files in `Assets/Resources/Audio/Sfx/` with these exact names (any for
 
 - First open: the console should log `Created Assets/Resources/Environment/Sky.mat`. Then Play: park sky around the table, no magenta. Build and run once to confirm the sky survives the build.
 - Mr. Monopoly's presenter picture (card and debt dialogs) assumes the OBJ faces +Z; if he shows his back, change the `200f` yaw in `BoardView.BuildTokenIcons`.
-- Dialog backdrop blur: board should go soft behind dialogs and sharp again while holding to roll.
+- Dialogs: the board behind them dims (dark tint), and comes back while holding to roll.
 - Web swinger: swings down the street between downtown rows 4 and 5, anchoring on the taller roof each block, turning at columns 2 and 6. Tune `SwingSeconds` / `SwingHandoff` in `CityView`.
 - Dice: four bounces then a short roll; timing constants are the `hops` table in `BoardView.ThrowDice`.
 
