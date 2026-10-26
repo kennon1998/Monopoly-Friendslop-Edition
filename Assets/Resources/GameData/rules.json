@@ -1,0 +1,88 @@
+{
+  "edition": "US standard 2008-2024 (see Docs/MonopolyRulesReference.md)",
+  "players": {
+    "min": 2,
+    "max": 6
+  },
+  "startingCash": 1500,
+  "startingBills": {
+    "500": 2,
+    "100": 4,
+    "50": 1,
+    "20": 1,
+    "10": 2,
+    "5": 1,
+    "1": 5
+  },
+  "goSalary": 200,
+  "incomeTax": 200,
+  "luxuryTax": 100,
+  "doublesInARowToJail": 3,
+  "jail": {
+    "index": 10,
+    "fine": 50,
+    "maxTurnsBeforeForcedPay": 3,
+    "doublesExitGrantsExtraRoll": false,
+    "canCollectRentWhileJailed": true,
+    "canTradeBuildMortgageWhileJailed": true
+  },
+  "bank": {
+    "houses": 32,
+    "hotels": 12,
+    "unlimitedMoney": true
+  },
+  "buildings": {
+    "maxHousesPerLot": 4,
+    "housesPerHotel": 4,
+    "sellBackRate": 0.5,
+    "buildEvenly": true,
+    "requireNoMortgageInGroup": true
+  },
+  "mortgage": {
+    "valueRate": 0.5,
+    "interestRate": 0.1,
+    "rounding": "ceil",
+    "transferFeeRate": 0.1
+  },
+  "auction": {
+    "requiredWhenDeclined": true,
+    "startingBid": 10,
+    "minIncrement": 1,
+    "declinerMayBid": true
+  },
+  "rent": {
+    "colorSetMultiplier": 2,
+    "railroadCardMultiplier": 2,
+    "utilityCardDiceMultiplier": 10,
+    "mode": "Auto"
+  },
+  "decks": {
+    "chance": "chance.json",
+    "communityChest": "Classic2008",
+    "drawnCardsGoToBottom": true,
+    "communityChestOptions": [
+      "Classic2008",
+      "FanVoted2021"
+    ]
+  },
+  "freeParking": {
+    "payout": 0
+  },
+  "houseRules": {
+    "freeParkingPot": false,
+    "doubleGoOnLanding": false,
+    "noAuctions": false,
+    "firstLapNoBuy": false,
+    "noRentInJail": false,
+    "evenBuildingOff": false,
+    "incomeTaxChoice": false,
+    "luxuryTax75": false,
+    "auctionStartAny": false,
+    "rentMode": "Auto"
+  },
+  "shortGame": {
+    "freeDeedsPerPlayer": 3,
+    "housesPerHotel": 3,
+    "endsAtFirstBankruptcy": true
+  }
+}

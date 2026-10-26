@@ -1,0 +1,128 @@
+{
+  "deck": "Chance2008",
+  "cards": [
+    {
+      "id": "C1",
+      "action": "AdvanceTo",
+      "target": 39,
+      "collectGoIfPassed": true,
+      "text": "Advance to Boardwalk.",
+      "figmaActionText": "413:12743"
+    },
+    {
+      "id": "C2",
+      "action": "AdvanceTo",
+      "target": 0,
+      "collectGoIfPassed": true,
+      "text": "Advance to GO. Collect $200.",
+      "figmaActionText": "413:12731"
+    },
+    {
+      "id": "C3",
+      "action": "AdvanceTo",
+      "target": 24,
+      "collectGoIfPassed": true,
+      "text": "Advance to Illinois Avenue. Collect $200 if you pass GO.",
+      "figmaActionText": "413:12727"
+    },
+    {
+      "id": "C4",
+      "action": "AdvanceTo",
+      "target": 11,
+      "collectGoIfPassed": true,
+      "text": "Advance to St. Charles Place. Collect $200 if you pass GO.",
+      "figmaActionText": "413:12738"
+    },
+    {
+      "id": "C5",
+      "action": "AdvanceToNearest",
+      "kind": "Railroad",
+      "rentMultiplier": 2,
+      "collectGoIfPassed": true,
+      "text": "Advance to the nearest railroad. Buy it if unowned; if owned, pay the owner twice the normal rent.",
+      "figmaActionText": "413:12734"
+    },
+    {
+      "id": "C6",
+      "action": "AdvanceToNearest",
+      "kind": "Railroad",
+      "rentMultiplier": 2,
+      "collectGoIfPassed": true,
+      "text": "Advance to the nearest railroad. Buy it if unowned; if owned, pay the owner twice the normal rent.",
+      "figmaActionText": "413:12734"
+    },
+    {
+      "id": "C7",
+      "action": "AdvanceToNearest",
+      "kind": "Utility",
+      "diceMultiplier": 10,
+      "rollNewDice": true,
+      "collectGoIfPassed": true,
+      "text": "Advance to the nearest utility. Buy it if unowned; if owned, roll the dice and pay the owner 10 times the roll.",
+      "figmaActionText": "413:12725"
+    },
+    {
+      "id": "C8",
+      "action": "Collect",
+      "amount": 50,
+      "text": "Bank pays you a dividend of $50.",
+      "figmaActionText": "413:12723"
+    },
+    {
+      "id": "C9",
+      "action": "GetOutOfJailFree",
+      "text": "Get Out of Jail Free. Keep until needed, traded or sold.",
+      "figmaActionText": "413:12732"
+    },
+    {
+      "id": "C10",
+      "action": "MoveBack",
+      "spaces": 3,
+      "text": "Go back 3 spaces.",
+      "figmaActionText": "413:12748"
+    },
+    {
+      "id": "C11",
+      "action": "GoToJail",
+      "text": "Go directly to Jail. Do not pass GO, do not collect $200.",
+      "figmaActionText": "413:12744"
+    },
+    {
+      "id": "C12",
+      "action": "Repairs",
+      "perHouse": 25,
+      "perHotel": 100,
+      "text": "General repairs on all your property: pay $25 per house and $100 per hotel.",
+      "figmaActionText": "413:12745"
+    },
+    {
+      "id": "C13",
+      "action": "Pay",
+      "amount": 15,
+      "text": "Speeding fine. Pay $15.",
+      "figmaActionText": "413:12742"
+    },
+    {
+      "id": "C14",
+      "action": "AdvanceTo",
+      "target": 5,
+      "collectGoIfPassed": true,
+      "text": "Take a trip to Reading Railroad. Collect $200 if you pass GO.",
+      "figmaActionText": "413:12737"
+    },
+    {
+      "id": "C15",
+      "action": "PayEachPlayer",
+      "amount": 50,
+      "text": "Elected Chairman of the Board. Pay each player $50.",
+      "figmaActionText": "413:12735"
+    },
+    {
+      "id": "C16",
+      "action": "Collect",
+      "amount": 150,
+      "text": "Your building loan matures. Collect $150.",
+      "figmaActionText": "413:12739"
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "default": "Classic2008",
+  "decks": {
+    "Classic2008": [
+      {
+        "id": "CC1",
+        "action": "AdvanceTo",
+        "target": 0,
+        "collectGoIfPassed": true,
+        "text": "Advance to GO. Collect $200.",
+        "figmaActionText": "413:12731"
+      },
+      {
+        "id": "CC2",
+        "action": "Collect",
+        "amount": 200,
+        "text": "Bank error in your favor. Collect $200.",
+        "figmaActionText": "413:12722"
+      },
+      {
+        "id": "CC3",
+        "action": "Pay",
+        "amount": 50,
+        "text": "Doctor's fee. Pay $50.",
+        "figmaActionText": "413:12724"
+      },
+      {
+        "id": "CC4",
+        "action": "Collect",
+        "amount": 50,
+        "text": "From sale of stock you get $50.",
+        "figmaActionText": "413:12728"
+      },
+      {
+        "id": "CC5",
+        "action": "GetOutOfJailFree",
+        "text": "Get Out of Jail Free. Keep until needed, traded or sold.",
+        "figmaActionText": "413:12732"
+      },
+      {
+        "id": "CC6",
+        "action": "GoToJail",
+        "text": "Go directly to Jail. Do not pass GO, do not collect $200.",
+        "figmaActionText": "413:12744"
+      },
+      {
+        "id": "CC7",
+        "action": "Collect",
+        "amount": 100,
+        "text": "Holiday fund matures. Collect $100.",
+        "figmaActionText": "413:12721"
+      },
+      {
+        "id": "CC8",
+        "action": "Collect",
+        "amount": 20,
+        "text": "Income tax refund. Collect $20.",
+        "figmaActionText": "413:12746"
+      },
+      {
+        "id": "CC9",
+        "action": "CollectFromEachPlayer",
+        "amount": 10,
+        "text": "It is your birthday. Collect $10 from every player.",
+        "figmaActionText": "413:12730"
+      },
+      {
+        "id": "CC10",
+        "action": "Collect",
+        "amount": 100,
+        "text": "Life insurance matures. Collect $100.",
+        "figmaActionText": "413:12729"
+      },
+      {
+        "id": "CC11",
+        "action": "Pay",
+        "amount": 100,
+        "text": "Pay hospital fees of $100.",
+        "figmaActionText": "413:12740"
+      },
+      {
+        "id": "CC12",
+        "action": "Pay",
+        "amount": 50,
+        "text": "Pay school fees of $50.",
+        "figmaActionText": "413:12726"
+      },
+      {
+        "id": "CC13",
+        "action": "Collect",
+        "amount": 25,
+        "text": "Receive a $25 consultancy fee.",
+        "figmaActionText": "413:12747"
+      },
+      {
+        "id": "CC14",
+        "action": "Repairs",
+        "perHouse": 40,
+        "perHotel": 115,
+        "text": "Street repairs: pay $40 per house and $115 per hotel.",
+        "figmaActionText": "413:12733"
+      },
+      {
+        "id": "CC15",
+        "action": "Collect",
+        "amount": 10,
+        "text": "Second prize in a beauty contest. Collect $10.",
+        "figmaActionText": "413:12736"
+      },
+      {
+        "id": "CC16",
+        "action": "Collect",
+        "amount": 100,
+        "text": "You inherit $100.",
+        "figmaActionText": "413:12741"
+      }
+    ],
+    "FanVoted2021": [
+      {
+        "id": "F1",
+        "action": "Collect",
+        "amount": 100,
+        "text": "You spent time with an elderly neighbor. Collect $100."
+      },
+      {
+        "id": "F2",
+        "action": "Collect",
+        "amount": 50,
+        "text": "You cleaned up the town paths. Collect $50."
+      },
+      {
+        "id": "F3",
+        "action": "Collect",
+        "amount": 10,
+        "text": "You volunteered at a blood drive. Collect $10."
+      },
+      {
+        "id": "F4",
+        "action": "Pay",
+        "amount": 50,
+        "text": "You bought cookies at a bake sale. Pay $50."
+      },
+      {
+        "id": "F5",
+        "action": "GetOutOfJailFree",
+        "text": "You rescued a puppy. Get Out of Jail Free."
+      },
+      {
+        "id": "F6",
+        "action": "CollectFromEachPlayer",
+        "amount": 10,
+        "text": "You threw a block party. Collect $10 from every player."
+      },
+      {
+        "id": "F7",
+        "action": "GoToJail",
+        "text": "Loud music at night. Go directly to Jail, do not collect $200."
+      },
+      {
+        "id": "F8",
+        "action": "Collect",
+        "amount": 20,
+        "text": "You helped a neighbor with groceries. Collect $20."
+      },
+      {
+        "id": "F9",
+        "action": "Collect",
+        "amount": 100,
+        "text": "You helped build a school playground. Collect $100."
+      },
+      {
+        "id": "F10",
+        "action": "Collect",
+        "amount": 100,
+        "text": "You played games at a children's hospital. Collect $100."
+      },
+      {
+        "id": "F11",
+        "action": "Pay",
+        "amount": 100,
+        "text": "You went through a charity car wash with your windows down. Pay $100."
+      },
+      {
+        "id": "F12",
+        "action": "AdvanceTo",
+        "target": 0,
+        "collectGoIfPassed": true,
+        "text": "You finished a charity foot race. Advance to GO, collect $200."
+      },
+      {
+        "id": "F13",
+        "action": "Collect",
+        "amount": 200,
+        "text": "You helped neighbors clean up after a storm. Collect $200."
+      },
+      {
+        "id": "F14",
+        "action": "Pay",
+        "amount": 50,
+        "text": "You donated to an animal shelter. Pay $50."
+      },
+      {
+        "id": "F15",
+        "action": "Repairs",
+        "perHouse": 40,
+        "perHotel": 115,
+        "text": "You missed a home improvement project. Pay $40 per house and $115 per hotel."
+      },
+      {
+        "id": "F16",
+        "action": "Collect",
+        "amount": 25,
+        "text": "You organized a bake sale. Collect $25."
+      }
+    ]
+  }
+}

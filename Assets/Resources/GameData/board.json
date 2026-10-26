@@ -1,0 +1,323 @@
+{
+  "edition": "US standard 2008-2024",
+  "spaceCount": 40,
+  "groups": {
+    "Brown": {
+      "color": "#955235",
+      "houseCost": 50
+    },
+    "LightBlue": {
+      "color": "#AAE0FA",
+      "houseCost": 50
+    },
+    "Pink": {
+      "color": "#D93A96",
+      "houseCost": 100
+    },
+    "Orange": {
+      "color": "#F7941D",
+      "houseCost": 100
+    },
+    "Red": {
+      "color": "#F11C26",
+      "houseCost": 150
+    },
+    "Yellow": {
+      "color": "#FEF200",
+      "houseCost": 150
+    },
+    "Green": {
+      "color": "#1FB25A",
+      "houseCost": 200
+    },
+    "DarkBlue": {
+      "color": "#0072BB",
+      "houseCost": 200
+    }
+  },
+  "spaces": [
+    {
+      "index": 0,
+      "name": "GO",
+      "type": "Go",
+      "group": null,
+      "figmaNode": "344:10844"
+    },
+    {
+      "index": 1,
+      "name": "Mediterranean Avenue",
+      "type": "Property",
+      "group": "Brown",
+      "figmaNode": "344:10843"
+    },
+    {
+      "index": 2,
+      "name": "Community Chest",
+      "type": "CommunityChest",
+      "group": null,
+      "figmaNode": "344:10842"
+    },
+    {
+      "index": 3,
+      "name": "Baltic Avenue",
+      "type": "Property",
+      "group": "Brown",
+      "figmaNode": "344:10841"
+    },
+    {
+      "index": 4,
+      "name": "Income Tax",
+      "type": "Tax",
+      "group": null,
+      "figmaNode": "344:10840",
+      "tax": 200
+    },
+    {
+      "index": 5,
+      "name": "Reading Railroad",
+      "type": "Railroad",
+      "group": "Railroad",
+      "figmaNode": "344:10839"
+    },
+    {
+      "index": 6,
+      "name": "Oriental Avenue",
+      "type": "Property",
+      "group": "LightBlue",
+      "figmaNode": "344:10838",
+      "name2025": "Rhode Island Avenue"
+    },
+    {
+      "index": 7,
+      "name": "Chance",
+      "type": "Chance",
+      "group": null,
+      "figmaNode": "344:10837"
+    },
+    {
+      "index": 8,
+      "name": "Vermont Avenue",
+      "type": "Property",
+      "group": "LightBlue",
+      "figmaNode": "344:10836"
+    },
+    {
+      "index": 9,
+      "name": "Connecticut Avenue",
+      "type": "Property",
+      "group": "LightBlue",
+      "figmaNode": "344:10835"
+    },
+    {
+      "index": 10,
+      "name": "Jail / Just Visiting",
+      "type": "Jail",
+      "group": null,
+      "figmaNode": "344:10833"
+    },
+    {
+      "index": 11,
+      "name": "St. Charles Place",
+      "type": "Property",
+      "group": "Pink",
+      "figmaNode": "344:10832"
+    },
+    {
+      "index": 12,
+      "name": "Electric Company",
+      "type": "Utility",
+      "group": "Utility",
+      "figmaNode": "344:10831"
+    },
+    {
+      "index": 13,
+      "name": "States Avenue",
+      "type": "Property",
+      "group": "Pink",
+      "figmaNode": "344:10830"
+    },
+    {
+      "index": 14,
+      "name": "Virginia Avenue",
+      "type": "Property",
+      "group": "Pink",
+      "figmaNode": "344:10829"
+    },
+    {
+      "index": 15,
+      "name": "Pennsylvania Railroad",
+      "type": "Railroad",
+      "group": "Railroad",
+      "figmaNode": "344:10828"
+    },
+    {
+      "index": 16,
+      "name": "St. James Place",
+      "type": "Property",
+      "group": "Orange",
+      "figmaNode": "344:10827"
+    },
+    {
+      "index": 17,
+      "name": "Community Chest",
+      "type": "CommunityChest",
+      "group": null,
+      "figmaNode": "344:10826"
+    },
+    {
+      "index": 18,
+      "name": "Tennessee Avenue",
+      "type": "Property",
+      "group": "Orange",
+      "figmaNode": "344:10825"
+    },
+    {
+      "index": 19,
+      "name": "New York Avenue",
+      "type": "Property",
+      "group": "Orange",
+      "figmaNode": "344:10824"
+    },
+    {
+      "index": 20,
+      "name": "Free Parking",
+      "type": "FreeParking",
+      "group": null,
+      "figmaNode": "344:10822"
+    },
+    {
+      "index": 21,
+      "name": "Kentucky Avenue",
+      "type": "Property",
+      "group": "Red",
+      "figmaNode": "344:10821"
+    },
+    {
+      "index": 22,
+      "name": "Chance",
+      "type": "Chance",
+      "group": null,
+      "figmaNode": "344:10820"
+    },
+    {
+      "index": 23,
+      "name": "Indiana Avenue",
+      "type": "Property",
+      "group": "Red",
+      "figmaNode": "344:10819"
+    },
+    {
+      "index": 24,
+      "name": "Illinois Avenue",
+      "type": "Property",
+      "group": "Red",
+      "figmaNode": "344:10818"
+    },
+    {
+      "index": 25,
+      "name": "B&O Railroad",
+      "type": "Railroad",
+      "group": "Railroad",
+      "figmaNode": "344:10817"
+    },
+    {
+      "index": 26,
+      "name": "Atlantic Avenue",
+      "type": "Property",
+      "group": "Yellow",
+      "figmaNode": "344:10816"
+    },
+    {
+      "index": 27,
+      "name": "Ventnor Avenue",
+      "type": "Property",
+      "group": "Yellow",
+      "figmaNode": "344:10815"
+    },
+    {
+      "index": 28,
+      "name": "Water Works",
+      "type": "Utility",
+      "group": "Utility",
+      "figmaNode": "344:10814"
+    },
+    {
+      "index": 29,
+      "name": "Marvin Gardens",
+      "type": "Property",
+      "group": "Yellow",
+      "figmaNode": "344:10813"
+    },
+    {
+      "index": 30,
+      "name": "Go To Jail",
+      "type": "GoToJail",
+      "group": null,
+      "figmaNode": "344:10811"
+    },
+    {
+      "index": 31,
+      "name": "Pacific Avenue",
+      "type": "Property",
+      "group": "Green",
+      "figmaNode": "344:10810"
+    },
+    {
+      "index": 32,
+      "name": "North Carolina Avenue",
+      "type": "Property",
+      "group": "Green",
+      "figmaNode": "344:10809"
+    },
+    {
+      "index": 33,
+      "name": "Community Chest",
+      "type": "CommunityChest",
+      "group": null,
+      "figmaNode": "344:10808"
+    },
+    {
+      "index": 34,
+      "name": "Pennsylvania Avenue",
+      "type": "Property",
+      "group": "Green",
+      "figmaNode": "344:10807"
+    },
+    {
+      "index": 35,
+      "name": "Short Line",
+      "type": "Railroad",
+      "group": "Railroad",
+      "figmaNode": "344:10806"
+    },
+    {
+      "index": 36,
+      "name": "Chance",
+      "type": "Chance",
+      "group": null,
+      "figmaNode": "344:10805"
+    },
+    {
+      "index": 37,
+      "name": "Park Place",
+      "type": "Property",
+      "group": "DarkBlue",
+      "figmaNode": "344:10804"
+    },
+    {
+      "index": 38,
+      "name": "Luxury Tax",
+      "type": "Tax",
+      "group": null,
+      "figmaNode": "344:10803",
+      "tax": 100
+    },
+    {
+      "index": 39,
+      "name": "Boardwalk",
+      "type": "Property",
+      "group": "DarkBlue",
+      "figmaNode": "344:10802"
+    }
+  ]
+}

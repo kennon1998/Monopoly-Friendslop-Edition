@@ -1,0 +1,1106 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Monopoly.Core;
+using UnityEngine;
+using EventType = Monopoly.Core.EventType;
+using Random = UnityEngine.Random;
+
+namespace Monopoly.Game
+{
+    /// <summary>
+    /// The 3D board. Plays <see cref="GameEvent"/>s as animations one after another. The engine state is already
+    /// final when an animation starts, so <see cref="SkipAll"/> can always jump straight to it.
+    /// </summary>
+    public sealed class BoardView : MonoBehaviour
+    {
+        public static readonly Color[] PlayerColors =
+        {
+            new Color(0.86f, 0.18f, 0.18f), new Color(0.20f, 0.45f, 0.95f), new Color(0.15f, 0.70f, 0.30f),
+            new Color(0.95f, 0.80f, 0.10f), new Color(0.60f, 0.30f, 0.85f), new Color(0.98f, 0.50f, 0.10f),
+        };
+
+        static readonly string[] TokenParts = { "Top Hat", "Thimble", "Iron", "Wheel Barrow" };
+
+        /// <summary>Pip positions per face value, in face coordinates from -1 to 1.</summary>
+        internal static readonly Vector2[][] Pips =
+        {
+            null,
+            new[] { new Vector2(0, 0) },
+            new[] { new Vector2(-1, -1), new Vector2(1, 1) },
+            new[] { new Vector2(-1, -1), new Vector2(0, 0), new Vector2(1, 1) },
+            new[] { new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1) },
+            new[] { new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(0, 0) },
+            new[] { new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, 0), new Vector2(1, 0) },
+        };
+
+        const float TokenSize = 0.5f;
+        const float DieSize = 0.34f;
+
+        GameEngine engine;
+        GameState S => engine.State;
+        GameData D => engine.Data;
+
+        ModelKit kit;
+        Transform root;
+        Material houseMat, hotelMat, plateMat;
+        Material[] ownerMats;
+
+        Transform[] tokens;
+        int[] shownPos;
+        readonly Transform[] dice = new Transform[2];
+        readonly Dictionary<int, List<GameObject>> buildings = new Dictionary<int, List<GameObject>>();
+        readonly Dictionary<int, int> shownBuildings = new Dictionary<int, int>();
+        readonly Dictionary<int, GameObject> ownerStrips = new Dictionary<int, GameObject>();
+        readonly Dictionary<int, GameObject> plates = new Dictionary<int, GameObject>();
+        /// <summary>The cage over each jailed player's token.</summary>
+        readonly Dictionary<int, Transform> cages = new Dictionary<int, Transform>();
+
+        readonly Queue<GameEvent> queue = new Queue<GameEvent>();
+        Coroutine runner;
+        bool running;
+        bool dismissed;
+
+        Camera cam;
+        CameraDirector director;
+        CityView city;
+
+        float rollCharge;
+        int chargePlayer = -1;
+        readonly Vector3[] diceRest = new Vector3[2];
+        readonly Quaternion[] diceRestRotation = { Quaternion.identity, Quaternion.identity };
+        static readonly Vector3[] HoverSpin = { new Vector3(1f, 0.3f, 0.2f).normalized, new Vector3(-0.4f, 1f, 0.5f).normalized };
+
+        /// <summary>A pop-up shown during playback (rent, tax, purchases). Banners are small and sit at the top.</summary>
+        public sealed class Notice
+        {
+            public int Player = -1;
+            public string Title;
+            public string Body;
+            public int Deed = -1;
+            public bool Banner;
+        }
+
+        /// <summary>The latest event texts in the order they were shown, for the log panel (the last <see cref="LogLength"/>).</summary>
+        public readonly List<string> Played = new List<string>();
+        /// <summary>How many events have been shown in all, so the log panel can tell when a new one arrives.</summary>
+        public int PlayedTotal { get; private set; }
+        const int LogLength = 60;
+
+        void Log(GameEvent e)
+        {
+            Played.Add(e.ToString());
+            if (Played.Count > LogLength) Played.RemoveAt(0);
+            PlayedTotal++;
+        }
+        public bool Busy => running || queue.Count > 0;
+        /// <summary>Animation speed multiplier (fast forward).</summary>
+        public float Speed = 1f;
+        public CardData ShownCard { get; private set; }
+        public bool ShownCardIsChance { get; private set; }
+        public Notice ShownNotice { get; private set; }
+        /// <summary>Every player's token rendered side by side; see <see cref="TokenIconRect"/>.</summary>
+        public RenderTexture TokenIcons { get; private set; }
+
+        /// <summary>Texture coordinates of one player's picture inside <see cref="TokenIcons"/>.</summary>
+        public Rect TokenIconRect(int player) => new Rect(player / (float)IconSlots, 0f, 1f / IconSlots, 1f);
+
+        /// <summary>Texture coordinates of Mr. Monopoly's picture inside <see cref="TokenIcons"/>.</summary>
+        public Rect PresenterIconRect => TokenIconRect(S.Players.Count);
+
+        /// <summary>One picture per player plus Mr. Monopoly.</summary>
+        int IconSlots => S.Players.Count + 1;
+
+        public void Init(GameEngine gameEngine)
+        {
+            engine = gameEngine;
+            root = new GameObject("Board").transform;
+            kit = new ModelKit(root);
+
+            houseMat = kit.Lit(new Color(0.10f, 0.62f, 0.25f), 0f, 0.5f);
+            hotelMat = kit.Lit(new Color(0.85f, 0.12f, 0.12f), 0f, 0.5f);
+            plateMat = kit.Lit(new Color(0.25f, 0.25f, 0.28f), 0f, 0.2f);
+            ownerMats = new Material[PlayerColors.Length];
+            for (int i = 0; i < ownerMats.Length; i++) ownerMats[i] = kit.Lit(PlayerColors[i], 0f, 0.5f);
+
+            SetUpCameraAndLight();
+            BuildBoard();
+            city = gameObject.AddComponent<CityView>();
+            city.Build(kit, D, root, () => Speed);
+            BuildTokens();
+            BuildDice();
+            StartCoroutine(BuildTokenIcons());
+
+            director = gameObject.AddComponent<CameraDirector>();
+            director.Init(cam);
+
+            foreach (var e in S.Log) Log(e);
+            SyncAll();
+            Sfx.Ambience(Sfx.CityAmbience);
+            director.Tile(S.Player(S.CurrentPlayer).Position);
+        }
+
+        public void Teardown()
+        {
+            if (root != null) Destroy(root.gameObject);
+            if (director != null) Destroy(director);
+            if (city != null) Destroy(city);
+            if (TokenIcons != null) TokenIcons.Release();
+            if (blurring) cam.cullingMask = savedMask;
+            blurring = false;
+            if (blurCamera != null) Destroy(blurCamera.gameObject);
+            if (blurTarget != null) blurTarget.Release();
+            kit?.Dispose();
+            Sfx.Ambience(null);
+            Sfx.Loop(null);
+        }
+
+        /// <summary>
+        /// Hold-to-roll feedback: while charge is above zero the dice float in the player's hand and shake harder
+        /// as it fills. The next <see cref="EventType.DiceRolled"/> throws them from there.
+        /// </summary>
+        public void SetRollCharge(int player, float charge)
+        {
+            bool started = rollCharge <= 0.001f && charge > 0.001f;
+            bool cancelled = rollCharge > 0.001f && charge <= 0.001f;
+            rollCharge = charge;
+            chargePlayer = player;
+            if (running) return;
+            if (started) Sfx.Loop(Sfx.DiceShake, 0.8f);
+            else if (cancelled) Sfx.Loop(null);
+            if (started)
+            {
+                var travel = BoardLayout.TravelDirection(shownPos[player]);
+                var inward = CameraDirector.Inward(travel);
+                var token = tokens[player];
+                director.Shot(() => token.position - inward * 1.1f - travel * 0.7f + Vector3.up * 1.0f,
+                    () => HandSpot(player, 0) * 0.5f + HandSpot(player, 1) * 0.5f - Vector3.up * 0.3f, 0.5f, 0.3f);
+            }
+            else if (cancelled) director.Tile(shownPos[player]);
+        }
+
+        Vector3 HandSpot(int player, int die)
+        {
+            var travel = BoardLayout.TravelDirection(shownPos[player]);
+            var inward = CameraDirector.Inward(travel);
+            return tokens[player].position + Vector3.up * 0.9f + inward * 0.35f + travel * (die == 0 ? -0.14f : 0.14f);
+        }
+
+        void Update()
+        {
+            if (running || tokens == null) return;
+            float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
+            bool charging = rollCharge > 0.001f && chargePlayer >= 0;
+            for (int d = 0; d < 2; d++)
+            {
+                if (charging)
+                {
+                    var target = HandSpot(chargePlayer, d) + Vector3.up * (0.25f * rollCharge) + Random.insideUnitSphere * (0.04f * rollCharge);
+                    dice[d].position = Vector3.Lerp(dice[d].position, target, k);
+                    dice[d].Rotate(HoverSpin[d], (180f + 900f * rollCharge) * Time.deltaTime, Space.World);
+                }
+                else
+                {
+                    dice[d].position = Vector3.Lerp(dice[d].position, diceRest[d], k);
+                    dice[d].rotation = Quaternion.Slerp(dice[d].rotation, diceRestRotation[d], k);
+                }
+            }
+        }
+
+        // ---- dialog backdrop blur ----
+
+        /// <summary>Set by the interface each GUI pass: a dialog is open, so show the board blurred behind it.</summary>
+        public bool Blur { get; set; }
+        /// <summary>The blurred board to draw full screen behind a dialog, or null when the board is shown normally.</summary>
+        public Texture BlurTexture => blurring ? blurTarget : null;
+
+        const int BlurDivisor = 6;
+        Camera blurCamera;
+        RenderTexture blurTarget;
+        int savedMask;
+        bool blurring;
+
+        /// <summary>
+        /// Like Monopoly Plus, the board goes soft behind dialogs: a copy of the main camera renders it at a sixth of
+        /// the screen size (antialiased), which the interface stretches over the screen. The main camera meanwhile
+        /// draws nothing but the sky, so the blur costs no extra scene render.
+        /// </summary>
+        void LateUpdate()
+        {
+            if (cam == null) return;
+            if (Blur && !blurring)
+            {
+                if (blurCamera == null)
+                {
+                    blurCamera = new GameObject("Blur Camera").AddComponent<Camera>();
+                    blurCamera.transform.SetParent(cam.transform, false);
+                }
+                blurCamera.CopyFrom(cam);
+                blurCamera.depth = cam.depth - 1f;
+                savedMask = cam.cullingMask;
+                cam.cullingMask = 0;
+                blurring = true;
+            }
+            else if (!Blur && blurring)
+            {
+                cam.cullingMask = savedMask;
+                blurCamera.enabled = false;
+                blurring = false;
+                return;
+            }
+            if (!blurring) return;
+
+            int w = Mathf.Max(1, Screen.width / BlurDivisor), h = Mathf.Max(1, Screen.height / BlurDivisor);
+            if (blurTarget == null || blurTarget.width != w || blurTarget.height != h)
+            {
+                if (blurTarget != null) blurTarget.Release();
+                blurTarget = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, filterMode = FilterMode.Bilinear, name = "Blurred Board" };
+            }
+            blurCamera.fieldOfView = cam.fieldOfView;
+            blurCamera.cullingMask = savedMask;
+            blurCamera.targetTexture = blurTarget;
+            blurCamera.enabled = true;
+        }
+
+        /// <summary>Moves the camera to a tile and its city lot (property management), unless an animation is running.</summary>
+        public void FocusTile(int index)
+        {
+            if (!Busy) director.Tile(index);
+        }
+
+        /// <summary>Toggles between the whole-board view and the current player's tile.</summary>
+        public void ToggleOverview()
+        {
+            overview = !overview;
+            var p = S.Player(S.CurrentPlayer);
+            if (overview) director.Overview(BoardLayout.Side(p.Position));
+            else director.Tile(p.Position);
+        }
+
+        bool overview;
+
+        // ---- playback ----
+
+        public void Play(IEnumerable<GameEvent> events)
+        {
+            foreach (var e in events) queue.Enqueue(e);
+            if (running) return;
+            running = true;
+            runner = StartCoroutine(Run());
+        }
+
+        /// <summary>Drops every pending animation and shows the current state.</summary>
+        public void SkipAll()
+        {
+            if (runner != null) StopCoroutine(runner);
+            runner = null;
+            running = false;
+            while (queue.Count > 0) Log(queue.Dequeue());
+            ShownCard = null;
+            ShownNotice = null;
+            SyncAll();
+            if (S.Phase == TurnPhase.GameOver) director.Overview(0);
+            else director.Tile(S.Player(S.CurrentPlayer).Position);
+        }
+
+        /// <summary>Closes the card or notice on screen.</summary>
+        public void Dismiss() => dismissed = true;
+
+        IEnumerator Run()
+        {
+            while (queue.Count > 0)
+            {
+                var e = queue.Dequeue();
+                Log(e);
+                yield return PlayEvent(e);
+            }
+            SyncAll();
+            running = false;
+            runner = null;
+        }
+
+        /// <summary>
+        /// Raised as money-moving events play: (payer, payee, amount), with -1 for the Bank. The interface uses it to
+        /// fly bills between player cards and tick the cash counters at the moment the money changes hands.
+        /// </summary>
+        public event Action<int, int, int> MoneyMoved;
+
+        void NotifyMoney(GameEvent e)
+        {
+            int from, to;
+            switch (e.Type)
+            {
+                case EventType.PaidMoney: from = e.Player; to = e.Other; break;
+                case EventType.ReceivedMoney: from = e.Other; to = e.Player; break;
+                case EventType.PassedGo:
+                case EventType.FreeParkingPayout:
+                case EventType.BuildingSold:
+                case EventType.Mortgaged: from = -1; to = e.Player; break;
+                case EventType.BoughtDeed:
+                case EventType.AuctionWon:
+                case EventType.BuildingBuilt:
+                case EventType.Unmortgaged:
+                case EventType.MortgageTransferResolved: from = e.Player; to = -1; break;
+                default: return;
+            }
+            if (e.Amount <= 0) return;
+            MoneyMoved?.Invoke(from, to, e.Amount);
+            Sfx.Play(Sfx.Cash, 0.7f);
+        }
+
+        /// <summary>Where a player's token stands right now (for screen-space markers like the turn order pins).</summary>
+        public Vector3 TokenPosition(int player) => tokens[player].position;
+
+        IEnumerator PlayEvent(GameEvent e)
+        {
+            NotifyMoney(e);
+            switch (e.Type)
+            {
+                case EventType.TurnStarted:
+                    overview = false;
+                    director.Tile(shownPos[e.Player]);
+                    yield return Wait(0.7f);
+                    break;
+                case EventType.DiceRolled:
+                    yield return ThrowDice(e.Player, e.Dice);
+                    yield return Wait(0.5f);
+                    break;
+                case EventType.Moved:
+                    yield return Walk(e.Player, e.Amount, e.DeedIndex);
+                    director.Tile(e.DeedIndex);
+                    yield return Wait(0.6f);
+                    break;
+                case EventType.AuctionStarted:
+                    director.Overview(BoardLayout.Side(e.DeedIndex));
+                    break;
+                case EventType.GameOver:
+                    director.Overview(0);
+                    break;
+                case EventType.SentToJail:
+                    director.Tile(D.Rules.JailIndex);
+                    shownPos[e.Player] = D.Rules.JailIndex;
+                    yield return Hop(tokens[e.Player], Spot(e.Player, D.Rules.JailIndex, true), 0.7f, 1.4f);
+                    Sfx.Play(Sfx.JailCage);
+                    yield return DropCage(e.Player);
+                    yield return Wait(0.4f);
+                    break;
+                case EventType.LeftJail:
+                    yield return LiftCage(e.Player);
+                    yield return Hop(tokens[e.Player], Spot(e.Player, D.Rules.JailIndex, false), 0.35f, 0.3f);
+                    break;
+                case EventType.CardDrawn:
+                    Sfx.Play(Sfx.CardDraw);
+                    yield return ShowCard(e.CardId);
+                    break;
+                case EventType.PaidMoney:
+                {
+                    int pos = shownPos[e.Player];
+                    if (e.Other >= 0 && D.IsOwnable(pos) && S.Deed(pos).Owner == e.Other)
+                        yield return ShowNotice(new Notice { Player = e.Player, Title = "Rent", Deed = pos, Body = $"Paid ${e.Amount} to {S.Player(e.Other).Name}" }, 2.4f);
+                    else if (e.Other < 0 && D.Space(pos).Type == SpaceType.Tax)
+                        yield return ShowNotice(new Notice { Player = e.Player, Title = D.Space(pos).Name, Body = $"Paid ${e.Amount} to the Bank" }, 2f);
+                    break;
+                }
+                case EventType.BoughtDeed:
+                    Sfx.Play(Sfx.Buy);
+                    RefreshDeeds(true);
+                    yield return ShowNotice(new Notice { Player = e.Player, Title = "Purchased!", Deed = e.DeedIndex, Body = $"Bought for ${e.Amount}" }, 1.8f);
+                    break;
+                case EventType.AuctionWon:
+                    RefreshDeeds(true);
+                    yield return ShowNotice(new Notice { Player = e.Player, Title = "Sold at auction!", Deed = e.DeedIndex, Body = $"{S.Player(e.Player).Name} wins it for ${e.Amount}" }, 2f);
+                    break;
+                case EventType.AuctionNoSale:
+                    yield return ShowNotice(new Notice { Title = "No sale", Deed = e.DeedIndex, Body = "Nobody bid. It stays with the Bank." }, 1.6f);
+                    break;
+                case EventType.PassedGo:
+                case EventType.FreeParkingPayout:
+                    yield return ShowNotice(new Notice { Player = e.Player, Banner = true, Title = $"Collect ${e.Amount}", Body = e.Type == EventType.PassedGo ? "Salary from GO" : "Free Parking" }, 1.2f);
+                    break;
+                case EventType.BuildingBuilt:
+                case EventType.BuildingSold:
+                    Sfx.Play(e.Type == EventType.BuildingBuilt ? Sfx.Build : Sfx.Sell);
+                    RefreshDeeds(true);
+                    yield return Wait(0.3f);
+                    break;
+                case EventType.Mortgaged:
+                case EventType.Unmortgaged:
+                case EventType.MortgageTransferResolved:
+                case EventType.TradeAccepted:
+                    RefreshDeeds(true);
+                    yield return Wait(0.3f);
+                    break;
+                case EventType.Bankrupt:
+                    tokens[e.Player].gameObject.SetActive(false);
+                    RefreshDeeds(true);
+                    yield return ShowNotice(new Notice { Player = e.Player, Title = "Bankrupt!", Body = e.Text }, 2.5f);
+                    break;
+            }
+        }
+
+        IEnumerator Animate(float duration, Action<float> step)
+        {
+            float t = 0f;
+            while (t < 1f)
+            {
+                t = Mathf.Min(1f, t + Time.deltaTime * Speed / duration);
+                step(t);
+                yield return null;
+            }
+        }
+
+        IEnumerator Wait(float seconds) => Animate(seconds, _ => { });
+
+        IEnumerator ShowCard(string id)
+        {
+            ShownCard = D.Card(id);
+            ShownCardIsChance = D.DeckOf(id) == DeckType.Chance;
+            yield return WaitForDismiss(4f);
+            ShownCard = null;
+        }
+
+        IEnumerator ShowNotice(Notice notice, float seconds)
+        {
+            ShownNotice = notice;
+            yield return WaitForDismiss(seconds);
+            ShownNotice = null;
+        }
+
+        /// <summary>Waits until the player clicks OK or the time runs out (sped up by fast forward).</summary>
+        IEnumerator WaitForDismiss(float seconds)
+        {
+            dismissed = false;
+            for (float t = 0f; !dismissed && t < seconds; t += Time.deltaTime * Speed) yield return null;
+        }
+
+        // ---- tokens ----
+
+        Vector3 Spot(int player, int index, bool inJail) => BoardLayout.TokenSpot(index, player, inJail);
+
+        IEnumerator Walk(int player, int steps, int target)
+        {
+            var token = tokens[player];
+            int n = Mathf.Abs(steps), dir = steps >= 0 ? 1 : -1;
+            var firstHeading = BoardLayout.TravelDirection(shownPos[player]) * dir;
+            director.Chase(token, firstHeading);
+            yield return Wait(0.25f);
+
+            // Long moves step a little quicker so a 12 never drags.
+            float stepTime = Mathf.Lerp(0.46f, 0.34f, Mathf.Clamp01((n - 1) / 11f));
+            for (int k = 0; k < n; k++)
+            {
+                int next = (shownPos[player] + dir + GameData.BoardSize) % GameData.BoardSize;
+                var to = Spot(player, next, false);
+                director.SetHeading(to - token.position);
+                yield return Hop(token, to, stepTime, 0.2f);
+                Sfx.Play(Sfx.TokenStep, 0.6f, 0.08f);
+                shownPos[player] = next;
+            }
+            Sfx.Play(Sfx.TokenLand, 0.8f);
+            if (shownPos[player] != target)
+            {
+                director.Tile(target);
+                yield return Hop(token, Spot(player, target, false), 0.6f, 0.8f);
+                shownPos[player] = target;
+            }
+        }
+
+        IEnumerator Hop(Transform token, Vector3 to, float duration, float height)
+        {
+            var from = token.position;
+            var flat = to - from;
+            flat.y = 0f;
+            var tiltAxis = flat.sqrMagnitude > 1e-6f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            yield return Animate(duration, t =>
+            {
+                token.position = Vector3.Lerp(from, to, t) + Vector3.up * (4f * height * t * (1f - t));
+                token.rotation = Quaternion.AngleAxis(Mathf.Sin(t * Mathf.PI) * 12f, tiltAxis);
+            });
+            token.rotation = Quaternion.identity;
+        }
+
+        // ---- dice ----
+
+        static Vector3 FaceNormal(int value)
+        {
+            switch (value)
+            {
+                case 1: return Vector3.up;
+                case 6: return Vector3.down;
+                case 2: return Vector3.right;
+                case 5: return Vector3.left;
+                case 3: return Vector3.forward;
+                default: return Vector3.back;
+            }
+        }
+
+        IEnumerator ThrowDice(int player, int[] values)
+        {
+            // Thrown from the player's token into the board's middle, which is clear of tokens.
+            var travel = BoardLayout.TravelDirection(shownPos[player]);
+            var inward = CameraDirector.Inward(travel);
+            var hand = tokens[player].position;
+            // Lands on the city's boulevard just inside the property row, level with the player.
+            float street = BoardLayout.InnerHalfWorld - CityView.StreetDepth;
+            float lateral = Mathf.Clamp(Vector3.Dot(hand, travel), -street + 0.4f, street - 0.4f);
+            var land = travel * lateral - inward * street + Vector3.up * (DieSize / 2f + 0.06f);
+            director.Shot(() => land - inward * 1.8f - travel * 0.7f + Vector3.up * 2.2f,
+                () => (dice[0].position + dice[1].position) / 2f, 0.45f, 0.12f);
+
+            var from = new Vector3[2];
+            var to = new Vector3[2];
+            var startRot = new Quaternion[2];
+            var endRot = new Quaternion[2];
+            var spinAxis = new Vector3[2];
+            for (int d = 0; d < 2; d++)
+            {
+                float sideOffset = d == 0 ? -1f : 1f;
+                // Thrown from the hand when hold-to-roll lifted the dice there, otherwise from above the token.
+                bool inHand = Vector3.Distance(dice[d].position, HandSpot(player, d)) < 0.8f;
+                from[d] = inHand ? dice[d].position : HandSpot(player, d) + Vector3.up * 0.3f;
+                to[d] = land + travel * (sideOffset * 0.3f) + inward * Random.Range(-0.06f, 0.06f);
+                endRot[d] = Quaternion.AngleAxis(Random.Range(0f, 360f), Vector3.up) * Quaternion.FromToRotation(FaceNormal(values[d]), Vector3.up);
+                startRot[d] = inHand ? dice[d].rotation : Random.rotation;
+                diceRest[d] = to[d];
+                diceRestRotation[d] = endRot[d];
+                spinAxis[d] = Random.onUnitSphere;
+                dice[d].gameObject.SetActive(true);
+            }
+            Sfx.Loop(null);
+            Sfx.Play(Sfx.DiceThrow);
+
+            // Like a real throw: a flight out of the hand, three bounces that lose height, then a short roll into
+            // place. Each segment covers part of the way along the ground; the tumble slows down as it goes.
+            // (share of the way, bounce height, seconds) per segment.
+            var hops = new[] { (0.52f, 0.9f, 0.42f), (0.24f, 0.32f, 0.26f), (0.13f, 0.12f, 0.17f), (0.07f, 0.03f, 0.12f) };
+            const float rollTime = 0.22f;
+            float covered = 0f;
+            var tumble = new float[2];
+            var spinRate = new float[2];
+            for (int d = 0; d < 2; d++) spinRate[d] = Random.Range(900f, 1300f);
+            var segmentStart = (Vector3[])from.Clone();
+
+            foreach (var (share, height, time) in hops)
+            {
+                float a = covered, b = covered + share;
+                // The first arc starts at hand height; later ones start on the ground.
+                var starts = (Vector3[])segmentStart.Clone();
+                yield return Animate(time, t =>
+                {
+                    for (int d = 0; d < 2; d++)
+                    {
+                        var ground = Vector3.Lerp(from[d], to[d], Mathf.Lerp(a, b, t));
+                        ground.y = to[d].y;
+                        float lift = Mathf.Lerp(starts[d].y - to[d].y, 0f, t) + 4f * height * t * (1f - t) * (a > 0f ? 1f : 0.6f);
+                        dice[d].position = ground + Vector3.up * Mathf.Max(0f, lift);
+                        tumble[d] += spinRate[d] * Time.deltaTime * Speed;
+                        dice[d].rotation = Quaternion.AngleAxis(tumble[d], spinAxis[d]) * startRot[d];
+                    }
+                });
+                covered = b;
+                for (int d = 0; d < 2; d++)
+                {
+                    segmentStart[d] = dice[d].position;
+                    spinRate[d] *= 0.55f;
+                }
+                Sfx.Play(Sfx.DiceBounce, Mathf.Clamp01(height * 1.3f + 0.2f), 0.12f);
+            }
+
+            // Roll the last bit and tip over onto the rolled face.
+            var rollFrom = new[] { dice[0].rotation, dice[1].rotation };
+            var slideFrom = new[] { dice[0].position, dice[1].position };
+            yield return Animate(rollTime, t =>
+            {
+                float e = Mathf.SmoothStep(0f, 1f, t);
+                for (int d = 0; d < 2; d++)
+                {
+                    dice[d].position = Vector3.Lerp(slideFrom[d], to[d], e);
+                    dice[d].rotation = Quaternion.Slerp(rollFrom[d], endRot[d], e);
+                }
+            });
+            for (int d = 0; d < 2; d++)
+            {
+                dice[d].position = to[d];
+                dice[d].rotation = endRot[d];
+            }
+            if (values[0] == values[1]) Sfx.Play(Sfx.Doubles);
+        }
+
+        // ---- deeds ----
+
+        void SyncAll()
+        {
+            for (int i = 0; i < S.Players.Count; i++)
+            {
+                var p = S.Players[i];
+                shownPos[i] = p.Position;
+                tokens[i].gameObject.SetActive(!p.Bankrupt);
+                tokens[i].SetPositionAndRotation(Spot(i, p.Position, p.InJail), Quaternion.identity);
+
+                bool caged = p.InJail && !p.Bankrupt;
+                cages.TryGetValue(i, out var cage);
+                if (caged && cage == null) cages[i] = MakeCage(Spot(i, D.Rules.JailIndex, true));
+                else if (!caged && cage != null)
+                {
+                    Destroy(cage.gameObject);
+                    cages.Remove(i);
+                }
+                else if (caged)
+                {
+                    cage.position = Spot(i, D.Rules.JailIndex, true);
+                    cage.localScale = Vector3.one;
+                }
+            }
+            RefreshDeeds(false);
+        }
+
+        // ---- jail ----
+
+        /// <summary>A barred cage that fits over a token in the jail cell: posts, bars, frame, top plate and a padlock.</summary>
+        Transform MakeCage(Vector3 at)
+        {
+            const float size = 0.38f, height = 0.58f;
+            var iron = kit.Lit(new Color(0.22f, 0.22f, 0.25f), 0.8f, 0.5f);
+            var cage = new GameObject("Jail Cage").transform;
+            cage.SetParent(root, false);
+            cage.SetPositionAndRotation(at, Quaternion.identity);
+
+            void Bar(Vector3 basePosition, float diameter) => kit.Cylinder(cage, iron, basePosition, diameter, height);
+            float half = size / 2f;
+            for (int side = 0; side < 4; side++)
+            {
+                var along = Quaternion.Euler(0f, side * 90f, 0f) * Vector3.right;
+                var outward = Quaternion.Euler(0f, side * 90f, 0f) * Vector3.back;
+                Bar(outward * half + along * half, 0.03f);
+                for (int n = 1; n <= 3; n++) Bar(outward * half + along * (half - n * size / 4f), 0.014f);
+                foreach (float y in new[] { 0.012f, height * 0.5f })
+                {
+                    var rail = kit.Primitive(PrimitiveType.Cube, iron, cage);
+                    rail.transform.localPosition = outward * half + Vector3.up * y;
+                    rail.transform.localScale = side % 2 == 0 ? new Vector3(size, 0.02f, 0.02f) : new Vector3(0.02f, 0.02f, size);
+                }
+            }
+            var plate = kit.Primitive(PrimitiveType.Cube, iron, cage);
+            plate.transform.localPosition = Vector3.up * height;
+            plate.transform.localScale = new Vector3(size + 0.04f, 0.035f, size + 0.04f);
+            var padlock = kit.Primitive(PrimitiveType.Cube, kit.Lit(new Color(0.95f, 0.78f, 0.30f), 0.8f, 0.6f), cage);
+            padlock.transform.localPosition = new Vector3(0f, height * 0.35f, -half - 0.02f);
+            padlock.transform.localScale = new Vector3(0.06f, 0.07f, 0.025f);
+            return cage;
+        }
+
+        /// <summary>The cage falls from above onto the jailed token and lands with a bounce.</summary>
+        IEnumerator DropCage(int player)
+        {
+            if (cages.TryGetValue(player, out var existing) && existing != null) Destroy(existing.gameObject);
+            var target = Spot(player, D.Rules.JailIndex, true);
+            var cage = MakeCage(target + Vector3.up * 3f);
+            cages[player] = cage;
+            yield return Animate(0.45f, t => cage.position = target + Vector3.up * (3f * (1f - t * t)));
+            yield return Animate(0.25f, t =>
+            {
+                float squash = Mathf.Sin(t * Mathf.PI) * 0.18f;
+                cage.localScale = new Vector3(1f + squash, 1f - squash, 1f + squash);
+                cage.position = target + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.06f);
+            });
+            cage.localScale = Vector3.one;
+            cage.position = target;
+        }
+
+        /// <summary>The cage lifts off and vanishes before the token steps out.</summary>
+        IEnumerator LiftCage(int player)
+        {
+            if (!cages.TryGetValue(player, out var cage) || cage == null) yield break;
+            var from = cage.position;
+            yield return Animate(0.4f, t => cage.position = from + Vector3.up * (2.5f * t * t));
+            // Removed only now, so a skip mid-lift lets SyncAll clean it up.
+            cages.Remove(player);
+            Destroy(cage.gameObject);
+        }
+
+        void RefreshDeeds(bool animate)
+        {
+            foreach (var d in S.Deeds)
+            {
+                int i = d.Index;
+
+                ownerStrips.TryGetValue(i, out var strip);
+                if (d.Owner >= 0)
+                {
+                    if (strip == null)
+                    {
+                        strip = kit.Primitive(PrimitiveType.Cube, ownerMats[d.Owner], root);
+                        strip.name = "Owner " + D.Space(i).Name;
+                        strip.transform.SetPositionAndRotation(BoardLayout.OwnerStripCenter(i) + Vector3.up * 0.006f, BoardLayout.TileRotation(i));
+                        strip.transform.localScale = new Vector3(BoardLayout.TileWidthWorld * 0.8f, 0.012f, 0.07f * BoardLayout.Scale);
+                        ownerStrips[i] = strip;
+                    }
+                    strip.GetComponent<Renderer>().sharedMaterial = ownerMats[d.Owner];
+                }
+                else if (strip != null)
+                {
+                    Destroy(strip);
+                    ownerStrips.Remove(i);
+                }
+
+                plates.TryGetValue(i, out var plate);
+                if (d.Mortgaged && plate == null)
+                {
+                    plate = kit.Primitive(PrimitiveType.Cube, plateMat, root);
+                    plate.name = "Mortgaged " + D.Space(i).Name;
+                    plate.transform.SetPositionAndRotation(BoardLayout.ColorBarCenter(i) + Vector3.up * 0.008f, BoardLayout.TileRotation(i));
+                    plate.transform.localScale = new Vector3(BoardLayout.TileWidthWorld * 0.92f, 0.016f, BoardLayout.ColorBarDepthWorld * 1.1f);
+                    plates[i] = plate;
+                }
+                else if (!d.Mortgaged && plate != null)
+                {
+                    Destroy(plate);
+                    plates.Remove(i);
+                }
+
+                shownBuildings.TryGetValue(i, out int had);
+                if (had != d.Buildings)
+                {
+                    RebuildBuildings(i, had, d.Buildings, animate);
+                    shownBuildings[i] = d.Buildings;
+                }
+            }
+            if (city != null) city.Refresh(S, animate);
+        }
+
+        void RebuildBuildings(int index, int had, int now, bool animate)
+        {
+            if (buildings.TryGetValue(index, out var old))
+                foreach (var g in old)
+                    if (g != null) Destroy(g);
+            var list = new List<GameObject>();
+            buildings[index] = list;
+
+            bool hotel = now == 5;
+            int count = hotel ? 1 : now;
+            for (int n = 0; n < count; n++)
+            {
+                var b = hotel ? MakeBuilding("Hotel", 0.26f * BoardLayout.Scale, hotelMat) : MakeBuilding("House", 0.15f * BoardLayout.Scale, houseMat);
+                b.transform.SetParent(root, true);
+                var target = BoardLayout.BuildingSpot(index, n, count);
+                b.transform.SetPositionAndRotation(target, BoardLayout.TileRotation(index));
+                list.Add(b);
+                if (animate && (hotel || n >= had)) StartCoroutine(Drop(b.transform, target, (n - (hotel ? 0 : had)) * 0.08f));
+            }
+        }
+
+        GameObject MakeBuilding(string part, float size, Material material)
+        {
+            var b = kit.Part(part, size, material);
+            if (b != null) return b;
+            b = new GameObject(part);
+            var cube = kit.Primitive(PrimitiveType.Cube, material, b.transform);
+            cube.transform.localScale = new Vector3(size, size * 0.8f, size * 0.7f);
+            cube.transform.localPosition = new Vector3(0f, size * 0.4f, 0f);
+            return b;
+        }
+
+        IEnumerator Drop(Transform t, Vector3 target, float delay)
+        {
+            var scale = t.localScale;
+            t.position = target + Vector3.up * 1.2f;
+            yield return Wait(Mathf.Max(0.01f, delay));
+            yield return Animate(0.3f, k =>
+            {
+                if (t != null) t.position = target + Vector3.up * (1.2f * (1f - k * k));
+            });
+            yield return Animate(0.18f, k =>
+            {
+                if (t == null) return;
+                float squash = Mathf.Sin(k * Mathf.PI) * 0.25f;
+                t.localScale = new Vector3(scale.x * (1f + squash), scale.y * (1f - squash), scale.z * (1f + squash));
+            });
+            if (t != null) t.localScale = scale;
+        }
+
+        // ---- scene building ----
+
+        void SetUpCameraAndLight()
+        {
+            cam = Camera.main;
+            if (cam == null)
+            {
+                var go = new GameObject("Main Camera") { tag = "MainCamera" };
+                cam = go.AddComponent<Camera>();
+            }
+            cam.fieldOfView = 50f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 400f;
+
+            // The day sky (Resources/Environment/Sky.mat, made by Editor/SkyboxSetup from the HDRI) lights the scene
+            // and surrounds the table; without it, a dark warm backdrop with fog and a pendant lamp.
+            var sky = Resources.Load<Material>("Environment/Sky");
+            bool daylight = sky != null;
+            if (daylight)
+            {
+                cam.clearFlags = CameraClearFlags.Skybox;
+                RenderSettings.skybox = sky;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+                RenderSettings.ambientIntensity = 1.1f;
+                // A light haze so the table's far edge melts into the park instead of ending on a hard line.
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.76f);
+                RenderSettings.fogStartDistance = 26f;
+                RenderSettings.fogEndDistance = 70f;
+                DynamicGI.UpdateEnvironment();
+                CaptureSkyReflections();
+            }
+            else
+            {
+                var backdrop = new Color(0.045f, 0.035f, 0.03f);
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = backdrop;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = backdrop;
+                RenderSettings.fogStartDistance = 22f;
+                RenderSettings.fogEndDistance = 42f;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(0.32f, 0.28f, 0.24f);
+            }
+
+            // Soft key light (casts the shadows); indoors a pendant lamp also pools light on the board.
+            Light sun = null;
+            foreach (var l in FindObjectsByType<Light>())
+                if (l.type == LightType.Directional) { sun = l; break; }
+            if (sun == null)
+            {
+                sun = new GameObject("Sun").AddComponent<Light>();
+                sun.type = LightType.Directional;
+            }
+            sun.transform.rotation = Quaternion.Euler(60f, -35f, 0f);
+            sun.shadows = LightShadows.Soft;
+            if (daylight)
+            {
+                // Bright overcast park: a high, neutral sun with soft shadows; the sky does most of the lighting.
+                sun.color = new Color(1f, 0.97f, 0.92f);
+                sun.intensity = 1.15f;
+                sun.shadowStrength = 0.55f;
+                return;
+            }
+            sun.color = new Color(1f, 0.9f, 0.78f);
+            sun.intensity = 0.55f;
+            sun.shadowStrength = 0.6f;
+
+            var pendant = new GameObject("Pendant Lamp").AddComponent<Light>();
+            pendant.transform.SetParent(root, false);
+            pendant.transform.SetPositionAndRotation(new Vector3(0f, 12f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            pendant.type = LightType.Spot;
+            pendant.spotAngle = 80f;
+            pendant.innerSpotAngle = 45f;
+            pendant.range = 30f;
+            pendant.intensity = 110f;
+            pendant.color = new Color(1f, 0.85f, 0.65f);
+        }
+
+        /// <summary>
+        /// A reflection probe that sees only the sky, rendered once, so the metal tokens and dice reflect the park.
+        /// </summary>
+        void CaptureSkyReflections()
+        {
+            var probe = new GameObject("Sky Reflections").AddComponent<ReflectionProbe>();
+            probe.transform.SetParent(root, false);
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.cullingMask = 0;
+            probe.size = new Vector3(200f, 200f, 200f);
+            probe.resolution = 256;
+            probe.RenderProbe();
+        }
+
+        /// <summary>Warm wooden planks with grain, generated so no texture asset is needed.</summary>
+        static Texture2D WoodTexture()
+        {
+            const int size = 512, plank = 64;
+            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Wood" };
+            var px = new Color[size * size];
+            var rnd = new System.Random(7);
+            var tones = new float[size / plank];
+            var offsets = new int[size / plank];
+            for (int n = 0; n < tones.Length; n++)
+            {
+                tones[n] = 0.82f + 0.3f * (float)rnd.NextDouble();
+                offsets[n] = rnd.Next(size);
+            }
+            var wood = new Color(0.56f, 0.35f, 0.19f);
+            for (int y = 0; y < size; y++)
+            {
+                int row = y / plank;
+                for (int x = 0; x < size; x++)
+                {
+                    int u = (x + offsets[row]) % size;
+                    float grain = Mathf.PerlinNoise(u * 0.012f, y * 0.22f);
+                    float fine = Mathf.PerlinNoise(u * 0.09f, y * 0.8f);
+                    float v = tones[row] * (0.72f + 0.28f * grain) * (0.93f + 0.07f * fine);
+                    if (y % plank < 2 || u < 2) v *= 0.55f;
+                    px[y * size + x] = wood * v;
+                }
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
+        void BuildBoard()
+        {
+            // BoardLayout is measured on this image; other board textures have different tile geometry.
+            var texture = Resources.Load<Texture2D>("Art/MonopolySet/Monopoly Board US");
+            if (texture == null) Debug.LogWarning("Board texture not found in Resources/Art/MonopolySet.");
+
+            var top = kit.Primitive(PrimitiveType.Quad, kit.Lit(Color.white, 0f, 0.25f, texture), root);
+            top.name = "Board Top";
+            top.transform.SetPositionAndRotation(new Vector3(0f, 0.001f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            top.transform.localScale = new Vector3(BoardLayout.BoardSize, BoardLayout.BoardSize, 1f);
+
+            var body = kit.Primitive(PrimitiveType.Cube, kit.Lit(new Color(0.92f, 0.92f, 0.86f), 0f, 0.3f), root);
+            body.name = "Board Body";
+            body.transform.position = new Vector3(0f, -0.1f, 0f);
+            body.transform.localScale = new Vector3(BoardLayout.BoardSize + 0.1f, 0.2f, BoardLayout.BoardSize + 0.1f);
+
+            var tableMaterial = kit.Lit(Color.white, 0f, 0.35f, WoodTexture(), new Vector2(6f, 6f));
+            var table = kit.Primitive(PrimitiveType.Cube, tableMaterial, root);
+            table.name = "Table";
+            table.transform.position = new Vector3(0f, -0.25f, 0f);
+            table.transform.localScale = new Vector3(40f, 0.1f, 40f);
+        }
+
+        void BuildTokens()
+        {
+            int count = S.Players.Count;
+            tokens = new Transform[count];
+            shownPos = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                var p = S.Players[i];
+                var model = MakeTokenModel(i, TokenSize);
+                var holder = new GameObject(p.Name).transform;
+                holder.SetParent(root, false);
+                var puck = kit.Primitive(PrimitiveType.Cylinder, ownerMats[i], holder);
+                puck.transform.localScale = new Vector3(0.36f, 0.012f, 0.36f);
+                puck.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+                model.transform.SetParent(holder, false);
+                model.transform.localPosition = new Vector3(0f, 0.024f, 0f);
+                tokens[i] = holder;
+            }
+        }
+
+        Material tokenMetal, guyMaterial;
+
+        GameObject MakeTokenModel(int player, float size)
+        {
+            if (tokenMetal == null)
+            {
+                tokenMetal = kit.Lit(new Color(0.80f, 0.80f, 0.83f), 0.85f, 0.65f);
+                guyMaterial = kit.Lit(Color.white, 0f, 0.3f, Resources.Load<Texture2D>("Art/MonopolyGuy/tex_6"));
+            }
+            int token = S.Players[player].Token;
+            GameObject model = null;
+            if (token < TokenParts.Length) model = kit.Part(TokenParts[token], size, tokenMetal);
+            else if (token == TokenParts.Length) model = kit.Model("Art/MonopolyGuy/Monopoly Guy", size * 1.2f, guyMaterial);
+            if (model == null)
+            {
+                model = Pawn(PlayerColors[player]);
+                model.transform.localScale = Vector3.one * (size / TokenSize);
+            }
+            return model;
+        }
+
+        /// <summary>
+        /// Renders each token once into <see cref="TokenIcons"/> for the player cards, using a small orthographic
+        /// camera far below the table so the main camera never sees the studio.
+        /// </summary>
+        IEnumerator BuildTokenIcons()
+        {
+            int count = S.Players.Count, slots = IconSlots;
+            var studio = new GameObject("Token Studio").transform;
+            studio.SetParent(root, false);
+            studio.position = new Vector3(0f, -60f, 0f);
+            for (int i = 0; i < count; i++)
+            {
+                var model = MakeTokenModel(i, 0.8f);
+                model.transform.SetParent(studio, false);
+                model.transform.localPosition = new Vector3(i + 0.5f, 0f, 0f);
+                model.transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            }
+            // The last slot is Mr. Monopoly, presenting cards and bills in the dialogs.
+            var presenter = kit.Model("Art/MonopolyGuy/Monopoly Guy", 0.9f, guyMaterial);
+            if (presenter != null)
+            {
+                presenter.transform.SetParent(studio, false);
+                presenter.transform.localPosition = new Vector3(count + 0.5f, 0f, 0f);
+                presenter.transform.localRotation = Quaternion.Euler(0f, 200f, 0f);
+            }
+
+            TokenIcons = new RenderTexture(192 * slots, 192, 16, RenderTextureFormat.ARGB32) { name = "Token Icons", antiAliasing = 4 };
+            var cameraObject = new GameObject("Token Camera");
+            cameraObject.transform.SetParent(studio, false);
+            cameraObject.transform.localPosition = new Vector3(slots / 2f, 0.42f + 4f * Mathf.Tan(12f * Mathf.Deg2Rad), -4f);
+            cameraObject.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            var studioCamera = cameraObject.AddComponent<Camera>();
+            studioCamera.orthographic = true;
+            studioCamera.orthographicSize = 0.5f;
+            studioCamera.clearFlags = CameraClearFlags.SolidColor;
+            studioCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            studioCamera.allowHDR = false;
+            studioCamera.allowMSAA = false;
+            studioCamera.nearClipPlane = 0.1f;
+            studioCamera.farClipPlane = 10f;
+            studioCamera.depth = -10f;
+            studioCamera.targetTexture = TokenIcons;
+
+            yield return null;
+            yield return null;
+            studioCamera.enabled = false;
+            studio.gameObject.SetActive(false);
+        }
+
+        GameObject Pawn(Color color)
+        {
+            var pawn = new GameObject("Pawn");
+            var m = kit.Lit(color, 0.1f, 0.6f);
+            var body = kit.Primitive(PrimitiveType.Cylinder, m, pawn.transform);
+            body.transform.localScale = new Vector3(0.18f, 0.12f, 0.18f);
+            body.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            var head = kit.Primitive(PrimitiveType.Sphere, m, pawn.transform);
+            head.transform.localScale = Vector3.one * 0.16f;
+            head.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            return pawn;
+        }
+
+        void BuildDice()
+        {
+            var dieMat = kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.7f);
+            var pipMat = kit.Lit(new Color(0.08f, 0.08f, 0.10f), 0f, 0.5f);
+            for (int d = 0; d < 2; d++)
+            {
+                var die = new GameObject("Die " + (d + 1)).transform;
+                die.SetParent(root, false);
+                kit.Primitive(PrimitiveType.Cube, dieMat, die);
+                for (int v = 1; v <= 6; v++)
+                {
+                    var n = FaceNormal(v);
+                    var t1 = Vector3.Cross(n, Mathf.Abs(n.y) > 0.5f ? Vector3.forward : Vector3.up).normalized;
+                    var t2 = Vector3.Cross(n, t1);
+                    foreach (var uv in Pips[v])
+                    {
+                        var pip = kit.Primitive(PrimitiveType.Sphere, pipMat, die);
+                        pip.transform.localPosition = n * 0.5f + (t1 * uv.x + t2 * uv.y) * 0.27f;
+                        pip.transform.localRotation = Quaternion.LookRotation(n);
+                        pip.transform.localScale = new Vector3(0.18f, 0.18f, 0.06f);
+                    }
+                }
+                die.localScale = Vector3.one * DieSize;
+                die.SetPositionAndRotation(new Vector3(d == 0 ? -0.4f : 0.4f, DieSize / 2f, -1f), Quaternion.identity);
+                diceRest[d] = die.position;
+                dice[d] = die;
+            }
+        }
+    }
+}

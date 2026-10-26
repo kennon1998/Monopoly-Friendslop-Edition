@@ -1,0 +1,56 @@
+# Changelog
+
+Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
+
+## 2026-10-26: Day sky, Monopoly Plus UI, dice, sounds
+
+### Added
+- **Day sky.** The board now sits on its table in a sunlit park: the ambientCG DayEnvironmentHDRI100 (4K) is the skybox, ambient light and token reflections, with a light haze at the table's edge. `Editor/SkyboxSetup.cs` builds `Resources/Environment/Sky.mat` on first open; without it the old dark room is used.
+- **Blurred background behind dialogs**, as in Monopoly Plus. It clears while you hold to roll.
+- **Bottom prompt bar** with key prompts: P Properties, T Trade, Tab Board Map, L Log, Esc Pause (P and T are new hotkeys). Replaces the top-left toolbar; Menu is in the Pause menu.
+- **Enter presses a dialog's first button**; buttons show key prompts (Enter, Space, R, F).
+- **Mr. Monopoly presents** Chance / Community Chest cards and "You owe" screens.
+- **Sound hooks** (`Sfx`): dice shake / throw / bounce, doubles, token steps and landing, cash, card draw, buy, build, sell, jail cage, and a looping city ambience. Files go in `Resources/Audio/Sfx/` by name (see `Docs/Backlog.md`); missing ones are skipped.
+- **Building texture hook:** `Resources/Art/Buildings/facade` replaces the generated window grid if present.
+- `Docs/Backlog.md`: sound file names, asset hooks, things to check in the editor, and open work.
+
+### Changed
+- **UI restyled after the Monopoly Plus screenshots:**
+  - Panels have a frosted white rim, soft shadow, shaded green body with light streaks and a darker header.
+  - Player cards have a colored header with token and name, a darker cash row in gold and a dark property grid; the active player's card is taller with the dice on top.
+  - The turn-order intro has colored map pins, a crown over first place and name tags under each token.
+  - The tip banner, action buttons, log panel, toast, trade and menu buttons and the dice use gradients.
+  - Text uses Segoe UI.
+- **Dice throw** is now a flight out of the hand, three shrinking bounces and a short roll onto the rolled faces (the engine still decides the result).
+- **Web-swinger** swings block to block down the street between the downtown towers, anchoring on the taller roof each time, instead of circling the landmark.
+- City build / sell / crumble animations follow fast forward.
+- The event log keeps the last 60 lines.
+- Online updates no longer resend the whole event log, and the state is sent as raw JSON instead of an escaped string.
+
+## 2026-10-26: Clean-up pass
+
+### Changed
+- New shared IMGUI kit `Gui` (scaling, shapes, rotate/scale helpers, palette, group colors, cached style variants) used by the menu and the game; roughly 65 per-frame `GUIStyle` allocations removed.
+- `ModelKit` caches materials (shared by look and tiling), destroys them on teardown, and provides `Box` / `Cylinder` / `Ball` / `Facade`. City, board and property models use them instead of their own copies.
+- The UI asks the rules engine for set ownership, rent row, sell refund and building values instead of re-deriving them (`GameEngine` exposes `OwnsWholeGroup`, `CountOwnedInGroup`, `BuildingSaleValue`, `SellRefund`).
+- Settings are cached in memory instead of read from PlayerPrefs every frame; deed card rows and group names are built once.
+- Duplicates merged: game and board start-up, leaving and rejoining, Host and Join, panel frames, dice pips, the pop-in ease, NetSession message handlers and seat-key sends.
+
+### Removed
+- Unused code: a jail-state array, a toggle style, unused parameters.
+
+## 2026-10-26: Build fixes
+
+### Fixed
+- **Everything rendered magenta in builds.** Runtime materials were copied from a primitive's material, which in a player is the built-in Standard shader that URP can't draw. They now come from `Resources/Materials/LitTemplate.mat` (URP Lit), which also makes the shader ship in builds.
+- **Colored diamonds drawn in the wrong places** (house-icon roofs, turn-order pin tails, flying bills, card die) at full-screen resolution. `GUIUtility.RotateAroundPivot` / `ScaleAroundPivot` ignore the UI scale; replaced with helpers that rotate and scale within it.
+
+## Before 2026-10-26: Up to the first full playable
+
+Built across earlier sessions before this changelog existed (summary, not a full history):
+
+- Rules engine (`Monopoly.Core`): official US rules from the docs and JSON data, debts, auctions, mortgages, trades, jail, bankruptcy, house rules as toggles, and 43 NUnit tests including a 200-game bot simulation.
+- 3D board with walking tokens, thrown dice, buildings, a jail cage, and a Monopoly Plus style follow camera.
+- Living-board city in the board's center: themed buildings per property that grow with houses and hotels, downtown towers, parks, cars, an airliner.
+- Hot-seat and online play (Unity Relay / Lobby) with rejoin after a drop and a shared pause.
+- Main menu with Settings and Credits, background music, a turn-order intro, auction countdown, money animations and a results screen.
