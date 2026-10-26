@@ -382,13 +382,19 @@ namespace Monopoly.Game
             const float gap = 10f;
             float total = order.Count * (CardWidth + gap) - gap + (order.Contains(S.CurrentPlayer) ? ActiveCardWidth - CardWidth : 0f);
             float x = W / 2f - total / 2f;
+            int hovered = -1;
+            var mouse = Event.current.mousePosition;
             foreach (int id in order)
             {
                 bool active = id == S.CurrentPlayer && S.Phase != TurnPhase.GameOver;
                 float w = active ? ActiveCardWidth : CardWidth, h = active ? ActiveCardHeight : CardHeight;
-                DrawPlayerCard(new Rect(x, H - h - 6f, w, h), id, active);
+                var r = new Rect(x, H - h - 6f, w, h);
+                DrawPlayerCard(r, id, active);
+                if (r.Contains(mouse) && !S.Player(id).Bankrupt) hovered = id;
                 x += w + gap;
             }
+            // Hovering a card shows that player's cash as a hand of Monopoly money.
+            if (hovered >= 0) DrawHand(cardRects[hovered], hovered);
         }
 
         /// <summary>
@@ -432,12 +438,13 @@ namespace Monopoly.Game
             var cashColor = direction > 0 ? new Color(0.45f, 1f, 0.5f) : direction < 0 ? new Color(1f, 0.45f, 0.4f) : active ? Gold : Color.white;
             ShadowLabel(new Rect(r.x + 12f, y, r.width - 24f, cashRow.height), p.Bankrupt ? "Bankrupt" : Money(Mathf.RoundToInt(shown)),
                 Style(money, active ? 30 : 22, TextAnchor.MiddleLeft, color: cashColor));
+            if (!p.Bankrupt) BillStackIcon(new Vector2(cashRow.xMax - 26f, cashRow.center.y), active ? 1.15f : 0.95f);
             string tag = !Online(id) ? "OFFLINE" : p.InJail ? "IN JAIL" : p.JailCards.Count > 0 ? "JAIL FREE" : null;
             if (tag != null && !p.Bankrupt)
             {
                 var tagStyle = Style(small, 11, TextAnchor.MiddleCenter, FontStyle.Bold, Color.white);
                 float tw = tagStyle.CalcSize(new GUIContent(tag)).x + 14f;
-                var pill = new Rect(cashRow.xMax - tw - 8f, cashRow.center.y - 10f, tw, 20f);
+                var pill = new Rect(cashRow.xMax - tw - 54f, cashRow.center.y - 10f, tw, 20f);
                 Fill(pill, tag == "JAIL FREE" ? new Color(0.95f, 0.6f, 0.1f) : new Color(0.75f, 0.15f, 0.12f), 10f);
                 GUI.Label(pill, tag, tagStyle);
             }
@@ -734,16 +741,15 @@ namespace Monopoly.Game
             var debt = S.Debts[0];
             int pid = debt.Debtor;
             var p = S.Player(pid);
-            var r = DialogRect(520f, 400f);
+            var r = DialogRect(520f, 450f);
             DialogFrame(r, pid, p.Name);
             PresenterIcon(new Rect(r.center.x - 50f, r.y + 58f, 100f, 100f));
-            r.y += 70f;
-            ShadowLabel(new Rect(r.x, r.y + 70f, r.width, 30f), "You owe", dialogTitle);
-            ShadowLabel(new Rect(r.x, r.y + 100f, r.width, 54f), Money(debt.Total), Style(money, 44, TextAnchor.MiddleCenter, color: Gold));
-            GUI.Label(new Rect(r.x + 30f, r.y + 160f, r.width - 60f, 60f),
+            ShadowLabel(new Rect(r.x, r.y + 150f, r.width, 30f), "You owe", dialogTitle);
+            ShadowLabel(new Rect(r.x, r.y + 178f, r.width, 54f), Money(debt.Total), Style(money, 44, TextAnchor.MiddleCenter, color: Gold));
+            DrawBillFan(new Vector2(r.center.x, r.y + 258f), debt.Total, 0.9f);
+            GUI.Label(new Rect(r.x + 30f, r.y + 294f, r.width - 60f, 60f),
                 $"{debt.Reason}. You have {Money(p.Cash)} and could raise {Money(engine.MaxRaisable(pid))} more by selling and mortgaging.",
                 Style(label, align: TextAnchor.UpperCenter));
-            r.y -= 70f;
             switch (StripButtons(r, "Properties", "Trade", "Bankrupt"))
             {
                 case 0: Do(() => OpenProperties(pid)); break;

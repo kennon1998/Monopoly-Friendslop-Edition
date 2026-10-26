@@ -10,7 +10,7 @@ namespace Monopoly.Game
 {
     /// <summary>
     /// Monopoly Plus game-flow touches: house rule choices on the setup screen, the turn order intro, the auction
-    /// countdown, money animations (bills flying between player cards, cash counters ticking) and the results screen.
+    /// countdown and the results screen. Money animations are in HotSeatGame.Money.cs.
     /// </summary>
     public sealed partial class HotSeatGame
     {
@@ -64,6 +64,7 @@ namespace Monopoly.Game
             shownCash = S.Players.Select(p => (float)p.Cash).ToArray();
             cashTarget = S.Players.Select(p => p.Cash).ToArray();
             flights.Clear();
+            popups.Clear();
             cardRects.Clear();
             auctionKey = null;
             view.MoneyMoved += OnMoneyMoved;
@@ -221,80 +222,6 @@ namespace Monopoly.Game
             var result = engine.CloseAuction();
             if (result.Ok) Publish(result.Events);
             else Toast(result.Error);
-        }
-
-        // ---- money animations ----
-
-        const float FlightTime = 0.7f;
-        readonly Dictionary<int, Rect> cardRects = new Dictionary<int, Rect>();
-        readonly List<(int from, int to, float start)> flights = new List<(int, int, float)>();
-        float[] shownCash;
-        int[] cashTarget;
-
-        /// <summary>
-        /// Money changed hands in the event now playing: fly bills from payer to payee (-1 is the Bank, at the top of
-        /// the screen) and let the cash counters run to the new totals.
-        /// </summary>
-        void OnMoneyMoved(int from, int to, int amount)
-        {
-            SyncCashTargets();
-            int bills = Mathf.Clamp(amount / 100 + 1, 1, 6);
-            for (int b = 0; b < bills; b++) flights.Add((from, to, Time.time + b * 0.07f));
-        }
-
-        void SyncCashTargets()
-        {
-            for (int i = 0; i < cashTarget.Length; i++) cashTarget[i] = S.Player(i).Cash;
-        }
-
-        float ShownCash(int id) => shownCash == null ? S.Player(id).Cash : shownCash[id];
-
-        /// <summary>+1 while the counter is still rising, -1 while falling, 0 once it shows the real amount.</summary>
-        int CashDirection(int id)
-        {
-            if (shownCash == null) return 0;
-            float diff = cashTarget[id] - shownCash[id];
-            return Mathf.Abs(diff) < 0.5f ? 0 : Math.Sign(diff);
-        }
-
-        void UpdateCash()
-        {
-            if (shownCash == null) return;
-            // Between animations every counter catches up to the real totals (trades, skipped events).
-            if (!view.Busy) SyncCashTargets();
-            for (int i = 0; i < shownCash.Length; i++)
-            {
-                float diff = cashTarget[i] - shownCash[i];
-                shownCash[i] = Mathf.MoveTowards(shownCash[i], cashTarget[i], Mathf.Max(40f, Mathf.Abs(diff) * 3f) * Time.deltaTime);
-            }
-        }
-
-        void DrawMoneyFlights()
-        {
-            if (flights.Count == 0) return;
-            var billText = Style(bold, 14, TextAnchor.MiddleCenter, color: new Color(0.12f, 0.32f, 0.12f));
-            var bank = new Vector2(W / 2f, 70f);
-            for (int n = flights.Count - 1; n >= 0; n--)
-            {
-                var (from, to, start) = flights[n];
-                float t = (Time.time - start) / FlightTime;
-                if (t < 0f) continue;
-                if (t >= 1f)
-                {
-                    flights.RemoveAt(n);
-                    continue;
-                }
-                var a = from >= 0 && cardRects.TryGetValue(from, out var ra) ? ra.center : bank;
-                var b = to >= 0 && cardRects.TryGetValue(to, out var rb) ? rb.center : bank;
-                var p = Vector2.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t)) + Vector2.down * (Mathf.Sin(t * Mathf.PI) * 90f);
-                var bill = new Rect(p.x - 22f, p.y - 11f, 44f, 22f);
-                var saved = GUI.matrix;
-                Rotate(Mathf.Sin(t * 12f + n) * 15f, p);
-                Fill(bill, new Color(0.30f, 0.55f, 0.30f), 3f);
-                Fill(Inset(bill, 2f), new Color(0.66f, 0.85f, 0.58f), 2f);
-                GUI.Label(bill, "$", billText);
-                GUI.matrix = saved;
-            }
         }
 
         // ---- results ----

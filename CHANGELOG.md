@@ -2,6 +2,16 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Monopoly money
+
+### Added
+- **Real Monopoly bills on screen.** The game now uses the bill art in `Resources/Art/MonopolySet` ($1 to $500, fronts and backs). The money display and animation code lives in a new partial file, `HotSeatGame.Money.cs`.
+- **Payments fly as the actual bills.** A $250 rent flies two $100s and a $50 (the fewest bills, up to 8). The bills arc between player cards and the Bank at the top of the screen, turning and flipping to show their backs.
+- **Amount pop-ups:** "+$200" rises in green off the card that got paid as the bills arrive, and "-$50" in red off the card that paid.
+- **Hover a player card to see their money as a hand of bills:** one pile per denomination, with the count under it. Smaller bills are filled first, as in the official starting hand, so $1500 shows exactly 2 x $500, 2 x $100, 2 x $50, 6 x $20, 5 x $10, 5 x $5 and 5 x $1.
+- A small fanned bill stack on every player card's cash row.
+- The "You owe" dialog fans out the bills owed under the amount.
+
 ## 2026-10-26: Day sky, Monopoly Plus UI, dice, sounds
 
 ### Added
