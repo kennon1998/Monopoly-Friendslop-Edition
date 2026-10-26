@@ -391,8 +391,13 @@ namespace Monopoly.Game
                 if (r.Contains(mouse) && !S.Player(id).Bankrupt) hovered = id;
                 x += w + gap;
             }
-            // Hovering a card shows that player's cash as a hand of Monopoly money.
-            if (hovered >= 0) DrawHand(cardRects[hovered], hovered);
+            // Hovering a card's property grid blows it up into mini deed cards; anywhere else on the card shows
+            // that player's cash as a hand of Monopoly money.
+            if (hovered >= 0)
+            {
+                if (gridRects.TryGetValue(hovered, out var grid) && grid.Contains(mouse)) DrawOwnedProperties(cardRects[hovered], hovered);
+                else DrawHand(cardRects[hovered], hovered);
+            }
         }
 
         /// <summary>
@@ -449,6 +454,7 @@ namespace Monopoly.Game
             y += cashRow.height;
 
             var body = new Rect(r.x, y, r.width, r.yMax - y);
+            gridRects[id] = body;
             BottomRounded(body, new Color(0.10f, 0.12f, 0.14f, 0.94f), new Color(0.04f, 0.05f, 0.06f, 0.96f), 8f);
             float cell = active ? 14f : 11.5f, cellGap = 3f;
             float gridW = GridGroups.Length * (cell + cellGap) - cellGap;
@@ -473,6 +479,99 @@ namespace Monopoly.Game
         /// One column per color group (plus railroads and utilities): dark slots, lit in the group color when owned,
         /// with houses as a number and a hotel as a red block.
         /// </summary>
+        /// <summary>The property-grid area of each player card (hovering it opens <see cref="DrawOwnedProperties"/>).</summary>
+        readonly Dictionary<int, Rect> gridRects = new Dictionary<int, Rect>();
+
+        const float MiniDeedW = 108f, MiniDeedH = 78f, MiniDeedGap = 8f;
+
+        /// <summary>
+        /// The hovered player's property grid blown up: a mini title deed for each property they own, one column per
+        /// color group in board order, showing the name, buildings (or MORTGAGED) and the rent it charges right now.
+        /// Complete color sets get a gold border.
+        /// </summary>
+        void DrawOwnedProperties(Rect card, int player)
+        {
+            var columns = new List<List<int>>();
+            foreach (string group in GridGroups)
+            {
+                var owned = data.GroupMembers(group).Where(i => S.Deed(i).Owner == player).ToList();
+                if (owned.Count > 0) columns.Add(owned);
+            }
+
+            const float pad = 14f, header = 34f;
+            int rows = columns.Count == 0 ? 0 : columns.Max(c => c.Count);
+            float w = Mathf.Max(260f, columns.Count * (MiniDeedW + MiniDeedGap) - MiniDeedGap + 2f * pad);
+            float h = header + pad + Mathf.Max(30f, rows * (MiniDeedH + MiniDeedGap) - MiniDeedGap) + pad;
+            var r = new Rect(Mathf.Clamp(card.center.x - w / 2f, 8f, W - w - 8f), Mathf.Max(8f, card.y - h - 14f), w, h);
+            Shadow(r, 10f, 6f, 3f);
+            GlassRim(r, 10f, 3f);
+            Gradient(r, new Color(0.17f, 0.50f, 0.33f, 0.97f), new Color(0.08f, 0.32f, 0.20f, 0.97f), 10f);
+            int count = columns.Sum(c => c.Count);
+            ShadowLabel(new Rect(r.x, r.y + 6f, r.width, header - 6f),
+                $"{S.Player(player).Name}'s properties  ·  {count} owned", Style(bold, 16, TextAnchor.MiddleCenter), 0.35f);
+
+            if (count == 0)
+            {
+                GUI.Label(new Rect(r.x, r.y + header + 6f, r.width, 30f), "No properties yet", Style(label, 15, TextAnchor.MiddleCenter));
+                return;
+            }
+            for (int c = 0; c < columns.Count; c++)
+            for (int k = 0; k < columns[c].Count; k++)
+                DrawMiniDeed(new Rect(r.x + pad + c * (MiniDeedW + MiniDeedGap), r.y + header + pad + k * (MiniDeedH + MiniDeedGap), MiniDeedW, MiniDeedH), columns[c][k]);
+        }
+
+        /// <summary>A small title deed: color bar with the name, buildings or MORTGAGED, and the current rent.</summary>
+        void DrawMiniDeed(Rect r, int index)
+        {
+            var deed = data.Deed(index);
+            var d = S.Deed(index);
+            var ink = new Color(0.08f, 0.08f, 0.08f);
+            bool fullSet = deed.Kind == SpaceType.Property && engine.OwnsWholeGroup(d.Owner, deed.Group);
+
+            Fill(new Rect(r.x + 2f, r.y + 3f, r.width, r.height), new Color(0f, 0f, 0f, 0.3f), 5f);
+            if (fullSet) Fill(Inset(r, -3f), Gold, 7f);
+            Fill(r, new Color(0.99f, 0.99f, 0.97f), 4f);
+            var inner = Inset(r, 3f);
+            Outline(inner, ink, 1f);
+
+            // Color bar with the name, white or black text depending on how dark the color is.
+            var bar = new Rect(inner.x + 3f, inner.y + 3f, inner.width - 6f, 30f);
+            var color = DeedColor(deed);
+            Fill(bar, color);
+            Outline(bar, ink, 1f);
+            var text = color.r * 0.3f + color.g * 0.59f + color.b * 0.11f < 0.45f ? Color.white : ink;
+            GUI.Label(Inset(bar, 1f), deed.Name.ToUpperInvariant(), Style(deedName, 10, TextAnchor.MiddleCenter, color: text, wrap: true));
+
+            // Buildings: a row of green houses, or a red hotel.
+            var middle = new Rect(inner.x + 4f, bar.yMax + 4f, inner.width - 8f, 16f);
+            if (d.Buildings == 5) HouseIcon(new Rect(middle.center.x - 8f, middle.y, 16f, 16f), new Color(0.80f, 0.14f, 0.12f), null);
+            else if (d.Buildings > 0)
+            {
+                float x0 = middle.center.x - d.Buildings * 9f;
+                for (int n = 0; n < d.Buildings; n++) HouseIcon(new Rect(x0 + n * 18f, middle.y, 15f, 15f), new Color(0.20f, 0.62f, 0.26f), null);
+            }
+
+            GUI.Label(new Rect(inner.x, inner.yMax - 18f, inner.width, 16f), RentNow(deed, d), Style(deedRow, 11, TextAnchor.MiddleCenter, FontStyle.Bold));
+
+            if (d.Mortgaged)
+            {
+                Fill(inner, new Color(0.3f, 0.3f, 0.3f, 0.5f), 2f);
+                GUI.Label(new Rect(inner.x, middle.y - 2f, inner.width, 20f), "MORTGAGED", Style(deedName, 12, TextAnchor.MiddleCenter, color: new Color(0.85f, 0.1f, 0.1f)));
+            }
+        }
+
+        /// <summary>What landing on the deed would cost right now, in a few words.</summary>
+        string RentNow(DeedData deed, DeedState d)
+        {
+            if (d.Mortgaged) return "No rent";
+            if (deed.Kind == SpaceType.Utility)
+            {
+                int owned = engine.CountOwnedInGroup(d.Owner, deed.Group);
+                return $"Rent {deed.DiceMultiplierByCount[owned - 1]}x dice";
+            }
+            return "Rent " + Money(engine.Rent(d.Index));
+        }
+
         void DrawPropertyGrid(Vector2 origin, int player, float cell, float gap)
         {
             for (int col = 0; col < GridGroups.Length; col++)

@@ -2,6 +2,12 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-26: Property popup on player cards
+
+### Added
+- **Hovering a player card's property grid opens a bigger panel above the card** with a mini title deed for each property that player owns. The deeds are grouped in color-set columns in board order. Each one shows the name in its color bar, its houses or hotel, a MORTGAGED stamp when mortgaged, and the rent it charges right now (dice multiplier for utilities). Complete color sets get a gold border.
+- Hovering the rest of the card still shows the player's money as bills.
+
 ## 2026-10-26: Broken text styles fixed
 
 ### Fixed
