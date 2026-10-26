@@ -19,7 +19,7 @@ namespace Monopoly.Game
         /// <summary>The official starting hand ($1500): 2 x $500, 2 x $100, 2 x $50, 6 x $20, 5 x $10, 5 x $5, 5 x $1.</summary>
         static readonly int[] StartingHand = { 2, 2, 2, 6, 5, 5, 5 };
 
-        const float FlightTime = 1.0f, BillStagger = 0.09f, PopupTime = 1.6f;
+        const float FlightTime = 1.0f, BillStagger = 0.09f, PopupTime = 1.4f;
         const int MaxFlyingBills = 8;
         /// <summary>A bill is twice as wide as it is tall, like the art.</summary>
         const float BillW = 76f, BillH = 38f;
@@ -183,15 +183,15 @@ namespace Monopoly.Game
                     popups.RemoveAt(n);
                     continue;
                 }
-                float rise = Mathf.Sqrt(t) * 64f, alpha = t < 0.75f ? 1f : (1f - t) / 0.25f;
+                float rise = Mathf.Sqrt(t) * 46f, alpha = t < 0.75f ? 1f : (1f - t) / 0.25f;
                 var color = amount >= 0 ? new Color(0.55f, 1f, 0.55f, alpha) : new Color(1f, 0.5f, 0.45f, alpha);
-                var r = new Rect(card.x - 40f, card.y - 50f - rise, card.width + 80f, 50f);
+                var r = new Rect(card.x, card.y - 34f - rise, card.width, 34f);
                 // Scale in quickly so it pops.
                 var saved = GUI.matrix;
                 ScaleAround(Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(t * 6f)), r.center);
                 string text = (amount >= 0 ? "+" : "-") + Money(Mathf.Abs(amount));
-                GUI.Label(new Rect(r.x + 2f, r.y + 3f, r.width, r.height), text, Style(money, 42, TextAnchor.MiddleCenter, color: new Color(0f, 0f, 0f, 0.55f * alpha)));
-                GUI.Label(r, text, Style(money, 42, TextAnchor.MiddleCenter, color: color));
+                GUI.Label(new Rect(r.x + 1f, r.y + 2f, r.width, r.height), text, Style(money, 28, TextAnchor.MiddleCenter, color: new Color(0f, 0f, 0f, 0.55f * alpha)));
+                GUI.Label(r, text, Style(money, 28, TextAnchor.MiddleCenter, color: color));
                 GUI.matrix = saved;
             }
         }
