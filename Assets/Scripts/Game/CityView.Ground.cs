@@ -1,0 +1,535 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Monopoly.Game
+{
+    /// <summary>
+    /// The ground level of the city, built so every surface has exactly one owner (no layer shows through another):
+    /// <list type="bullet">
+    /// <item>The frontage band: a raised concrete sidewalk running the full length of each side between the board and
+    /// the dice street, with a low stone balustrade along the board's edge and lamp posts between the lots.</item>
+    /// <item>Property lots: a planted plinth with a stone coping that the building stands on; its garden (built with
+    /// the building, <see cref="BuildYard"/>) grows tidier and grander with each house.</item>
+    /// <item>Corner plazas in cobbles with a planter and a tree, shop forecourts with planters and benches.</item>
+    /// <item>Downtown blocks: curbed sidewalks with street trees in tree pits, lamps, benches and kiosks; the open
+    /// cells are pocket parks of four kinds (grove, garden square, playground, pond).</item>
+    /// </list>
+    /// Top surfaces use world-space texture coordinates, so the concrete, grass and cobbles run on without seams across
+    /// neighbouring pieces. Everything static is baked into a few meshes (<see cref="Batcher"/>). The decoration has its
+    /// own random sequence, so the seeded building layout (and the Blender tower models built from it) is unchanged.
+    /// </summary>
+    public sealed partial class CityView
+    {
+        /// <summary>Top of the raised sidewalks (frontage band and downtown blocks).</summary>
+        const float WalkTop = Base + 0.018f;
+        /// <summary>Top of a property lot's planted plinth, where its building stands.</summary>
+        const float LotTop = WalkTop + 0.03f;
+
+        Batcher ground;
+        MeshData paveTop, grassTop, cobbleTop, pathTop, mulchTop;
+        System.Random decor;
+        Material paveMat, grassMat, cobbleMat, pathMat, mulchMat, curbMat, plinthMat, copingMat;
+        Material hedgeMat, shrubMat, shrub2Mat, darkGreenMat, woodMat, lampGlobeMat, hydrantMat, sandMat;
+        Material[] flowerMats;
+        /// <summary>Trees that sway in the breeze: (tree, phase, strength).</summary>
+        readonly List<(Transform tree, float phase, float strength, float yaw)> swaying = new List<(Transform, float, float, float)>();
+        readonly List<Texture2D> extraTextures = new List<Texture2D>();
+
+        void BeginGround()
+        {
+            decor = new System.Random(4242);
+            ground = new Batcher();
+            paveTop = new MeshData();
+            grassTop = new MeshData();
+            cobbleTop = new MeshData();
+            pathTop = new MeshData();
+            mulchTop = new MeshData();
+
+            var concrete = ConcreteTexture();
+            var turf = GrassTexture();
+            extraTextures.Add(concrete);
+            extraTextures.Add(turf);
+            paveMat = kit.Lit(new Color(0.93f, 0.92f, 0.89f), 0f, 0.12f, concrete);
+            grassMat = kit.Lit(Color.white, 0f, 0.08f, turf);
+            cobbleMat = cobbleTex != null ? kit.Lit(new Color(1.05f, 1.02f, 0.98f), 0f, 0.15f, cobbleTex) : kit.Lit(new Color(0.72f, 0.68f, 0.62f), 0f, 0.15f);
+            pathMat = kit.Lit(new Color(0.86f, 0.80f, 0.68f), 0f, 0.08f);
+            mulchMat = kit.Lit(new Color(0.36f, 0.25f, 0.17f), 0f, 0.05f);
+            sandMat = kit.Lit(new Color(0.93f, 0.85f, 0.64f), 0f, 0.05f);
+            curbMat = kit.Lit(new Color(0.80f, 0.79f, 0.76f), 0f, 0.2f);
+            plinthMat = kit.Lit(new Color(0.74f, 0.69f, 0.62f), 0f, 0.15f);
+            copingMat = kit.Lit(new Color(0.93f, 0.91f, 0.87f), 0f, 0.25f);
+            hedgeMat = kit.Lit(new Color(0.17f, 0.42f, 0.19f), 0f, 0.15f);
+            shrubMat = kit.Lit(new Color(0.26f, 0.56f, 0.24f), 0f, 0.15f);
+            shrub2Mat = kit.Lit(new Color(0.42f, 0.64f, 0.22f), 0f, 0.15f);
+            darkGreenMat = kit.Lit(new Color(0.12f, 0.22f, 0.17f), 0.5f, 0.45f);
+            woodMat = kit.Lit(new Color(0.58f, 0.40f, 0.24f), 0f, 0.25f);
+            lampGlobeMat = kit.Lit(new Color(1f, 0.97f, 0.86f), 0f, 0.9f);
+            hydrantMat = kit.Lit(new Color(0.85f, 0.14f, 0.10f), 0.2f, 0.6f);
+            flowerMats = new[]
+            {
+                kit.Lit(new Color(0.92f, 0.20f, 0.25f), 0f, 0.3f), kit.Lit(new Color(1f, 0.82f, 0.18f), 0f, 0.3f),
+                kit.Lit(new Color(0.98f, 0.55f, 0.75f), 0f, 0.3f), kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.3f),
+                kit.Lit(new Color(0.58f, 0.36f, 0.85f), 0f, 0.3f), kit.Lit(new Color(1f, 0.55f, 0.15f), 0f, 0.3f),
+            };
+        }
+
+        /// <summary>The frontage band along each side, the board-edge balustrade and the lamps between lots.</summary>
+        void BuildFrontageBand()
+        {
+            float depth = RingPadTo * TileW;
+            // Top and bottom bands run corner to corner; the side bands fill in between them.
+            Walk(-Half, Half, -Half, -Half + depth);
+            Walk(-Half, Half, Half - depth, Half);
+            Walk(-Half, -Half + depth, -Half + depth, Half - depth);
+            Walk(Half - depth, Half, -Half + depth, Half - depth);
+
+            for (int side = 0; side < 4; side++)
+            {
+                var first = BoardLayout.InnerEdgePoint(side * 10 + 1);
+                var along = BoardLayout.TravelDirection(side * 10 + 1);
+                var inward = CameraDirector.Inward(along);
+                var start = first - along * (TileW * 0.5f);
+                start.y = 0f;
+                // A low balustrade on the board's edge: stone posts with a coping rail, broken at each lot's walk.
+                for (int k = 0; k < 9; k++)
+                {
+                    var cellStart = start + along * (k * TileW) + inward * 0.03f;
+                    for (int n = 0; n <= 8; n++)
+                    {
+                        if (n == 4) continue;
+                        ground.Box(copingMat, cellStart + along * (TileW * (n + 0.5f) / 9f) + Vector3.up * (WalkTop + 0.016f), new Vector3(0.016f, 0.032f, 0.016f), castShadows: false);
+                    }
+                    foreach (var (a, b) in new[] { (0.06f, 0.42f), (0.58f, 0.94f) })
+                    {
+                        var mid = cellStart + along * (TileW * (a + b) / 2f);
+                        ground.Box(copingMat, mid + Vector3.up * (WalkTop + 0.034f), Flat(along, TileW * (b - a), 0.022f, 0.007f), castShadows: false);
+                    }
+                    // Lamp posts between the lots, alternating with a fire hydrant or a bench.
+                    if (k > 0)
+                    {
+                        var between = start + along * (k * TileW) + inward * (0.07f * TileW);
+                        Lamp(between);
+                        if (k % 3 == 1) Hydrant(between + along * 0.1f);
+                    }
+                }
+            }
+        }
+
+        /// <summary>A raised concrete sidewalk slab over x0..x1, z0..z1 with a curb on its edges.</summary>
+        void Walk(float x0, float x1, float z0, float z1, float top = WalkTop)
+        {
+            ground.Box(curbMat, new Vector3((x0 + x1) / 2f, (Base + top) / 2f - 0.0005f, (z0 + z1) / 2f), new Vector3(x1 - x0, top - Base - 0.001f, z1 - z0), castShadows: false);
+            paveTop.WorldQuad(x0, x1, z0, z1, top, 0.29f);
+        }
+
+        /// <summary>A property's plinth: stone sides, a pale coping and a lawn on top for its garden and building.</summary>
+        void Plinth(Vector3 center, Vector3 along, float width, float depth)
+        {
+            var size = Flat(along, width, depth, 1f);
+            float x0 = center.x - size.x / 2f, x1 = center.x + size.x / 2f, z0 = center.z - size.z / 2f, z1 = center.z + size.z / 2f;
+            ground.Box(plinthMat, new Vector3(center.x, (WalkTop + LotTop) / 2f - 0.0005f, center.z), new Vector3(size.x, LotTop - WalkTop - 0.001f, size.z));
+            // Coping: a thin pale rim standing just proud of the lawn.
+            const float c = 0.018f;
+            ground.Box(copingMat, new Vector3(center.x, LotTop + 0.002f, z0 + c / 2f), new Vector3(size.x + 0.006f, 0.008f, c), castShadows: false);
+            ground.Box(copingMat, new Vector3(center.x, LotTop + 0.002f, z1 - c / 2f), new Vector3(size.x + 0.006f, 0.008f, c), castShadows: false);
+            ground.Box(copingMat, new Vector3(x0 + c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
+            ground.Box(copingMat, new Vector3(x1 - c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
+            grassTop.WorldQuad(x0 + c, x1 - c, z0 + c, z1 - c, LotTop, 1.2f);
+        }
+
+        /// <summary>
+        /// The lot in front of board tile <paramref name="index"/>: a plinth for an ownable lot, a forecourt for a shop,
+        /// and the corner cells' cobbled plazas.
+        /// </summary>
+        void LotGround(int index, int k, Vector3 edge, Vector3 along, Vector3 inward, Vector3 center, float width)
+        {
+            bool corner = k == 1 || k == 9;
+            if (corner)
+            {
+                if (k == 1) CornerPlaza(edge - along * (TileW * 0.5f), along, inward);
+                if (data.IsOwnable(index)) Plinth(center, along, width * 1.45f, width * 1.45f);
+                return;
+            }
+            if (data.IsOwnable(index))
+            {
+                Plinth(edge + inward * (0.44f * TileW), along, Pad * TileW, 0.68f * TileW);
+                return;
+            }
+            // A shop's forecourt: planters either side of the door and a bench.
+            foreach (float s in new[] { -1f, 1f })
+                Planter(edge + inward * (0.16f * TileW) + along * (s * 0.36f * TileW), decor.Next(3));
+            Bench(edge + inward * (0.12f * TileW) + along * (0.2f * TileW), along);
+        }
+
+        /// <summary>A corner cell: cobbles out to the dice streets, a round planter with a tree on the inner corner.</summary>
+        void CornerPlaza(Vector3 cornerPoint, Vector3 along, Vector3 inward)
+        {
+            float d = RingPadTo * TileW;
+            var far = cornerPoint + (along + inward) * d;
+            float x0 = Mathf.Min(cornerPoint.x, far.x), x1 = Mathf.Max(cornerPoint.x, far.x);
+            float z0 = Mathf.Min(cornerPoint.z, far.z), z1 = Mathf.Max(cornerPoint.z, far.z);
+            cobbleTop.WorldQuad(x0, x1, z0, z1, WalkTop + 0.0008f, 0.5f);
+            var p = cornerPoint + (along + inward) * (d * 0.8f);
+            p.y = WalkTop;
+            ground.Cylinder(copingMat, p, 0.2f, 0.035f);
+            var soil = p + Vector3.up * 0.0355f;
+            mulchTop.Disc(soil, 0.085f, 0.085f, 14);
+            Tree(soil, 0.2f, 1f);
+            for (int n = 0; n < 6; n++)
+            {
+                float a = n * Mathf.PI / 3f;
+                ground.Ball(flowerMats[(n + 1) % flowerMats.Length], soil + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.065f, Vector3.one * 0.02f, false);
+            }
+        }
+
+        /// <summary>A downtown block's sidewalk with its street furniture; the building goes on top.</summary>
+        void BlockGround(int i, int j, Vector3 center, float pad, bool trees)
+        {
+            float h = pad / 2f;
+            Walk(center.x - h, center.x + h, center.z - h, center.z + h);
+            if (!trees) return;
+            // Street trees in square pits at two corners (picked per block), lamps at the others.
+            int pick = (i * 7 + j * 3) % 4;
+            for (int c = 0; c < 4; c++)
+            {
+                var corner = center + new Vector3((c % 2 == 0 ? -1f : 1f) * (h - 0.06f), WalkTop, (c / 2 == 0 ? -1f : 1f) * (h - 0.06f));
+                if (c == pick || c == (pick + 2) % 4)
+                {
+                    mulchTop.WorldQuad(corner.x - 0.035f, corner.x + 0.035f, corner.z - 0.035f, corner.z + 0.035f, WalkTop + 0.0012f, 0.3f);
+                    Tree(corner, Range2(0.15f, 0.2f), 0.8f);
+                }
+                else Lamp(corner);
+            }
+            // Now and then a bench or a news kiosk on the sidewalk.
+            int extra = (i * 13 + j * 5) % 5;
+            var side = new Vector3(0f, WalkTop, -h + 0.04f) + center;
+            if (extra == 0) Bench(side + Vector3.right * 0.12f, Vector3.right);
+            else if (extra == 1) Kiosk(side - Vector3.right * 0.15f);
+        }
+
+        /// <summary>A pocket park in an open downtown cell: one of a grove, a garden square, a playground or a pond.</summary>
+        void PocketPark(int i, int j, Vector3 center, float pad)
+        {
+            float h = pad / 2f;
+            // A curb around the lawn, the lawn just inside it.
+            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(pad, WalkTop - Base - 0.001f, pad), castShadows: false);
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z - h + 0.05f, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z + h - 0.05f, center.z + h, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x - h, center.x - h + 0.05f, center.z - h + 0.05f, center.z + h - 0.05f, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x + h - 0.05f, center.x + h, center.z - h + 0.05f, center.z + h - 0.05f, WalkTop, 0.29f);
+            float g = h - 0.05f;
+            grassTop.WorldQuad(center.x - g, center.x + g, center.z - g, center.z + g, WalkTop, 1.2f);
+            var top = center + Vector3.up * WalkTop;
+            int kind = (i * 3 + j * 5) % 4;
+            switch (kind)
+            {
+                case 0:
+                {
+                    // Grove: a winding path corner to corner through a stand of trees.
+                    var path = new List<Vector3>();
+                    for (int n = 0; n <= 12; n++)
+                    {
+                        float t = n / 12f;
+                        var p = Vector3.Lerp(new Vector3(-g, 0f, -g), new Vector3(g, 0f, g), t);
+                        p += new Vector3(1f, 0f, -1f).normalized * (Mathf.Sin(t * Mathf.PI * 2f) * g * 0.35f);
+                        path.Add(top + p + Vector3.up * 0.0008f);
+                    }
+                    pathTop.Strip(path, 0.07f);
+                    foreach (var o in new[] { new Vector2(-0.6f, 0.45f), new Vector2(-0.25f, 0.7f), new Vector2(0.55f, -0.55f), new Vector2(0.75f, -0.1f), new Vector2(0.2f, -0.75f), new Vector2(-0.7f, -0.05f) })
+                        Tree(top + new Vector3(o.x * g, 0f, o.y * g), Range2(0.17f, 0.24f), 1f);
+                    Bench(top + new Vector3(-0.2f * g, 0f, -0.45f * g), Vector3.right);
+                    Shrubs(top + new Vector3(0.45f * g, 0f, 0.55f * g), 0.1f, 5);
+                    break;
+                }
+                case 1:
+                {
+                    // Garden square: crossing paths, a round flower bed with an obelisk, trees on the corners.
+                    pathTop.WorldQuad(top.x - 0.04f, top.x + 0.04f, top.z - g, top.z + g, top.y + 0.0008f, 0.5f);
+                    pathTop.WorldQuad(top.x - g, top.x - 0.12f, top.z - 0.04f, top.z + 0.04f, top.y + 0.0008f, 0.5f);
+                    pathTop.WorldQuad(top.x + 0.12f, top.x + g, top.z - 0.04f, top.z + 0.04f, top.y + 0.0008f, 0.5f);
+                    pathTop.Ring(top + Vector3.up * 0.0009f, 0.12f, 0.17f, 24);
+                    mulchTop.Disc(top + Vector3.up * 0.001f, 0.12f, 0.12f, 20);
+                    FlowerRing(top, 0.09f, 12);
+                    ground.Box(copingMat, top + Vector3.up * 0.015f, new Vector3(0.05f, 0.03f, 0.05f));
+                    ground.Box(copingMat, top + Vector3.up * 0.07f, new Vector3(0.025f, 0.08f, 0.025f), 45f);
+                    for (int c = 0; c < 4; c++)
+                        Tree(top + new Vector3((c % 2 == 0 ? -1f : 1f) * g * 0.62f, 0f, (c / 2 == 0 ? -1f : 1f) * g * 0.62f), Range2(0.16f, 0.21f), 1f);
+                    break;
+                }
+                case 2:
+                {
+                    // Playground: a sandpit with a slide, swings and a climbing frame, trees behind, benches in front.
+                    SandPit(top + new Vector3(-0.08f, 0f, 0.05f), 0.22f, 0.18f);
+                    var red = kit.Lit(new Color(0.9f, 0.22f, 0.18f), 0f, 0.5f);
+                    var blue = kit.Lit(new Color(0.2f, 0.45f, 0.9f), 0f, 0.5f);
+                    var yellow = kit.Lit(new Color(1f, 0.8f, 0.15f), 0f, 0.5f);
+                    var slide = top + new Vector3(-0.16f, 0f, 0.1f);
+                    ground.Box(blue, slide + new Vector3(0f, 0.035f, 0f), new Vector3(0.035f, 0.07f, 0.035f));
+                    ground.Box(yellow, slide + new Vector3(0.055f, 0.035f, 0f), new Vector3(0.11f, 0.008f, 0.03f), Quaternion.Euler(0f, 0f, -32f));
+                    var swing = top + new Vector3(0.0f, 0f, -0.02f);
+                    foreach (float s in new[] { -0.06f, 0.06f })
+                        ground.Box(red, swing + new Vector3(s, 0.04f, 0f), new Vector3(0.008f, 0.08f, 0.008f));
+                    ground.Box(red, swing + new Vector3(0f, 0.08f, 0f), new Vector3(0.13f, 0.008f, 0.008f));
+                    ground.Box(woodMat, swing + new Vector3(0f, 0.025f, 0f), new Vector3(0.03f, 0.004f, 0.015f));
+                    var frame = top + new Vector3(0.06f, 0f, 0.12f);
+                    ground.Box(yellow, frame + Vector3.up * 0.03f, new Vector3(0.07f, 0.06f, 0.07f));
+                    ground.Box(red, frame + Vector3.up * 0.065f, new Vector3(0.08f, 0.008f, 0.08f));
+                    Tree(top + new Vector3(0.6f * g, 0f, 0.65f * g), 0.2f, 1f);
+                    Tree(top + new Vector3(-0.7f * g, 0f, 0.7f * g), 0.17f, 1f);
+                    Tree(top + new Vector3(0.7f * g, 0f, -0.2f * g), 0.19f, 1f);
+                    Bench(top + new Vector3(-0.1f, 0f, -0.7f * g), Vector3.right);
+                    Bench(top + new Vector3(0.15f, 0f, -0.7f * g), Vector3.right);
+                    break;
+                }
+                default:
+                {
+                    // Pond park: an irregular pond with stepping stones, reeds, a willow-like tree and benches.
+                    var pond = top + new Vector3(0.04f * g, 0.0015f, 0.05f * g);
+                    mulchTop.Disc(pond, 0.27f, 0.2f, 24, 20f);
+                    var water = new MeshData();
+                    water.Disc(pond + Vector3.up * 0.001f, 0.24f, 0.17f, 24, 20f);
+                    Mesh(water, "Pond", library.Water);
+                    for (int n = 0; n < 9; n++)
+                    {
+                        float a = n * 0.7f + 0.3f;
+                        var stone = pond + new Vector3(Mathf.Cos(a) * 0.26f, 0.004f, Mathf.Sin(a) * 0.19f);
+                        ground.Ball(copingMat, stone, new Vector3(0.035f, 0.014f, 0.03f), false);
+                    }
+                    for (int n = 0; n < 7; n++)
+                        ground.Box(shrub2Mat, pond + new Vector3(-0.2f + n * 0.012f, 0.02f, 0.12f + (n % 2) * 0.01f), new Vector3(0.004f, 0.04f, 0.004f), n * 13f, false);
+                    Tree(top + new Vector3(-0.72f * g, 0f, -0.6f * g), 0.22f, 1.2f);
+                    Tree(top + new Vector3(0.72f * g, 0f, 0.68f * g), 0.18f, 1f);
+                    Bench(top + new Vector3(0.1f, 0f, -0.72f * g), Vector3.right);
+                    Shrubs(top + new Vector3(0.6f * g, 0f, -0.6f * g), 0.08f, 4);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>The fountain parks: a lawn with a ring path, four paths in from the corners, flower beds and benches.</summary>
+        void FountainGround(Vector3 center, float size)
+        {
+            float h = size / 2f, g = h - 0.05f;
+            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(size, WalkTop - Base - 0.001f, size), castShadows: false);
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z - g, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z + g, center.z + h, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x - h, center.x - g, center.z - g, center.z + g, WalkTop, 0.29f);
+            paveTop.WorldQuad(center.x + g, center.x + h, center.z - g, center.z + g, WalkTop, 0.29f);
+            grassTop.WorldQuad(center.x - g, center.x + g, center.z - g, center.z + g, WalkTop, 1.2f);
+            var top = center + Vector3.up * (WalkTop + 0.0008f);
+            pathTop.Ring(top, size * 0.24f, size * 0.33f, 32);
+            for (int c = 0; c < 4; c++)
+            {
+                var dir = new Vector3(c % 2 == 0 ? -1f : 1f, 0f, c / 2 == 0 ? -1f : 1f).normalized;
+                pathTop.Strip(new List<Vector3> { top + dir * (size * 0.3f), top + dir * (g * 1.4f) }, 0.05f);
+                // Flower beds in the quarters between the paths.
+                var bed = top + Quaternion.Euler(0f, 45f, 0f) * dir * (g * 0.85f) + Vector3.up * 0.0004f;
+                mulchTop.Disc(bed, 0.08f, 0.05f, 14, 45f + c * 90f);
+                FlowerRing(bed, 0.04f, 6);
+            }
+            Bench(top + new Vector3(0f, 0f, -size * 0.38f), Vector3.right);
+            Bench(top + new Vector3(0f, 0f, size * 0.38f), Vector3.right);
+        }
+
+        /// <summary>The landmark's cobbled square: round planters and flagpoles around the tower.</summary>
+        void LandmarkGround(Vector3 center, float pad)
+        {
+            float h = pad / 2f;
+            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(pad, WalkTop - Base - 0.001f, pad), castShadows: false);
+            cobbleTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z + h, WalkTop, 0.5f);
+            for (int c = 0; c < 4; c++)
+            {
+                var p = center + new Vector3((c % 2 == 0 ? -1f : 1f) * (h - 0.07f), WalkTop, (c / 2 == 0 ? -1f : 1f) * (h - 0.07f));
+                Planter(p, c % 3);
+            }
+        }
+
+        /// <summary>Bakes all the ground built so far.</summary>
+        void FinishGround()
+        {
+            Mesh(paveTop, "Sidewalks", paveMat).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Mesh(grassTop, "Lawns", grassMat);
+            Mesh(cobbleTop, "Cobbles", cobbleMat);
+            Mesh(pathTop, "Paths", pathMat);
+            Mesh(mulchTop, "Beds", mulchMat);
+            ground.Bake(root, "Street Furniture", extraMeshes);
+        }
+
+        // ---- furniture and planting ----
+
+        void Lamp(Vector3 p)
+        {
+            p.y = Mathf.Max(p.y, WalkTop);
+            ground.Cylinder(darkGreenMat, p, 0.012f, 0.13f, false);
+            ground.Box(darkGreenMat, p + Vector3.up * 0.13f, new Vector3(0.02f, 0.006f, 0.02f), castShadows: false);
+            ground.Ball(lampGlobeMat, p + Vector3.up * 0.143f, Vector3.one * 0.024f, false);
+        }
+
+        void Hydrant(Vector3 p)
+        {
+            p.y = Mathf.Max(p.y, WalkTop);
+            ground.Cylinder(hydrantMat, p, 0.016f, 0.026f, false);
+            ground.Ball(hydrantMat, p + Vector3.up * 0.027f, Vector3.one * 0.016f, false);
+        }
+
+        void Bench(Vector3 p, Vector3 along)
+        {
+            p.y = Mathf.Max(p.y, WalkTop);
+            float yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg + 90f;
+            var r = Quaternion.Euler(0f, yaw, 0f);
+            ground.Box(woodMat, p + Vector3.up * 0.016f, new Vector3(0.07f, 0.005f, 0.022f), r, false);
+            ground.Box(woodMat, p + r * new Vector3(0f, 0.03f, 0.011f), new Vector3(0.07f, 0.02f, 0.004f), r, false);
+            foreach (float s in new[] { -0.03f, 0.03f })
+                ground.Box(darkGreenMat, p + r * new Vector3(s, 0.008f, 0f), new Vector3(0.004f, 0.016f, 0.02f), r, false);
+        }
+
+        void Kiosk(Vector3 p)
+        {
+            p.y = Mathf.Max(p.y, WalkTop);
+            ground.Box(darkGreenMat, p + Vector3.up * 0.03f, new Vector3(0.06f, 0.06f, 0.045f));
+            ground.Box(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), p + Vector3.up * 0.066f, new Vector3(0.075f, 0.012f, 0.06f));
+        }
+
+        /// <summary>A stone planter box with a shrub, a flowering bush or a little topiary ball.</summary>
+        void Planter(Vector3 p, int kind)
+        {
+            p.y = Mathf.Max(p.y, WalkTop);
+            ground.Box(copingMat, p + Vector3.up * 0.017f, new Vector3(0.07f, 0.034f, 0.07f));
+            var soil = p + Vector3.up * 0.034f;
+            switch (kind)
+            {
+                case 0: ground.Ball(shrubMat, soil + Vector3.up * 0.02f, new Vector3(0.065f, 0.05f, 0.065f)); break;
+                case 1:
+                    ground.Ball(shrub2Mat, soil + Vector3.up * 0.018f, new Vector3(0.06f, 0.04f, 0.06f));
+                    for (int n = 0; n < 5; n++)
+                        ground.Ball(flowerMats[(n + (int)(p.x * 10f)) & 3], soil + new Vector3(Mathf.Cos(n * 1.3f) * 0.022f, 0.035f, Mathf.Sin(n * 1.3f) * 0.022f), Vector3.one * 0.014f, false);
+                    break;
+                default:
+                    ground.Cylinder(woodMat, soil, 0.006f, 0.04f, false);
+                    ground.Ball(hedgeMat, soil + Vector3.up * 0.055f, Vector3.one * 0.045f);
+                    break;
+            }
+        }
+
+        /// <summary>A cluster of round shrubs of two greens around a point.</summary>
+        void Shrubs(Vector3 p, float radius, int count)
+        {
+            for (int n = 0; n < count; n++)
+            {
+                float a = (float)decor.NextDouble() * Mathf.PI * 2f, d = (float)decor.NextDouble() * radius;
+                float s = 0.03f + (float)decor.NextDouble() * 0.03f;
+                ground.Ball(n % 2 == 0 ? shrubMat : shrub2Mat, p + new Vector3(Mathf.Cos(a) * d, s * 0.35f, Mathf.Sin(a) * d), new Vector3(s, s * 0.8f, s));
+            }
+        }
+
+        void FlowerRing(Vector3 center, float radius, int count)
+        {
+            int color = decor.Next(flowerMats.Length);
+            for (int n = 0; n < count; n++)
+            {
+                float a = n * Mathf.PI * 2f / count;
+                ground.Ball(flowerMats[(color + n % 2) % flowerMats.Length], center + new Vector3(Mathf.Cos(a) * radius, 0.008f, Mathf.Sin(a) * radius), Vector3.one * 0.022f, false);
+            }
+        }
+
+        void SandPit(Vector3 center, float w, float d)
+        {
+            ground.Box(woodMat, center + Vector3.up * 0.004f, new Vector3(w + 0.012f, 0.008f, d + 0.012f), castShadows: false);
+            var sand = new MeshData();
+            sand.WorldQuad(center.x - w / 2f, center.x + w / 2f, center.z - d / 2f, center.z + d / 2f, center.y + 0.0085f, 0.5f);
+            Mesh(sand, "Sandpit", sandMat);
+        }
+
+        /// <summary>One of the Blender tree models (or a primitive one), swaying gently.</summary>
+        void Tree(Vector3 p, float size, float sway)
+        {
+            int kind = Mathf.Abs(Mathf.RoundToInt(p.x * 37f + p.z * 53f)) % 3;
+            var tree = new GameObject("Tree").transform;
+            tree.SetParent(root, false);
+            tree.position = p;
+            float yaw = (p.x * 131f + p.z * 71f) % 360f;
+            tree.rotation = Quaternion.Euler(0f, yaw, 0f);
+            tree.localScale = Vector3.one * (size / 0.2f);
+            if (library.Spawn("Specials", "Tree" + kind, tree) == null)
+            {
+                kit.Cylinder(tree, trunk, Vector3.zero, 0.025f, 0.08f);
+                kit.Ball(tree, leaves, Vector3.up * 0.13f, Vector3.one * 0.14f);
+            }
+            swaying.Add((tree, Phase(p), sway, yaw));
+        }
+
+        /// <summary>A size from the decoration's own random sequence.</summary>
+        float Range2(float min, float max) => min + (float)decor.NextDouble() * (max - min);
+
+        /// <summary>Leaves sway in the breeze: each tree leans a degree or two, out of step with its neighbours.</summary>
+        void SwayTrees()
+        {
+            float t = Time.time;
+            foreach (var (tree, phase, strength, yaw) in swaying)
+            {
+                if (tree == null) continue;
+                float lean = (Mathf.Sin(t * 1.3f + phase) * 1.2f + Mathf.Sin(t * 2.9f + phase * 2f) * 0.4f) * strength;
+                // Lean in world space (the breeze comes from one side), then the tree's own turn.
+                tree.rotation = Quaternion.Euler(lean, 0f, lean * 0.6f) * Quaternion.Euler(0f, yaw, 0f);
+            }
+        }
+
+        // ---- generated ground textures ----
+
+        /// <summary>Pale concrete slabs, 2 x 2 per copy, each a slightly different tone, with soft joints.</summary>
+        static Texture2D ConcreteTexture()
+        {
+            const int N = 128;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Concrete" };
+            var px = new Color[N * N];
+            var tones = new[] { 1f, 0.955f, 0.975f, 0.94f };
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                int slab = (x / (N / 2)) + 2 * (y / (N / 2));
+                float v = tones[slab] * (0.94f + 0.06f * Mathf.PerlinNoise(x * 0.11f, y * 0.11f)) * (0.97f + 0.03f * Mathf.PerlinNoise(x * 0.7f + 50f, y * 0.7f));
+                int lx = x % (N / 2), ly = y % (N / 2);
+                if (lx < 1 || ly < 1) v *= 0.78f;
+                else if (lx < 2 || ly < 2) v *= 0.9f;
+                px[y * N + x] = new Color(v, v, v * 0.985f);
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
+        /// <summary>Stylized lawn: two greens in soft patches with darker flecks and faint mowing stripes.</summary>
+        static Texture2D GrassTexture()
+        {
+            const int N = 256;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Lawn" };
+            var px = new Color[N * N];
+            var a = new Color(0.33f, 0.60f, 0.22f);
+            var b = new Color(0.47f, 0.72f, 0.27f);
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                // Tileable noise: sample on a torus by blending the four wrapped corners.
+                float u = x / (float)N, v = y / (float)N;
+                float n = Tile(u, v, 4f) * 0.65f + Tile(u, v, 16f) * 0.35f;
+                var c = Color.Lerp(a, b, Mathf.SmoothStep(0.2f, 0.8f, n));
+                float fleck = Tile(u, v, 64f);
+                if (fleck > 0.72f) c *= 0.86f;
+                c *= 0.97f + 0.03f * Mathf.Sign(Mathf.Sin(u * Mathf.PI * 8f));
+                px[y * N + x] = c;
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
+        /// <summary>Perlin noise that wraps at the edges of the unit square (<paramref name="scale"/> cells across).</summary>
+        static float Tile(float u, float v, float scale)
+        {
+            float x = u * scale, y = v * scale;
+            float n00 = Mathf.PerlinNoise(x, y), n10 = Mathf.PerlinNoise(x - scale, y);
+            float n01 = Mathf.PerlinNoise(x, y - scale), n11 = Mathf.PerlinNoise(x - scale, y - scale);
+            return Mathf.Lerp(Mathf.Lerp(n00, n10, u), Mathf.Lerp(n01, n11, u), v);
+        }
+    }
+}

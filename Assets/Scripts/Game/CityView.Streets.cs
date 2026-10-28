@@ -58,9 +58,6 @@ namespace Monopoly.Game
             Mesh(surface, "Streets", road);
             Mesh(white, "Markings", kit.Lit(new Color(0.95f, 0.95f, 0.92f), 0f, 0.35f));
             Mesh(yellow, "Yellow Lines", kit.Lit(new Color(0.96f, 0.78f, 0.15f), 0f, 0.35f));
-            // The base under the lots, seen in the alleys between the frontage lots.
-            asphalt = new Material(road) { mainTextureScale = new Vector2(Half * 2f / 0.6f, Half * 2f / 0.6f) };
-            extraMaterials.Add(asphalt);
         }
 
         /// <summary>
@@ -139,6 +136,79 @@ namespace Monopoly.Game
                 foreach (var v in vertices.GetRange(i, 4))
                     uvs.Add(alongZ ? new Vector2((v.x - x0) / uvWidth, v.z / uvWidth) : new Vector2((v.z - z0) / uvWidth, v.x / uvWidth));
                 triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            }
+
+            /// <summary>
+            /// The rectangle x0..x1 by z0..z1 at height y, textured in world space (one copy per <paramref name="tile"/>
+            /// units), so neighbouring pieces of the same surface run on without a seam.
+            /// </summary>
+            public void WorldQuad(float x0, float x1, float z0, float z1, float y, float tile)
+            {
+                if (x1 <= x0 || z1 <= z0) return;
+                int i = vertices.Count;
+                Vertex(new Vector3(x0, y, z0), tile);
+                Vertex(new Vector3(x0, y, z1), tile);
+                Vertex(new Vector3(x1, y, z1), tile);
+                Vertex(new Vector3(x1, y, z0), tile);
+                triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            }
+
+            /// <summary>A flat ellipse around <paramref name="center"/> (radii along X and Z, turned by <paramref name="yaw"/> degrees).</summary>
+            public void Disc(Vector3 center, float rx, float rz, int segments, float yaw = 0f, float tile = 0.5f)
+            {
+                var turn = Quaternion.Euler(0f, yaw, 0f);
+                int c = vertices.Count;
+                Vertex(center, tile);
+                for (int n = 0; n < segments; n++)
+                {
+                    float a = n * Mathf.PI * 2f / segments;
+                    Vertex(center + turn * new Vector3(Mathf.Cos(a) * rx, 0f, Mathf.Sin(a) * rz), tile);
+                }
+                for (int n = 0; n < segments; n++)
+                    triangles.AddRange(new[] { c, c + 1 + (n + 1) % segments, c + 1 + n });
+            }
+
+            /// <summary>A flat ring between radii <paramref name="r0"/> and <paramref name="r1"/>.</summary>
+            public void Ring(Vector3 center, float r0, float r1, int segments, float tile = 0.5f)
+            {
+                int s = vertices.Count;
+                for (int n = 0; n < segments; n++)
+                {
+                    float a = n * Mathf.PI * 2f / segments;
+                    var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    Vertex(center + d * r0, tile);
+                    Vertex(center + d * r1, tile);
+                }
+                for (int n = 0; n < segments; n++)
+                {
+                    int a0 = s + 2 * n, b0 = s + 2 * ((n + 1) % segments);
+                    triangles.AddRange(new[] { a0, b0, a0 + 1, b0, b0 + 1, a0 + 1 });
+                }
+            }
+
+            /// <summary>A flat band <paramref name="width"/> wide along a polyline (a winding path).</summary>
+            public void Strip(List<Vector3> points, float width, float tile = 0.5f)
+            {
+                int s = vertices.Count;
+                for (int n = 0; n < points.Count; n++)
+                {
+                    var dir = points[Mathf.Min(n + 1, points.Count - 1)] - points[Mathf.Max(n - 1, 0)];
+                    dir.y = 0f;
+                    var side = Vector3.Cross(Vector3.up, dir.normalized) * (width / 2f);
+                    Vertex(points[n] - side, tile);
+                    Vertex(points[n] + side, tile);
+                }
+                for (int n = 0; n < points.Count - 1; n++)
+                {
+                    int a = s + 2 * n, b = a + 2;
+                    triangles.AddRange(new[] { a, b + 1, a + 1, a, b, b + 1 });
+                }
+            }
+
+            void Vertex(Vector3 p, float tile)
+            {
+                vertices.Add(p);
+                uvs.Add(new Vector2(p.x / tile, p.z / tile));
             }
 
             public Mesh ToMesh(string name)

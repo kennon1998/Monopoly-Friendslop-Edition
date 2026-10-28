@@ -23,6 +23,7 @@ namespace Monopoly.Game
         Texture2D background;
         NetSession net;
         HotSeatGame game;
+        CityExplorer explorer;
         string playerName, joinCode = "", status, error;
         bool busy;
         float W, H;
@@ -41,6 +42,13 @@ namespace Monopoly.Game
         {
             game = gameObject.AddComponent<HotSeatGame>();
             game.Exit = BackFromGame;
+        }
+
+        /// <summary>Explore City: the board and its world with no game, for looking at the city and its models.</summary>
+        void StartExplore()
+        {
+            explorer = gameObject.AddComponent<CityExplorer>();
+            explorer.Exit = () => explorer = null;
         }
 
         void BackFromGame()
@@ -151,7 +159,7 @@ namespace Monopoly.Game
 
         void OnGUI()
         {
-            if (game != null) return;
+            if (game != null || explorer != null) return;
             EnsureStyles();
             DrawBackground();
             W = BeginScaled();
@@ -185,7 +193,8 @@ namespace Monopoly.Game
         {
             float x = W / 2f - 160f, y = H * 0.58f;
             if (BigButton(new Rect(x, y, 320f, 60f), "Play", Green)) { page = Page.Play; error = null; }
-            if (BigButton(new Rect(x, y + 72f, 320f, 52f), "Test (hot seat)", DarkGreen)) StartTest();
+            if (BigButton(new Rect(x, y + 72f, 155f, 52f), "Test (hot seat)", DarkGreen)) StartTest();
+            if (BigButton(new Rect(x + 165f, y + 72f, 155f, 52f), "Explore City", DarkGreen)) StartExplore();
             if (BigButton(new Rect(x, y + 136f, 155f, 46f), "Settings", DarkGreen)) page = Page.Settings;
             if (BigButton(new Rect(x + 165f, y + 136f, 155f, 46f), "Credits", DarkGreen)) page = Page.Credits;
             if (BigButton(new Rect(x + 90f, y + 194f, 140f, 38f), "Quit", new Color(0.25f, 0.25f, 0.27f, 0.9f))) Application.Quit();
@@ -411,7 +420,9 @@ namespace Monopoly.Game
             Shadow(r, 10f, 5f, 3f);
             GlassRim(r, 10f, hover ? 4f : 2.5f);
             Gradient(r, Color.Lerp(c, Color.white, hover ? 0.3f : 0.18f), Color.Lerp(c, Color.black, 0.2f), 10f);
-            ShadowLabel(r, text, buttonText, 0.35f);
+            // Half-width buttons take a smaller size when the label would not fit.
+            var style = buttonText.CalcSize(new GUIContent(text)).x > r.width - 20f ? Style(buttonText, 19) : buttonText;
+            ShadowLabel(r, text, style, 0.35f);
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 

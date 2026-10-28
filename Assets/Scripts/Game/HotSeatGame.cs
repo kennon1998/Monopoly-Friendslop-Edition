@@ -161,6 +161,7 @@ namespace Monopoly.Game
             if (kb == null || !kb.spaceKey.isPressed) spaceHolding = false;
             if (mouse == null || !mouse.leftButton.isPressed) mouseHolding = false;
 
+            view.ShowReach = !RollingForOrder;
             view.SetRollCharge(RollingForOrder ? OrderRoller : S.CurrentPlayer, rollCharge);
         }
 

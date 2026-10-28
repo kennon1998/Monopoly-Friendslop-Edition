@@ -2,6 +2,36 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: The city in its own world: ground level, surroundings, flyover, landing cards, Explore City
+
+### Added
+- **A world around the board.** The wooden table and the photo of a park are gone. The board now sits in its own miniature city: a paved promenade with palms, lamps, benches and strollers right around its edge, then a ring boulevard with traffic both ways. Each side has its own setting:
+  - South: an Atlantic City boardwalk with kiosks, a beach with umbrellas, the sea out to the horizon with boats crossing, and a pier with a turning Ferris wheel and a lighthouse on the breakwater.
+  - West: a rail yard with parked wagons, overhead gantries and a passenger train running through, and warehouses behind it.
+  - North: a riverside park with a winding river, two footbridges, a bandstand, a pond and woods.
+  - East: a palm avenue with traffic and midtown blocks.
+
+  Beyond them is a hazy skyline ring, hills and islands, and a yellow blimp circles above.
+- **A clear sky.** The day sky is the Poly Haven "sunflowers_puresky" HDRI (no ground or buildings in it), with a warmer afternoon sun and an aerial haze that the distant city fades into.
+- **City flyover.** Once turn order is rolled, the camera flies over the city for about 11 seconds: down past GO onto the boardwalk, low along the board under the skyline, round over the rail yard and up over the park for the whole city, then back to the pieces on GO for the Turn Order list. Space, Enter or a click skips it.
+- **Landing cards (Monopoly Plus style).** While you hold to roll, numbered cards 2 to 12 rise on the tiles ahead of your piece in your color. A card on a tile another player owns has a band in their color. When the dice land, only the card for your move stays, lifted and bobbing over a turning ring of gold beads, until your piece arrives.
+- **Owner plaques.** Every owned lot has a plaque on the front of its plinth in the owner's color with their token on it.
+- **Gardens grow with the property.** A lot for sale or mortgaged has long grass and a straggly bush. Once owned it gets clipped shrubs and a back hedge. Each house adds more: flower borders, then two trees, then lamps by the door and topiary, then tall hedges. A hotel gets a red carpet, gold lamps and two flags in the owner's color.
+- **Explore City** on the main menu shows the board, the city and the world with no game running:
+  - Free look: hold the right mouse button and use WASD, Q / E and Shift; scroll sets the speed.
+  - Viewpoints: Left / Right step through 12 set views (overview, each side of the board, downtown street level, skyline, waterfront, rail yard, park, boulevard, horizon); O orbits; F switches between free look and viewpoints.
+  - Number keys show every lot at a development level (U for sale, 0 owned, 1 to 4 houses, 5 hotels), M mortgages them all and C changes the owner, with the usual build animations. H hides the help and Esc goes back.
+- **Depth of field.** The background softens with distance behind whatever the camera looks at, for the miniature tilt-shift look; the board stays sharp.
+
+### Changed
+- **Ground level rebuilt.** The frontage between the board and the dice street is one raised concrete sidewalk (generated slabs, seamless across pieces) with a low stone balustrade on the board's edge and lamps and hydrants between the lots. Property lots stand on planted plinths with a pale stone coping and a band in the color group's color. Shops have forecourts with planters and a bench. The corner cells are cobbled plazas with a tree in a round planter.
+- **Downtown blocks** have street trees in tree pits, lamps, benches and news kiosks. The open cells are pocket parks of four kinds: a grove with a winding path, a garden square with an obelisk, a playground, and a pond park. The fountain parks have a ring path, flower beds and benches.
+- **Trees and palms sway** in the breeze.
+- The main menu's "Test (hot seat)" and the new "Explore City" share one row.
+
+### Fixed
+- **Two pavements on the ground.** A box under the whole city carried a second copy of the road texture at a different scale and direction, 2 mm under the streets. It showed between the frontage lots and around the pads as a competing pavement. It is now a plain dark fill that is never seen, and every visible surface has exactly one owner.
+
 ## 2026-10-28: Living city: lot animations, water, roads, traffic, airliner, helicopter, web-swinger
 
 ### Added

@@ -67,6 +67,8 @@ namespace Monopoly.Game
         float orderAutoAt;
 
         bool RollingForOrder => introActive && orderStep < orderRolls.Count;
+        /// <summary>The city flyover between the turn order rolls and the Turn Order list.</summary>
+        bool flyover;
         int OrderRoller => orderRolls[orderStep].Player;
         bool CanRollForOrder => RollingForOrder && !orderThrown && view != null && !view.Busy && !Paused && Mine(OrderRoller);
         /// <summary>The current roller already rolled once: a tie, rolling again.</summary>
@@ -97,6 +99,12 @@ namespace Monopoly.Game
             var kb = Keyboard.current;
             bool enter = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
             if (RollingForOrder) UpdateOrderRolls(enter);
+            else if (flyover)
+            {
+                // Space, Enter or a click skips the flyover.
+                var mouse = Mouse.current;
+                if (enter || (kb != null && kb.spaceKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame)) view.SkipFlyover();
+            }
             else if (introActive && (Time.time - introStart > 9f || enter)) EndIntro();
             if (showTrade && kb != null && kb.escapeKey.wasPressedThisFrame) showTrade = false;
             UpdateAuctionTimer();
@@ -152,9 +160,15 @@ namespace Monopoly.Game
         void FinishOrderRolls()
         {
             orderThrown = false;
-            introStart = Time.time;
-            // Back to the tokens on GO for the turn order list and its numbered pins.
-            view.FocusTile(S.Player(S.CurrentPlayer).Position);
+            // Like Monopoly Plus, once the order is settled the camera shows off the whole city, then comes back to
+            // the tokens on GO for the turn order list and its numbered pins.
+            flyover = true;
+            view.Flyover(() =>
+            {
+                flyover = false;
+                introStart = Time.time;
+                view.FocusTile(S.Player(S.CurrentPlayer).Position);
+            });
         }
 
         /// <summary>
@@ -216,6 +230,16 @@ namespace Monopoly.Game
             RollStrip(StripRect(r), "Hold to roll", CanRollForOrder);
         }
 
+        /// <summary>A small skip prompt at the bottom while the city flyover plays.</summary>
+        void DrawFlyoverHint()
+        {
+            var style = Style(bold, 17, TextAnchor.MiddleLeft);
+            var r = new Rect(W / 2f - 90f, H - 64f, 180f, 36f);
+            Fill(r, new Color(0f, 0f, 0f, 0.45f), 18f);
+            float pill = KeyPill(new Vector2(r.x + 14f, r.y + 7f), "Space", Style(bold, 13));
+            ShadowLabel(new Rect(r.x + 14f + pill + 10f, r.y, r.width, r.height), "Skip", style);
+        }
+
         // ---- turn order intro ----
 
         /// <summary>
@@ -227,6 +251,11 @@ namespace Monopoly.Game
             if (RollingForOrder)
             {
                 DrawOrderRollDialog();
+                return;
+            }
+            if (flyover)
+            {
+                DrawFlyoverHint();
                 return;
             }
             var order = S.TurnOrder;

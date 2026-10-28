@@ -1,17 +1,22 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Monopoly.Game
 {
     /// <summary>
     /// Monopoly Plus style camera. <see cref="BoardView"/> calls a shot for each moment of a turn (turn intro,
     /// dice throw, chase while walking, landing) and the camera glides between them with critically damped
-    /// smoothing. Right drag or scroll takes manual control until the next shot.
+    /// smoothing. Right drag or scroll takes manual control until the next shot. A <see cref="Cinematic"/> flies a
+    /// set path (the city overview at the start of a game). The background goes soft with distance (a Gaussian
+    /// depth of field focused on whatever the shot looks at), which gives the board the miniature, tilt-shift look of
+    /// Monopoly Plus while the subject stays sharp.
     /// </summary>
     public sealed class CameraDirector : MonoBehaviour
     {
-        enum Mode { Shot, Chase, Free }
+        enum Mode { Shot, Chase, Free, Cinematic }
 
         Camera cam;
         Mode mode;
@@ -25,12 +30,85 @@ namespace Monopoly.Game
         Vector3 eye, look, eyeVelocity, lookVelocity;
         float freeYaw, freePitch, freeDistance;
 
+        Vector3[] pathEyes, pathLooks;
+        float pathTime, pathDuration;
+        Action pathDone;
+
+        Volume volume;
+        VolumeProfile profile;
+        DepthOfField depth;
+
         public void Init(Camera camera)
         {
             cam = camera;
             eye = cam.transform.position;
             look = Vector3.zero;
             Overview(0);
+
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.hideFlags = HideFlags.DontSave;
+            depth = profile.Add<DepthOfField>(true);
+            depth.mode.Override(DepthOfFieldMode.Gaussian);
+            depth.gaussianMaxRadius.Override(1.1f);
+            depth.highQualitySampling.Override(true);
+            var go = new GameObject("Depth of Field");
+            volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 5f;
+            volume.sharedProfile = profile;
+        }
+
+        void OnDestroy()
+        {
+            if (volume != null) Destroy(volume.gameObject);
+            if (profile != null) Destroy(profile);
+        }
+
+        /// <summary>Turns the background softening on or off (Explore City's free look wants everything sharp).</summary>
+        public void SetDepthOfField(bool on)
+        {
+            if (volume != null) volume.weight = on ? 1f : 0f;
+        }
+
+        /// <summary>True while a <see cref="Cinematic"/> is flying.</summary>
+        public bool InCinematic => mode == Mode.Cinematic;
+
+        /// <summary>
+        /// Flies a smooth path through the given eye and look-at points over <paramref name="duration"/> seconds,
+        /// starting from wherever the camera is, then holds the last view and calls <paramref name="done"/>.
+        /// </summary>
+        public void Cinematic(Vector3[] eyes, Vector3[] looks, float duration, Action done)
+        {
+            pathEyes = new Vector3[eyes.Length + 1];
+            pathLooks = new Vector3[looks.Length + 1];
+            pathEyes[0] = eye;
+            pathLooks[0] = look;
+            Array.Copy(eyes, 0, pathEyes, 1, eyes.Length);
+            Array.Copy(looks, 0, pathLooks, 1, looks.Length);
+            pathTime = 0f;
+            pathDuration = duration;
+            pathDone = done;
+            mode = Mode.Cinematic;
+        }
+
+        /// <summary>Ends a cinematic early (the player skipped it).</summary>
+        public void SkipCinematic()
+        {
+            if (mode == Mode.Cinematic) pathTime = pathDuration;
+        }
+
+        /// <summary>A point on a Catmull-Rom spline through all <paramref name="keys"/>, t from 0 to 1.</summary>
+        static Vector3 Spline(Vector3[] keys, float t)
+        {
+            int segments = keys.Length - 1;
+            float f = Mathf.Clamp01(t) * segments;
+            int i = Mathf.Min(segments - 1, (int)f);
+            float u = f - i;
+            var p0 = keys[Mathf.Max(0, i - 1)];
+            var p1 = keys[i];
+            var p2 = keys[i + 1];
+            var p3 = keys[Mathf.Min(keys.Length - 1, i + 2)];
+            return 0.5f * (2f * p1 + (p2 - p0) * u + (2f * p0 - 5f * p1 + 4f * p2 - p3) * u * u + (3f * p1 - p0 - 3f * p2 + p3) * u * u * u);
         }
 
         /// <summary>Direction from a tile toward the board center, given the travel direction along its side.</summary>
@@ -88,8 +166,27 @@ namespace Monopoly.Game
         void LateUpdate()
         {
             if (cam == null) return;
-            ReadInput();
             float dt = Time.deltaTime;
+            if (mode == Mode.Cinematic)
+            {
+                pathTime += dt;
+                // Ease in and out over the whole flight; the spline itself keeps the speed even between keys.
+                float k = Mathf.SmoothStep(0f, 1f, pathTime / pathDuration);
+                eye = Spline(pathEyes, k);
+                look = Spline(pathLooks, k);
+                eyeVelocity = lookVelocity = Vector3.zero;
+                cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye, Vector3.up));
+                Focus();
+                if (pathTime >= pathDuration)
+                {
+                    Shot(pathEyes[pathEyes.Length - 1], pathLooks[pathLooks.Length - 1]);
+                    var done = pathDone;
+                    pathDone = null;
+                    done?.Invoke();
+                }
+                return;
+            }
+            ReadInput();
 
             Vector3 targetEye, targetLook;
             float eyeTime = eyeSmooth, lookTime = lookSmooth;
@@ -122,6 +219,16 @@ namespace Monopoly.Game
             look = Vector3.SmoothDamp(look, targetLook, ref lookVelocity, lookTime, Mathf.Infinity, dt);
             cam.transform.position = eye;
             cam.transform.rotation = Quaternion.LookRotation(look - eye, Vector3.up);
+            Focus();
+        }
+
+        /// <summary>Keeps what the camera looks at sharp; the blur builds up behind it.</summary>
+        void Focus()
+        {
+            if (depth == null) return;
+            float d = Vector3.Distance(eye, look);
+            depth.gaussianStart.Override(d * 1.35f);
+            depth.gaussianEnd.Override(d * 4.5f);
         }
 
         void ReadInput()

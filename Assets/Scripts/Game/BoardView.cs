@@ -13,7 +13,7 @@ namespace Monopoly.Game
     /// The 3D board. Plays <see cref="GameEvent"/>s as animations one after another. The engine state is already
     /// final when an animation starts, so <see cref="SkipAll"/> can always jump straight to it.
     /// </summary>
-    public sealed class BoardView : MonoBehaviour
+    public sealed partial class BoardView : MonoBehaviour
     {
         public static readonly Color[] PlayerColors =
         {
@@ -141,6 +141,8 @@ namespace Monopoly.Game
             BuildTokens();
             BuildDice();
             BuildTokenIcons();
+            city.OwnerIcons = TokenIcons;
+            city.OwnerIconRect = TokenIconRect;
 
             director = gameObject.AddComponent<CameraDirector>();
             director.Init(cam);
@@ -175,6 +177,8 @@ namespace Monopoly.Game
             if (running) return;
             if (started) Sfx.Loop(Sfx.DiceShake, 0.8f);
             else if (cancelled) Sfx.Loop(null);
+            if (started) RaiseReach(player);
+            else if (cancelled) ClearReach(false);
             if (started)
             {
                 var travel = BoardLayout.TravelDirection(shownPos[player]);
@@ -195,6 +199,7 @@ namespace Monopoly.Game
 
         void Update()
         {
+            AnimateReach();
             if (running || tokens == null) return;
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
             bool charging = rollCharge > 0.001f && chargePlayer >= 0;
@@ -213,6 +218,36 @@ namespace Monopoly.Game
                 }
             }
         }
+
+        /// <summary>The board camera (Explore City switches it off and flies the camera itself).</summary>
+        public CameraDirector Director => director;
+
+        /// <summary>
+        /// The city flyover once turn order is settled (about 11 seconds, skippable): a swoop down past GO onto the
+        /// boardwalk, low along the promenade with the skyline rising, round the jail corner over the rail yard, up
+        /// over the park for the whole city, and round to the east, ending high over the board.
+        /// </summary>
+        public void Flyover(Action done)
+        {
+            // World positions: the board is 14 units across with GO at the south-east corner.
+            var eyes = new[]
+            {
+                new Vector3(10f, 2.4f, -12.5f), new Vector3(3f, 0.9f, -9.2f), new Vector3(-6.5f, 1.6f, -8.6f),
+                new Vector3(-10.5f, 3.6f, -1f), new Vector3(-6f, 6.5f, 10f), new Vector3(4f, 9f, 12f), new Vector3(11f, 9.5f, -2f),
+            };
+            var looks = new[]
+            {
+                new Vector3(4f, 0.6f, -6.5f), new Vector3(-0.5f, 1.4f, -2.5f), new Vector3(-2f, 1.6f, -1f),
+                new Vector3(-1f, 1.2f, 0.5f), new Vector3(0f, 0.8f, 0f), new Vector3(0f, 0.4f, 0f), new Vector3(0f, 0.2f, 0f),
+            };
+            director.Cinematic(eyes, looks, 11f, done);
+        }
+
+        /// <summary>Cuts the flyover short; its callback still runs.</summary>
+        public void SkipFlyover() => director.SkipCinematic();
+
+        /// <summary>Redraws every lot from the state with the usual animations (Explore City's development preview).</summary>
+        public void ShowDeeds() => RefreshDeeds(true);
 
         /// <summary>Moves the camera to a tile and its city lot (property management), unless an animation is running.</summary>
         public void FocusTile(int index)
@@ -250,6 +285,7 @@ namespace Monopoly.Game
             while (queue.Count > 0) Log(queue.Dequeue());
             ShownCard = null;
             ShownNotice = null;
+            ClearReach(true);
             SyncAll();
             if (S.Phase == TurnPhase.GameOver) director.Overview(0);
             else director.Tile(S.Player(S.CurrentPlayer).Position);
@@ -309,16 +345,19 @@ namespace Monopoly.Game
             switch (e.Type)
             {
                 case EventType.TurnStarted:
+                    ClearReach(false);
                     overview = false;
                     director.Tile(shownPos[e.Player]);
                     yield return Wait(0.7f);
                     break;
                 case EventType.DiceRolled:
                     yield return ThrowDice(e.Player, e.Dice);
+                    NarrowReach(e.Player);
                     yield return Wait(0.5f);
                     break;
                 case EventType.Moved:
                     yield return Walk(e.Player, e.Amount, e.DeedIndex);
+                    ClearReach(false);
                     director.Tile(e.DeedIndex);
                     yield return Wait(0.6f);
                     break;
@@ -334,6 +373,7 @@ namespace Monopoly.Game
                     else director.Overview(0);
                     break;
                 case EventType.SentToJail:
+                    ClearReach(false);
                     director.Tile(D.Rules.JailIndex);
                     shownPos[e.Player] = D.Rules.JailIndex;
                     yield return Hop(tokens[e.Player], Spot(e.Player, D.Rules.JailIndex, true), 0.7f, 1.4f);
@@ -890,12 +930,12 @@ namespace Monopoly.Game
                 RenderSettings.skybox = sky;
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
                 RenderSettings.ambientIntensity = 1.1f;
-                // A light haze so the table's far edge melts into the park instead of ending on a hard line.
+                // Aerial haze in the sky's horizon color: the skyline ring and the hills fade into it, the board stays crisp.
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
-                RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.76f);
-                RenderSettings.fogStartDistance = 26f;
-                RenderSettings.fogEndDistance = 70f;
+                RenderSettings.fogColor = new Color(0.74f, 0.83f, 0.93f);
+                RenderSettings.fogStartDistance = 18f;
+                RenderSettings.fogEndDistance = 105f;
                 DynamicGI.UpdateEnvironment();
                 CaptureSkyReflections();
             }
@@ -926,10 +966,11 @@ namespace Monopoly.Game
             sun.shadows = LightShadows.Soft;
             if (daylight)
             {
-                // Bright overcast park: a high, neutral sun with soft shadows; the sky does most of the lighting.
-                sun.color = new Color(1f, 0.97f, 0.92f);
-                sun.intensity = 1.15f;
-                sun.shadowStrength = 0.55f;
+                // A clear afternoon: a warm sun from the south-west, a little lower for longer, softer shadows.
+                sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+                sun.color = new Color(1f, 0.95f, 0.86f);
+                sun.intensity = 1.3f;
+                sun.shadowStrength = 0.6f;
                 return;
             }
             sun.color = new Color(1f, 0.9f, 0.78f);
@@ -963,39 +1004,6 @@ namespace Monopoly.Game
             probe.RenderProbe();
         }
 
-        /// <summary>Warm wooden planks with grain, generated so no texture asset is needed.</summary>
-        static Texture2D WoodTexture()
-        {
-            const int size = 512, plank = 64;
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Wood" };
-            var px = new Color[size * size];
-            var rnd = new System.Random(7);
-            var tones = new float[size / plank];
-            var offsets = new int[size / plank];
-            for (int n = 0; n < tones.Length; n++)
-            {
-                tones[n] = 0.82f + 0.3f * (float)rnd.NextDouble();
-                offsets[n] = rnd.Next(size);
-            }
-            var wood = new Color(0.56f, 0.35f, 0.19f);
-            for (int y = 0; y < size; y++)
-            {
-                int row = y / plank;
-                for (int x = 0; x < size; x++)
-                {
-                    int u = (x + offsets[row]) % size;
-                    float grain = Mathf.PerlinNoise(u * 0.012f, y * 0.22f);
-                    float fine = Mathf.PerlinNoise(u * 0.09f, y * 0.8f);
-                    float v = tones[row] * (0.72f + 0.28f * grain) * (0.93f + 0.07f * fine);
-                    if (y % plank < 2 || u < 2) v *= 0.55f;
-                    px[y * size + x] = wood * v;
-                }
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
-
         void BuildBoard()
         {
             // BoardLayout is measured on this image; other board textures have different tile geometry.
@@ -1011,12 +1019,7 @@ namespace Monopoly.Game
             body.name = "Board Body";
             body.transform.position = new Vector3(0f, -0.1f, 0f);
             body.transform.localScale = new Vector3(BoardLayout.BoardSize + 0.1f, 0.2f, BoardLayout.BoardSize + 0.1f);
-
-            var tableMaterial = kit.Lit(Color.white, 0f, 0.35f, WoodTexture(), new Vector2(6f, 6f));
-            var table = kit.Primitive(PrimitiveType.Cube, tableMaterial, root);
-            table.name = "Table";
-            table.transform.position = new Vector3(0f, -0.25f, 0f);
-            table.transform.localScale = new Vector3(40f, 0.1f, 40f);
+            // No table: the board sits in its own miniature world (CityView.World), its edge just above the promenade.
         }
 
         void BuildTokens()
