@@ -153,6 +153,16 @@ namespace Monopoly.Game
                 triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
             }
 
+            /// <summary>A flat fan from <paramref name="center"/> to a closed outline (counter-clockwise from above).</summary>
+            public void Fan(Vector3 center, List<Vector3> rim, float tile)
+            {
+                int c = vertices.Count;
+                Vertex(center, tile);
+                foreach (var p in rim) Vertex(p, tile);
+                for (int n = 0; n < rim.Count; n++)
+                    triangles.AddRange(new[] { c, c + 1 + (n + 1) % rim.Count, c + 1 + n });
+            }
+
             /// <summary>A flat ellipse around <paramref name="center"/> (radii along X and Z, turned by <paramref name="yaw"/> degrees).</summary>
             public void Disc(Vector3 center, float rx, float rz, int segments, float yaw = 0f, float tile = 0.5f)
             {

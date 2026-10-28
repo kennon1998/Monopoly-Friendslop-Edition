@@ -2,6 +2,22 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: The Community Chest chest, a new Chance building, merged parks, an oval skyscraper, a finer clock
+
+### Changed
+- **The Community Chest is the card's chest.** On the bank's roof is a blue chest with gold bands, corner caps, studs and a lock plate. Its domed lid is open over a heap of gold coins and green bills, and it stands on a dark blue plinth.
+- **The Chance building is a carnival fortune palace:**
+  - The front is a tall magenta showfront arched in bulbs, framing a round gold-ringed sign with a glowing ?.
+  - The arched entrance has a two-row bulb marquee, a red carpet and a glowing crystal ball.
+  - Striped awnings hang over the side windows, and two turrets carry red and yellow onion domes.
+  - On the roof is a giant glossy orange ? lined with lights, on a star-studded gold drum.
+- **The second clock tower is now an oval skyscraper:** an elliptical glass shaft wrapped in white bands, with fins up its long faces, a stepped elliptical crown with a glowing ring and a leaning mast.
+- **The clock on the tall campanile is ornate.**
+  - The surround is gold-edged stone with a little pediment and scrolls.
+  - The ivory dial has a gold bezel and a beaded ring, gold hour plaques, minute ticks, a chapter ring, and black hands with a gold boss.
+  - Each face shows a slightly different time.
+- **Parks are less square.** Each pocket park is a paved plaza with a soft, irregular lawn instead of a square inset. Two parks side by side across a street that no cars or web-swinger use become one long park over it, with a winding path, a pond, a domed gazebo, flower beds and loose groups of trees.
+
 ## 2026-10-28: A rigged web-swinger
 
 ### Changed

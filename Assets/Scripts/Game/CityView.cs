@@ -173,6 +173,7 @@ namespace Monopoly.Game
         void BuildDowntown()
         {
             float pad = TileW * Pad, mid = (Cells - 1) / 2f;
+            var parks = new List<(int i, int j)>();
             for (int i = 1; i < Cells - 1; i++)
             for (int j = 1; j < Cells - 1; j++)
             {
@@ -184,7 +185,7 @@ namespace Monopoly.Game
                 {
                     // The seeded sequence still draws the three trees this cell used to get, so the layout stays put.
                     for (int n = 0; n < 9; n++) rng.NextDouble();
-                    PocketPark(i, j, center, pad);
+                    parks.Add((i, j));
                     continue;
                 }
                 BlockGround(i, j, center, pad, true);
@@ -198,6 +199,7 @@ namespace Monopoly.Game
                     : (i * 2 + j) % 3 == 0 ? Skin.GlassOffice : (i * 2 + j) % 3 == 1 ? Skin.Tiled : Skin.Brick;
                 roofs[i, j] = Tower(center, pad * Range(0.62f, 0.8f), height, Pick(Palette), height > 1.9f, skin);
             }
+            BuildParks(parks, pad);
         }
 
         // ---- property lots ----

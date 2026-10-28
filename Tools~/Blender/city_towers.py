@@ -350,10 +350,7 @@ def campanile(b, t, H):
     b.chunk("Clock")
     cy = y1 - w * 0.4
     def clock(side):
-        b.cyl((0, cy, -w / 2 - 0.004), w * 0.55, 0.006, WHITE, segs=24, r=rot(90, 0, 0), smooth=False)
-        b.cyl((0, cy, -w / 2 - 0.008), w * 0.6, 0.004, GOLD, segs=24, r=rot(90, 0, 0), smooth=False)
-        b.box((0, cy + w * 0.09, -w / 2 - 0.012), (0.008, w * 0.18, 0.003), BLACK)
-        b.box((w * 0.06, cy, -w / 2 - 0.012), (w * 0.13, 0.008, 0.003), BLACK)
+        ornate_clock(b, (0, cy, -w / 2), w * 0.3, side)
     each_side(b, clock)
     cornice(b, 0, 0, w, w, y1 + 0.014, WHITE)
     b.chunk("Loggia")
@@ -371,6 +368,85 @@ def campanile(b, t, H):
     hip(b, 0, 0, ry, w * 0.9, w * 0.9, H - ry - 0.12, GOLD, overhang=0.01)
     b.cyl((0, H - 0.13, 0), 0.06, 0.06, GOLD, segs=8)
     b.cyl((0, H - 0.07, 0), 0.02, 0.15, GOLD, segs=6, dia_top=0.002)
+
+
+def ornate_clock(b, center, r, side=0):
+    """
+    A detailed clock face on a wall (facing -Z): a stone surround with a small pediment and scrolls, a gold bezel
+    with a beaded ring, a glowing ivory dial with twelve hour marks (longer at 12, 3, 6 and 9) and minute ticks,
+    and black hands with a gold boss, each face showing a slightly different time.
+    """
+    x, y, z = center
+    stone = C((0.78, 0.74, 0.66), 0.0, 0.3)
+    dial = E((1.0, 0.96, 0.86))
+    b.box((x, y, z - 0.004), (r * 2.5, r * 2.5, 0.008), stone, bevel=0.003)
+    b.box((x, y, z - 0.0015), (r * 2.6, r * 2.6, 0.004), GOLD)
+    b.box((x, y - r * 1.3, z - 0.009), (r * 2.7, 0.012, 0.012), stone)
+    pediment(b, x, z - 0.006, y + r * 1.25, r * 2.6, r * 0.45, 0.012, stone)
+    for sx in (-1, 1):
+        b.ball((x + sx * r * 1.3, y - r * 1.05, z - 0.01), (0.014, 0.022, 0.01), stone, segs=8, rings=6)
+    b.torus((x, y, z - 0.012), r * 1.04, r * 0.08, GOLD, segs=32, tube_segs=6, r=rot(90, 0, 0))
+    b.cyl((x, y, z - 0.012), r * 2.0, 0.004, dial, segs=32, r=rot(90, 0, 0), smooth=False)
+    for k in range(24):
+        a = math.radians(k * 15)
+        b.ball((x + math.sin(a) * r * 1.16, y + math.cos(a) * r * 1.16, z - 0.014), (0.006, 0.006, 0.004), GOLD, segs=6, rings=4)
+    for k in range(60):
+        a = math.radians(k * 6)
+        quarter, hour = k % 15 == 0, k % 5 == 0
+        length = r * (0.22 if quarter else 0.14 if hour else 0.05)
+        width = 0.009 if quarter else 0.006 if hour else 0.0025
+        rr = r * 0.88 - length / 2
+        b.box((x + math.sin(a) * rr, y + math.cos(a) * rr, z - 0.0165), (width, length, 0.002), BLACK, r=rot(0, 0, -math.degrees(a)))
+    # Gold plaques at the hours just inside the bezel, and a thin chapter ring inside the ticks.
+    for k in range(12):
+        a = math.radians(k * 30)
+        b.box((x + math.sin(a) * r * 0.66, y + math.cos(a) * r * 0.66, z - 0.0168), (r * 0.09, r * 0.13, 0.002), GOLD, r=rot(0, 0, -math.degrees(a)))
+    b.torus((x, y, z - 0.0165), r * 0.55, 0.0018, BLACK, segs=32, tube_segs=4, r=rot(90, 0, 0))
+    # Hands: a slightly different time on each face (the city's clocks never quite agree).
+    hours = math.radians(-(side * 95 + 70))
+    minutes = math.radians(-(side * 140 + 30))
+    for ang, length, width in ((hours, r * 0.5, 0.012), (minutes, r * 0.78, 0.008)):
+        b.box((x - math.sin(ang) * length / 2, y + math.cos(ang) * length / 2, z - 0.019), (width, length, 0.003), BLACK, r=rot(0, 0, math.degrees(ang)))
+    b.cyl((x, y, z - 0.021), 0.016, 0.004, GOLD, segs=12, r=rot(90, 0, 0))
+
+
+def oval_tower(b, t, H):
+    """
+    An oblong skyscraper, unlike anything else on the skyline: an elliptical glass shaft about twice as long as it
+    is deep, wrapped in white bands every few floors, with vertical fins up both long faces, a two-stage elliptical
+    setback crown with a glowing ring, and a slender leaning mast.
+    """
+    w = t["w"] * 1.05
+    rx, rz = w / 2, w * 0.28
+    glass = mat_name("G", "grid", (0.72, 0.84, 0.95), 0.2, 0.8)
+    white = C((0.95, 0.96, 0.97), 0.2, 0.5)
+    segs = 28
+
+    def ellipse(sx, sz):
+        return [(math.cos(i / segs * math.tau) * sx, math.sin(i / segs * math.tau) * sz) for i in range(segs)]
+
+    b.chunk("Base")
+    b.prism(ellipse(rx * 1.12, rz * 1.25), 0.0, 0.1, P("stone", (0.88, 0.86, 0.82)), top=GRAVEL)
+    b.box((0, 0.05, -rz * 1.25 - 0.004), (w * 0.4, 0.07, 0.01), C((0.3, 0.4, 0.5), 0.3, 0.8))
+    b.chunk("Shaft")
+    y1 = H * 0.82
+    b.prism(ellipse(rx, rz), 0.1, y1, glass, top=GRAVEL)
+    y = 0.1
+    while y < y1 - 0.02:
+        b.loft(ellipse(rx + 0.006, rz + 0.006), ellipse(rx + 0.006, rz + 0.006), y, y + 0.012, white)
+        y += 0.12
+    for sz in (-1, 1):
+        for k in (-1, 0, 1):
+            b.box((k * rx * 0.3, (0.1 + y1) / 2, sz * (rz * math.sqrt(1 - (k * 0.3) ** 2) + 0.006)), (0.012, y1 - 0.1, 0.014), white)
+    b.chunk("Crown")
+    y2 = y1 + H * 0.08
+    b.prism(ellipse(rx * 0.78, rz * 0.8), y1, y2, glass, top=GRAVEL)
+    b.loft(ellipse(rx * 0.8, rz * 0.82), ellipse(rx * 0.8, rz * 0.82), y2 - 0.012, y2, E((0.85, 0.95, 1.0)))
+    y3 = y2 + H * 0.06
+    b.prism(ellipse(rx * 0.52, rz * 0.56), y2, y3, glass, top=GRAVEL)
+    b.loft(ellipse(rx * 0.54, rz * 0.58), ellipse(rx * 0.3, rz * 0.32), y3, y3 + H * 0.025, white)
+    b.cyl((rx * 0.1, y3 + H * 0.02, 0), 0.016, H * 0.12, METAL, segs=8, dia_top=0.004, r=rot(0, 0, -6))
+    b.ball((rx * 0.1 + H * 0.012, y3 + H * 0.14, 0), (0.014, 0.014, 0.014), BEACON, segs=8, rings=6)
 
 
 # ---- the rest of the skyline ----
@@ -536,44 +612,206 @@ def bank(b, t, H):
     door(b, 0, -d / 2, 0.04, 0.08, frame=GOLD, leaf=C((0.15, 0.25, 0.45)))
     steps(b, 0, -d / 2 - 0.07, w * 0.6, n=2)
     b.chunk("Chest")
-    y = H + 0.02
-    wood = C((0.55, 0.32, 0.16))
-    b.box((0, y + 0.04, 0), (0.16, 0.08, 0.1), wood, bevel=0.004)
-    b.ball((0, y + 0.08, 0), (0.16, 0.08, 0.1), wood, segs=16, rings=8, half=True, r=rot(0, 0, 0))
-    for x in (-0.05, 0.05):
-        b.box((x, y + 0.06, 0), (0.014, 0.12, 0.104), GOLD)
-    b.box((0, y + 0.07, -0.052), (0.03, 0.03, 0.006), GOLD)
-    b.box((0, y + 0.05, -0.054), (0.05, 0.02, 0.004), C((0.55, 0.78, 0.95)))
+    community_chest(b, H + 0.024, 0.2)
+
+
+def community_chest(b, y, w):
+    """
+    The Community Chest from the board and cards: a blue chest with a domed lid, gold bands, corner caps, studs and a
+    lock plate, its lid thrown open over a heap of gold coins and green bills, on a low gold-trimmed plinth.
+    """
+    d, h = w * 0.62, w * 0.42
+    blue = C((0.16, 0.42, 0.86), 0.15, 0.55)
+    blue_dark = C((0.10, 0.28, 0.64), 0.15, 0.5)
+    gold = C((0.98, 0.78, 0.26), 0.85, 0.7)
+    bill = C((0.45, 0.72, 0.42), 0.0, 0.35)
+    b.box((0, y + 0.008, 0), (w * 1.12, 0.016, d * 1.2), blue_dark, bevel=0.003)
+    b.box((0, y + 0.016, 0), (w * 1.13, 0.003, d * 1.21), gold)
+    y += 0.017
+    # The body, with a darker inset panel on each face.
+    b.box((0, y + h / 2, 0), (w, h, d), blue, bevel=0.004)
+    for z in (-1, 1):
+        b.box((0, y + h / 2, z * (d / 2 + 0.0015)), (w * 0.78, h * 0.62, 0.003), blue_dark)
+    for x in (-1, 1):
+        b.box((x * (w / 2 + 0.0015), y + h / 2, 0), (0.003, h * 0.62, d * 0.7), blue_dark)
+    # Gold bands round the body, caps on every corner, studs along the front.
+    for x in (-0.3, 0.3):
+        b.box((x * w, y + h / 2, 0), (w * 0.05, h + 0.004, d + 0.006), gold)
+    b.box((0, y + 0.006, 0), (w + 0.006, 0.012, d + 0.006), gold)
+    b.box((0, y + h - 0.004, 0), (w + 0.006, 0.008, d + 0.006), gold)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.box((sx * w / 2, y + h / 2, sz * d / 2), (0.014, h + 0.006, 0.014), gold, bevel=0.002)
+            b.ball((sx * w / 2, y + h + 0.002, sz * d / 2), (0.016, 0.012, 0.016), gold, segs=8, rings=6)
+    for k in range(9):
+        b.ball((-w * 0.42 + k * w * 0.105, y + h - 0.004, -d / 2 - 0.003), (0.008, 0.008, 0.004), gold, segs=6, rings=4)
+    # The lock: a gold plate with a dark keyhole.
+    b.box((0, y + h * 0.62, -d / 2 - 0.004), (w * 0.16, h * 0.42, 0.006), gold, bevel=0.002)
+    b.cyl((0, y + h * 0.62, -d / 2 - 0.0075), 0.012, 0.002, BLACK, segs=10, r=rot(90, 0, 0))
+    b.box((0, y + h * 0.55, -d / 2 - 0.0075), (0.005, 0.014, 0.002), BLACK)
+    # Treasure heaped inside: gold coins and bundles of bills spilling over the rim.
+    top = y + h
+    b.ball((0, top - 0.004, 0.004), (w * 0.86, 0.05, d * 0.8), gold, segs=16, rings=8, half=True)
+    for k, (x, z, a) in enumerate(((-0.25, -0.1, 20), (0.2, 0.1, -30), (0.0, -0.15, 70), (0.33, -0.08, 5), (-0.36, 0.12, -50))):
+        b.box((x * w, top + 0.016 + k * 0.002, z * d), (w * 0.3, 0.006, w * 0.15), bill, r=rot(8 if k % 2 else -6, a, 0))
+    for k in range(12):
+        ang = k * 0.52
+        rr = 0.15 + (k % 3) * 0.06
+        b.cyl((math.cos(ang) * rr * w, top + 0.018 + (k % 4) * 0.004, math.sin(ang) * rr * 0.55 * d), 0.016, 0.003, gold, segs=10,
+              r=rot(15 * ((k % 3) - 1), k * 40, 20 * ((k % 2) - 0.5)))
+    # The domed lid, hinged along the back edge and swung open (front up) so its curve and the treasure show.
+    prev = b.push((0, top, d / 2), 0)
+    b.offset = b.offset @ rot(58, 0, 0)
+    b.ball((0, 0, -d / 2), (w, d * 0.75, d), blue, segs=24, rings=12, half=True)
+    b.box((0, 0.003, -d / 2), (w, 0.006, d), blue_dark)
+    for x in (-0.3, 0.3):
+        b.ball((x * w, 0, -d / 2), (w * 0.05, d * 0.77, d * 1.02), gold, segs=16, rings=10, half=True)
+    b.box((0, 0.004, -d + 0.003), (w + 0.004, 0.008, 0.008), gold)
+    b.box((0, 0.014, -d - 0.002), (w * 0.12, 0.022, 0.006), gold, bevel=0.002)
+    b.pop(prev)
+
+def sweep(b, pts, radius, mat, segs=10):
+    """A smooth round tube along a polyline of Unity points (the question mark's curl and stem)."""
+    from mathutils import Vector
+    bm = b.bm
+    pts = [Vector(p) for p in pts]
+    rings = []
+    for i, p in enumerate(pts):
+        tangent = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        side = tangent.cross(Vector((0, 0, 1)))
+        if side.length < 1e-6:
+            side = tangent.cross(Vector((1, 0, 0)))
+        side.normalize()
+        up = side.cross(tangent).normalized()
+        ring = []
+        for k in range(segs):
+            a = k / segs * math.tau
+            ring.append(bm.verts.new(b.offset @ (p + (side * math.cos(a) + up * math.sin(a)) * radius)))
+        rings.append(ring)
+    faces = []
+    for i in range(len(rings) - 1):
+        for k in range(segs):
+            j = (k + 1) % segs
+            faces.append(bm.faces.new((rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k])))
+    faces.append(bm.faces.new(list(reversed(rings[0]))))
+    faces.append(bm.faces.new(rings[-1]))
+    bm.normal_update()
+    for i in range(len(rings) - 1):
+        for k in range(segs):
+            f = faces[i * segs + k]
+            axis = b.offset @ ((pts[i] + pts[i + 1]) / 2)
+            if (f.calc_center_median() - axis).dot(f.normal) < 0:
+                f.normal_flip()
+    b._assign(set(faces), mat)
+    b.current.smooth.update(faces[:-2])
+    return faces
+
+
+def onion_dome(b, x, y, z, dia, c1, c2):
+    """A striped onion dome (alternating gores) with a gold finial and a little pennant."""
+    h = dia * 1.25
+    b.ball((x, y + h * 0.45, z), (dia, h, dia), c1, segs=16, rings=12)
+    for k in range(4):
+        b.ball((x, y + h * 0.45, z), (dia * 1.015, h * 1.01, dia * 0.2), c2, segs=12, rings=10, r=rot(0, k * 45, 0))
+    b.cyl((x, y + h * 0.9, z), dia * 0.22, dia * 0.5, GOLD, segs=8, dia_top=0.002)
+    b.ball((x, y + h * 0.96, z), (dia * 0.18, dia * 0.18, dia * 0.18), GOLD, segs=8, rings=6)
 
 
 def fortune(b, t, H):
-    """Chance: an orange arcade and fortune parlor with a bulb-lit marquee and a giant question mark on the roof."""
+    """
+    Chance: a carnival fortune palace. An orange stucco hall with arched windows under striped awnings; a tall curved
+    showfront in magenta framing a round sign with a glowing ? ringed in bulbs; a bulb-lit marquee over the arched
+    entrance with a crystal ball beside it; corner turrets with striped onion domes; and on the roof a giant glossy
+    orange question mark, lined with lights, on a gold star-studded drum.
+    """
     w = t["w"]
     d = w * 0.75
-    orange = (0.96, 0.58, 0.18)
+    hh = max(H, 0.3)
+    orange = (0.97, 0.56, 0.16)
+    red = C((0.86, 0.16, 0.14), 0.0, 0.45)
+    magenta = C((0.78, 0.16, 0.52), 0.1, 0.5)
+    purple = C((0.42, 0.16, 0.55), 0.1, 0.5)
+    yellow = C((1.0, 0.82, 0.2), 0.1, 0.5)
+    glow = E((1.0, 0.62, 0.15))
     b.chunk("Shaft")
-    walls(b, w * 0.9, H, WIN("stucco", orange), d=d)
-    cornice(b, 0, 0, w * 0.9, d, H + 0.012, C((0.85, 0.2, 0.15)))
-    flat_roof(b, 0, 0, w * 0.9, d, H + 0.012, parapet=0.01, wall=C((0.85, 0.2, 0.15)), hatch=False)
-    b.chunk("Marquee")
-    m = 0.12
-    b.box((0, m, -d / 2 - 0.04), (w * 0.8, 0.05, 0.08), C((0.85, 0.2, 0.15)), bevel=0.004)
-    for k in range(10):
-        b.ball((-w * 0.38 + k * w * 0.76 / 9, m + 0.03, -d / 2 - 0.078), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
-        b.ball((-w * 0.38 + k * w * 0.76 / 9, m - 0.03, -d / 2 - 0.078), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
-    shopfront(b, 0, -d / 2, w * 0.7, m - 0.04, frame=C((0.4, 0.1, 0.4)), door_x=0)
+    walls(b, w * 0.86, hh, WIN("stucco", orange), d=d)
+    cornice(b, 0, 0, w * 0.86, d, hh + 0.012, red)
+    flat_roof(b, 0, 0, w * 0.86, d, hh + 0.012, parapet=0.012, wall=red, hatch=False)
+    # Striped awnings over the side windows and a band of purple at the base.
+    for s in (-1, 1):
+        prev = b.push((s * w * 0.43, 0, 0), s * 90)
+        awning(b, 0, hh * 0.62, 0, d * 0.7, 0.05, red, yellow, stripes=7)
+        b.pop(prev)
+    b.box((0, 0.012, 0), (w * 0.88, 0.024, d + 0.004), purple)
+
+    b.chunk("Front")
+    fz = -d / 2 - 0.012
+    # The showfront: a tall panel rising above the roof, its top a semicircle, in magenta with a gold rim.
+    top = hh + w * 0.18
+    b.box((0, top / 2, fz), (w * 0.62, top, 0.02), magenta)
+    for k in range(13):
+        a = math.pi * k / 12
+        b.box((math.cos(a) * w * 0.31, top + math.sin(a) * w * 0.31 - 0.002, fz), (w * 0.09, 0.03, 0.02), magenta, r=rot(0, 0, math.degrees(a) - 90))
+        b.ball((math.cos(a) * w * 0.33, top + math.sin(a) * w * 0.33, fz - 0.006), (0.014, 0.014, 0.014), LAMP, segs=6, rings=4)
+    # The round sign: a gold ring of bulbs around a glowing ? on purple.
+    sy = top + w * 0.02
+    b.cyl((0, sy, fz - 0.011), w * 0.38, 0.004, purple, segs=28, r=rot(90, 0, 0), smooth=False)
+    b.torus((0, sy, fz - 0.014), w * 0.19, 0.008, GOLD, segs=28, tube_segs=6, r=rot(90, 0, 0))
+    for k in range(16):
+        a = k * math.tau / 16
+        b.ball((math.cos(a) * w * 0.19, sy + math.sin(a) * w * 0.19, fz - 0.022), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
+    qs = w * 0.07
+    hook = [(math.cos(math.radians(a)) * qs, sy + qs * 0.5 + math.sin(math.radians(a)) * qs, fz - 0.018) for a in range(200, -80, -20)]
+    end = hook[-1]
+    stem = [end, (end[0] * 0.3, end[1] - qs * 0.35, fz - 0.018), (0, sy - qs * 0.55, fz - 0.018)]
+    sweep(b, hook + stem[1:], 0.011, glow)
+    b.ball((0, sy - qs * 0.95, fz - 0.018), (0.024, 0.024, 0.014), glow, segs=8, rings=6)
+    # Pilasters with gold globes either side of the showfront.
+    for s in (-1, 1):
+        b.box((s * w * 0.33, hh * 0.5, fz - 0.006), (0.024, hh, 0.024), yellow)
+        b.ball((s * w * 0.33, hh + 0.02, fz - 0.006), (0.03, 0.03, 0.03), GOLD, segs=10, rings=8)
+
+    b.chunk("Entrance")
+    # An arched doorway under a marquee lined with two rows of bulbs, a red carpet and a crystal ball on a stand.
+    m = hh * 0.36
+    b.box((0, m * 0.45, fz - 0.002), (w * 0.2, m * 0.9, 0.006), C((0.2, 0.08, 0.25)))
+    for k in range(9):
+        a = math.pi * k / 8
+        b.box((math.cos(a) * w * 0.11, m * 0.9 + math.sin(a) * w * 0.11, fz - 0.006), (0.014, 0.016, 0.01), GOLD, r=rot(0, 0, math.degrees(a) - 90))
+    b.box((0, m * 1.45, fz - 0.05), (w * 0.62, 0.035, 0.09), red, bevel=0.004)
+    for k in range(13):
+        x = -w * 0.29 + k * w * 0.58 / 12
+        for yy in (m * 1.45 + 0.022, m * 1.45 - 0.022):
+            b.ball((x, yy, fz - 0.096), (0.011, 0.011, 0.011), LAMP, segs=6, rings=4)
+    b.box((0, 0.003, fz - 0.07), (w * 0.14, 0.004, 0.14), red)
+    b.cyl((w * 0.2, 0, fz - 0.06), 0.02, 0.07, GOLD, segs=10)
+    b.ball((w * 0.2, 0.09, fz - 0.06), (0.04, 0.04, 0.04), E((0.72, 0.5, 1.0)), segs=12, rings=8)
+
+    b.chunk("Turrets")
+    for s in (-1, 1):
+        tx, tz = s * w * 0.4, -d * 0.36
+        b.cyl((tx, 0, tz), w * 0.17, hh + 0.05, WIN("stucco", orange), segs=16)
+        b.torus((tx, hh + 0.05, tz), w * 0.088, 0.008, red, segs=16, tube_segs=6)
+        onion_dome(b, tx, hh + 0.05, tz, w * 0.17, red, yellow)
+
     b.chunk("Question")
-    q = C((0.98, 0.42, 0.12), 0.1, 0.6)
-    y = H + 0.03
-    s = 0.065
-    # The hook: a ring from the left round over the top and down the right, then the stem and the dot.
-    for k in range(10):
-        a = math.radians(200 - k * 26)
-        b.box((math.cos(a) * s, y + 0.2 + math.sin(a) * s, 0), (0.035, 0.035, 0.03), q, r=rot(0, 0, math.degrees(a) + 90))
-    b.box((s * 0.15, y + 0.11, 0), (0.035, 0.07, 0.03), q, r=rot(0, 0, 20))
-    b.box((0, y + 0.06, 0), (0.035, 0.04, 0.03), q)
-    b.ball((0, y + 0.015, 0), (0.04, 0.04, 0.032), q, segs=10, rings=8)
-    b.box((0, y - 0.01, 0), (0.12, 0.02, 0.05), STEEL)
+    # On the roof, a giant glossy question mark lined with lights on a gold drum studded with stars.
+    q = C((0.98, 0.42, 0.12), 0.25, 0.75)
+    y = hh + 0.03
+    b.cyl((0, hh + 0.012, d * 0.1), w * 0.36, 0.035, GOLD, segs=24)
+    for k in range(8):
+        a = k * math.tau / 8
+        b.ball((math.cos(a) * w * 0.18, hh + 0.03, d * 0.1 + math.sin(a) * w * 0.18), (0.016, 0.016, 0.008), yellow, segs=6, rings=4, r=rot(0, -math.degrees(a) + 90, 0))
+    s2 = w * 0.17
+    yc = y + s2 * 2.3
+    hook = [(math.cos(math.radians(a)) * s2, yc + math.sin(math.radians(a)) * s2, d * 0.1) for a in range(205, -80, -15)]
+    end = hook[-1]
+    stem = [(end[0] * 0.4, end[1] - s2 * 0.45, d * 0.1), (0, end[1] - s2 * 0.9, d * 0.1), (0, end[1] - s2 * 1.25, d * 0.1)]
+    curve = hook + stem
+    sweep(b, curve, s2 * 0.24, q, segs=14)
+    for p in curve[::2]:
+        b.ball((p[0], p[1], p[2] - s2 * 0.25), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
+    b.ball((0, y + s2 * 0.3, d * 0.1), (s2 * 0.55, s2 * 0.55, s2 * 0.55), q, segs=14, rings=10)
 
 
 def tax_office(b, t, H):
@@ -631,7 +869,7 @@ SIGNATURE = [one_wtc, chrysler, lambda b, t, H: wedding_cake(b, t, H, 1), gothic
              lambda b, t, H: wedding_cake(b, t, H, 2)]
 # The rest of the skyscrapers cycle through these, so the skyline is mostly setbacks and crowns, not plain boxes.
 SKYLINE = [lambda b, t, H: wedding_cake(b, t, H, 2), "glass", gothic, lambda b, t, H: wedding_cake(b, t, H, 1), "office",
-           rock_slab, lambda b, t, H: wedding_cake(b, t, H, 2), "glass", campanile, "office"]
+           rock_slab, lambda b, t, H: wedding_cake(b, t, H, 2), "glass", oval_tower, "office"]
 
 
 def build():

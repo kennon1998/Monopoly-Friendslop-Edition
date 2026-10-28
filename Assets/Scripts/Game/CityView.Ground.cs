@@ -148,6 +148,134 @@ namespace Monopoly.Game
             return g;
         }
 
+        /// <summary>
+        /// A paved plaza hx by hz (half sizes) with a soft, irregular lawn on it instead of a square inset: a rounded
+        /// superellipse whose edge wanders in and out, leaving paving in the corners. Returns the lawn's typical
+        /// half-width (what the park contents are laid out in).
+        /// </summary>
+        float OrganicLawn(Vector3 center, float hx, float hz, int seed)
+        {
+            paveTop.WorldQuad(center.x - hx, center.x + hx, center.z - hz, center.z + hz, WalkTop, PaveTile);
+            float ax = hx - 0.02f, az = hz - 0.02f;
+            const int segments = 40;
+            var rim = new List<Vector3>(segments);
+            for (int n = 0; n < segments; n++)
+            {
+                float a = n * Mathf.PI * 2f / segments;
+                float c = Mathf.Cos(a), s = Mathf.Sin(a);
+                // Superellipse (squarish but round-cornered), then a gentle wobble that differs park to park.
+                float r = 1f / Mathf.Pow(Mathf.Pow(Mathf.Abs(c), 2.6f) + Mathf.Pow(Mathf.Abs(s), 2.6f), 1f / 2.6f);
+                r *= 0.9f + 0.06f * Mathf.Sin(a * 3f + seed) + 0.04f * Mathf.Sin(a * 5f + seed * 1.7f);
+                rim.Add(new Vector3(center.x + c * ax * r, WalkTop + 0.0006f, center.z + s * az * r));
+            }
+            grassTop.Fan(new Vector3(center.x, WalkTop + 0.0006f, center.z), rim, LawnTile);
+            return Mathf.Min(hx, hz) - ParkBorder;
+        }
+
+        /// <summary>
+        /// Lays out the downtown pocket parks: two side by side, across a street no traffic or web-swinger uses,
+        /// become one long park over it; the rest are single parks.
+        /// </summary>
+        void BuildParks(List<(int i, int j)> cells, float pad)
+        {
+            var open = new HashSet<(int, int)>(cells);
+            var done = new HashSet<(int, int)>();
+            foreach (var (i, j) in cells)
+            {
+                if (done.Contains((i, j))) continue;
+                if (open.Contains((i + 1, j)) && !done.Contains((i + 1, j)) && StreetQuiet(i + 1, j))
+                {
+                    MergedPark(Cell(i, j), Cell(i + 1, j), pad, i * 7 + j);
+                    done.Add((i + 1, j));
+                }
+                else if (open.Contains((i, j + 1)) && !done.Contains((i, j + 1)) && StreetQuiet(j + 1, i))
+                {
+                    MergedPark(Cell(i, j), Cell(i, j + 1), pad, i * 7 + j);
+                    done.Add((i, j + 1));
+                }
+                else PocketPark(i, j, Cell(i, j), pad);
+                done.Add((i, j));
+            }
+        }
+
+        /// <summary>
+        /// The block of the street on grid line <paramref name="line"/> beside cell <paramref name="cell"/> carries no
+        /// cars (loops on lines 2 / 7 over cells 2 to 6, and 3 / 6 over cells 3 to 5) and no web-swinger (lines 3 to 6).
+        /// </summary>
+        static bool StreetQuiet(int line, int cell)
+        {
+            bool outer = (line == 2 || line == 7) && cell >= 2 && cell < 7;
+            bool inner = (line >= LoopFrom && line <= LoopTo) && cell >= LoopFrom && cell < LoopTo;
+            return !outer && !inner;
+        }
+
+        /// <summary>
+        /// Two neighbouring park cells joined over the street between them: one long lawn with a winding path from
+        /// end to end, a pond at one end, a domed gazebo where the street was, trees in loose groups and benches.
+        /// </summary>
+        void MergedPark(Vector3 a, Vector3 b, float pad, int seed)
+        {
+            var center = (a + b) / 2f;
+            bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
+            float halfLong = Vector3.Distance(a, b) / 2f + pad / 2f, halfShort = pad / 2f;
+            float hx = alongX ? halfLong : halfShort, hz = alongX ? halfShort : halfLong;
+            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(hx * 2f, WalkTop - Base - 0.001f, hz * 2f), castShadows: false);
+            OrganicLawn(center, hx, hz, seed);
+            var top = center + Vector3.up * WalkTop;
+            var along = alongX ? Vector3.right : Vector3.forward;
+            var across = alongX ? Vector3.forward : Vector3.right;
+            float L = halfLong - 0.06f, S = halfShort - 0.06f;
+
+            // A path winding the length of the park.
+            var path = new List<Vector3>();
+            for (int n = 0; n <= 24; n++)
+            {
+                float t = n / 24f;
+                path.Add(top + along * Mathf.Lerp(-halfLong, halfLong, t) + across * (Mathf.Sin(t * Mathf.PI * 2.2f + 0.4f) * S * 0.45f) + Vector3.up * 0.0009f);
+            }
+            pathTop.Strip(path, 0.075f);
+
+            // The gazebo in the middle: a round floor, six slim columns and a green dome with a gold finial.
+            var g = top + across * (S * 0.2f);
+            pathTop.Disc(g + Vector3.up * 0.001f, 0.12f, 0.12f, 20);
+            ground.Cylinder(copingMat, g, 0.2f, 0.012f);
+            for (int n = 0; n < 6; n++)
+            {
+                float ang = n * Mathf.PI / 3f;
+                ground.Cylinder(white, g + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 0.085f + Vector3.up * 0.012f, 0.012f, 0.1f);
+            }
+            ground.Cylinder(white, g + Vector3.up * 0.112f, 0.21f, 0.012f);
+            ground.Ball(kit.Lit(new Color(0.25f, 0.55f, 0.45f), 0.3f, 0.5f), g + Vector3.up * 0.124f, new Vector3(0.2f, 0.12f, 0.2f));
+            ground.Ball(kit.Lit(new Color(1f, 0.8f, 0.25f), 0.8f, 0.7f), g + Vector3.up * 0.19f, Vector3.one * 0.018f);
+
+            // A pond at one end with stepping stones and reeds; flower beds at the other.
+            var pond = top + along * (-L * 0.62f) - across * (S * 0.25f) + Vector3.up * 0.0012f;
+            mulchTop.Disc(pond, 0.2f, 0.14f, 24, alongX ? 15f : 105f);
+            var water = new MeshData();
+            water.Disc(pond + Vector3.up * 0.001f, 0.17f, 0.115f, 24, alongX ? 15f : 105f);
+            Mesh(water, "Pond", library.Water);
+            for (int n = 0; n < 5; n++)
+                ground.Box(shrub2Mat, pond + across * 0.1f + along * (n * 0.012f - 0.02f) + Vector3.up * 0.02f, new Vector3(0.004f, 0.04f, 0.004f), n * 17f, false);
+            var beds = top + along * (L * 0.6f) + across * (S * 0.3f);
+            mulchTop.Disc(beds + Vector3.up * 0.001f, 0.1f, 0.07f, 16);
+            FlowerRing(beds, 0.06f, 9);
+            FlowerRing(beds, 0.03f, 5);
+
+            // Trees in loose groups along both long edges, avoiding the path and the gazebo.
+            for (int n = 0; n < 14; n++)
+            {
+                float t = Mathf.Lerp(-0.92f, 0.92f, n / 13f) + Range2(-0.04f, 0.04f);
+                float side = n % 2 == 0 ? 1f : -1f;
+                var p = top + along * (t * L) + across * (side * S * Range2(0.62f, 0.9f));
+                if (Vector3.Distance(p, g) < 0.2f || Vector3.Distance(p, pond) < 0.24f) continue;
+                Tree(p, Range2(0.16f, 0.24f), 1f);
+            }
+            Shrubs(top + along * (L * 0.2f) - across * (S * 0.7f), 0.08f, 5);
+            Shrubs(top - along * (L * 0.15f) + across * (S * 0.75f), 0.08f, 4);
+            for (int n = -1; n <= 1; n += 2)
+                Bench(top + along * (n * L * 0.35f) + across * (Mathf.Sin((n * 0.35f + 1f) / 2f * Mathf.PI * 2.2f + 0.4f) * S * 0.45f - 0.07f), along);
+        }
+
         /// <summary>Offset to corner <paramref name="c"/> (0 to 3) of a square, <paramref name="d"/> out from its center along X and Z.</summary>
         static Vector3 CornerOffset(int c, float d, float y = 0f) => new Vector3((c % 2 == 0 ? -1f : 1f) * d, y, (c / 2 == 0 ? -1f : 1f) * d);
 
@@ -239,9 +367,9 @@ namespace Monopoly.Game
         /// <summary>A pocket park in an open downtown cell: one of a grove, a garden square, a playground or a pond.</summary>
         void PocketPark(int i, int j, Vector3 center, float pad)
         {
-            // A curb around the lawn, the lawn just inside it.
+            // A curb around a paved plaza with a soft, irregular lawn on it.
             CurbBlock(center, pad);
-            float g = BorderedLawn(center, pad);
+            float g = OrganicLawn(center, pad / 2f, pad / 2f, i * 7 + j);
             var top = center + Vector3.up * WalkTop;
             int kind = (i * 3 + j * 5) % 4;
             switch (kind)
