@@ -125,3 +125,5 @@ InitTestScene*.unity*
 /Tools~/*/bin/
 /Tools~/*/obj/
 !/Tools~/SfxGen/SfxGen.csproj
+
+.claude/worktrees/

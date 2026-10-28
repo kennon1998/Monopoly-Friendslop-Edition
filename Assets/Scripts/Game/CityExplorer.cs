@@ -37,6 +37,7 @@ namespace Monopoly.Game
             ("Park and wheel", new Vector3(-6f, 2.4f, 15.5f), new Vector3(-1f, 1.2f, 10.5f)),
             ("Boulevard", new Vector3(9.8f, 0.9f, 11f), new Vector3(9.8f, 0.2f, 0f)),
             ("Horizon", new Vector3(0f, 6f, 22f), new Vector3(0f, 1f, -10f)),
+            ("Colosseum", new Vector3(0f, 3.4f, 18.4f), new Vector3(0f, 0.55f, 24.35f)),
         };
 
         GameEngine engine;

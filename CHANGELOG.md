@@ -2,6 +2,17 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Roll for turn order in a colosseum; city code refactor
+
+### Added
+- **The colosseum.** Turn order is rolled in a white marble Greek colosseum in the park north of the board (Monopoly Plus does it in a rooftop arena). It has a stepped podium, two storeys of columned arcades, three tiers of seats packed with cheering, waving citizens, flags in the players' colors, burning braziers, a lawn floor with a gold $ inlay, and a columned entrance facing the city down an avenue of cypresses. Each player's piece stands on a fluted pedestal and the dice are thrown into the middle of the floor.
+- **From the colosseum to GO.** Once the order is settled, the camera rises over the colosseum wall, sweeps south over the river and park, past the skyline and down to the pieces on GO. Space, Enter or a click still skips it.
+- Explore City has a Colosseum viewpoint, and shows the detailed colosseum.
+
+### Changed
+- **The colosseum steps aside once the game starts.** The detailed colosseum is swapped for a low-detail stand-in on the skyline and its crowd goes home (74 fewer renderers and 62 fewer people to draw). A game rejoined mid-way starts that way.
+- **City code refactor (no visual change).** Moving cars and people remember which part of their path they are on instead of searching every frame. The citizens' fixed body-part offsets are precomputed. Swaying trees from rebuilt gardens are dropped from the list instead of piling up. All per-frame city code is allocation-free. Repeated curb, lawn and corner code became shared helpers, and dead code was removed.
+
 ## 2026-10-28: Ride-along cameras, citizens, a souped-up jail, a real coastline, new trees, faster
 
 ### Added

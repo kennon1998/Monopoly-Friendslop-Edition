@@ -84,6 +84,9 @@ namespace Monopoly.Game
                 if (e.Type == Monopoly.Core.EventType.TurnOrderRoll) orderRolls.Add(e);
             orderStep = 0;
             orderThrown = false;
+            // Like Monopoly Plus, the order is rolled away from the board, here in the colosseum.
+            if (orderRolls.Count > 0 && S.TurnNumber <= 1) view.EnterArena();
+            else view.RetireArena();
             orderAutoAt = Time.time + 1f;
             shownCash = S.Players.Select(p => (float)p.Cash).ToArray();
             cashTarget = S.Players.Select(p => p.Cash).ToArray();
@@ -163,7 +166,10 @@ namespace Monopoly.Game
             // Like Monopoly Plus, once the order is settled the camera shows off the whole city, then comes back to
             // the tokens on GO for the turn order list and its numbered pins.
             flyover = true;
-            view.Flyover(() =>
+            bool fromArena = view.InArena;
+            view.LeaveArena();
+            Action<Action> fly = fromArena ? (Action<Action>)view.FlyoverFromArena : view.Flyover;
+            fly(() =>
             {
                 flyover = false;
                 introStart = Time.time;

@@ -134,6 +134,15 @@ namespace Monopoly.Game
         public void Shot(Vector3 eyeAt, Vector3 lookAt, float eyeTime = 0.6f, float lookTime = 0.4f) =>
             Shot(() => eyeAt, () => lookAt, eyeTime, lookTime);
 
+        /// <summary>Cuts straight to a view (no glide), e.g. when the game opens in the colosseum.</summary>
+        public void Place(Vector3 eyeAt, Vector3 lookAt)
+        {
+            eye = eyeAt;
+            look = lookAt;
+            eyeVelocity = lookVelocity = Vector3.zero;
+            Shot(eyeAt, lookAt);
+        }
+
         /// <summary>High view of the whole board, turned so the given side (0 to 3) is nearest the camera.</summary>
         public void Overview(int side)
         {

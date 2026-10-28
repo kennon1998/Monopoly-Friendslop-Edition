@@ -24,7 +24,12 @@ namespace Monopoly.Game
             public float Yaw, Phase, Scale = 1f;
             public int Shirt, Pants, Skin, Hair;
             public bool Dog;
+            /// <summary>A spectator in the colosseum, sent home once the turn order is settled.</summary>
+            public bool Spectator;
         }
+
+        /// <summary>The colosseum empties once the game starts: its spectators are dropped (fewer people to draw).</summary>
+        public void ClearSpectators() => citizens.RemoveAll(c => c.Spectator);
 
         readonly List<Citizen> citizens = new List<Citizen>();
         /// <summary>Benches as they are placed (seat point, facing yaw), so some can be given sitters.</summary>
@@ -154,6 +159,23 @@ namespace Monopoly.Game
             }
             var ring = new[] { heart + new Vector3(-h, WalkTop, -h), heart + new Vector3(-h, WalkTop, h), heart + new Vector3(h, WalkTop, h), heart + new Vector3(h, WalkTop, -h) };
             for (int n = 0; n < 6; n++) Walker(n % 2 == 0 ? ring : Reversed(new List<Vector3>(ring)), 0.05f + 0.02f * (float)crowd.NextDouble(), n / 6f);
+
+            // The colosseum's stands, packed and facing the floor: most jump and cheer, some wave, some chat.
+            for (int tier = 0; tier < Arena.SeatTiers; tier++)
+            {
+                int seats = 40 + tier * 8;
+                for (int n = 0; n < seats; n++)
+                {
+                    float degrees = (n + 0.5f * tier) * 360f / seats;
+                    // Leave the eight stairways clear.
+                    if (Mathf.Abs(Mathf.DeltaAngle(degrees, Mathf.Round((degrees - 22.5f) / 45f) * 45f + 22.5f)) < 6f) continue;
+                    if (crowd.Next(10) < 2) continue;
+                    var at = Arena.Seat(tier, degrees);
+                    float yaw = Mathf.Atan2(Arena.Center.x - at.x, Arena.Center.z - at.z) * Mathf.Rad2Deg;
+                    int roll = crowd.Next(10);
+                    NewCitizen(roll < 5 ? Activity.Jump : roll < 8 ? Activity.Wave : Activity.Chat, at, yaw).Spectator = true;
+                }
+            }
         }
 
         /// <summary>Poses every citizen near the camera and draws them, batched by mesh and color.</summary>

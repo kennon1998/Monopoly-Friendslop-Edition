@@ -566,7 +566,8 @@ namespace Monopoly.Game
             {
                 var p = new Vector3(-16f + (float)scenery.NextDouble() * 32f, LandY, 9.6f + (float)scenery.NextDouble() * 2.4f);
                 if (Mathf.Abs(p.x + 8f) < 0.9f || Mathf.Abs(p.z - 10.6f) < 0.25f) continue;
-                Tree(p, 0.45f + (float)scenery.NextDouble() * 0.25f, 0.6f);
+                float size = 0.45f + (float)scenery.NextDouble() * 0.25f;
+                if (!ArenaClearing(p)) Tree(p, size, 0.6f);
             }
             // Groves of baked trees between the path and the river and along the far bank.
             for (int g = 0; g < 26; g++)
@@ -682,8 +683,20 @@ namespace Monopoly.Game
         }
 
         /// <summary>A distant tree: a <see cref="TreeKit"/> tree baked into the world meshes (it does not sway).</summary>
+        /// <summary>
+        /// The colosseum's ground (<see cref="Arena"/>) and its avenue from the promenade: kept clear of park trees.
+        /// Callers still draw their random numbers first, so the rest of the scenery stays where it was.
+        /// </summary>
+        static bool ArenaClearing(Vector3 p)
+        {
+            var d = p - Arena.Center;
+            d.y = 0f;
+            return d.magnitude < 5.4f || (Mathf.Abs(p.x) < 1.4f && p.z > OuterWalkTo && p.z < Arena.Center.z);
+        }
+
         void FarTree(Vector3 p, float h)
         {
+            if (ArenaClearing(p)) return;
             int kind = TreeKind(p);
             var mats = TreeMaterials(kind);
             var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, (p.x * 131f + p.z * 71f) % 360f, 0f), Vector3.one * (h / 0.2f));

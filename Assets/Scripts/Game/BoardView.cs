@@ -138,6 +138,7 @@ namespace Monopoly.Game
             BuildBoard();
             city = gameObject.AddComponent<CityView>();
             city.Build(kit, D, root, () => Speed);
+            arena = new Arena(kit, root, S.Players.Count);
             BuildTokens();
             BuildDice();
             BuildTokenIcons();
@@ -158,6 +159,7 @@ namespace Monopoly.Game
             if (root != null) Destroy(root.gameObject);
             if (director != null) Destroy(director);
             if (city != null) Destroy(city);
+            arena?.Dispose();
             if (TokenIcons != null) TokenIcons.Release();
             kit?.Dispose();
             Sfx.Ambience(null);
@@ -181,18 +183,25 @@ namespace Monopoly.Game
             else if (cancelled) ClearReach(false);
             if (started)
             {
-                var travel = BoardLayout.TravelDirection(shownPos[player]);
+                var travel = Travel(player);
                 var inward = CameraDirector.Inward(travel);
                 var token = tokens[player];
-                director.Shot(() => token.position - inward * 1.1f - travel * 0.7f + Vector3.up * 1.0f,
+                if (InArena)
+                    // In the colosseum: from the arena floor, looking up at the piece on its pedestal.
+                    director.Shot(() => token.position + new Vector3(0.5f, 0.55f, -2.1f), () => token.position + Vector3.up * 0.35f, 0.5f, 0.3f);
+                else director.Shot(() => token.position - inward * 1.1f - travel * 0.7f + Vector3.up * 1.0f,
                     () => HandSpot(player, 0) * 0.5f + HandSpot(player, 1) * 0.5f - Vector3.up * 0.3f, 0.5f, 0.3f);
             }
-            else if (cancelled) director.Tile(shownPos[player]);
+            else if (cancelled)
+            {
+                if (InArena) ArenaOverview();
+                else director.Tile(shownPos[player]);
+            }
         }
 
         Vector3 HandSpot(int player, int die)
         {
-            var travel = BoardLayout.TravelDirection(shownPos[player]);
+            var travel = Travel(player);
             var inward = CameraDirector.Inward(travel);
             return tokens[player].position + Vector3.up * 0.9f + inward * 0.35f + travel * (die == 0 ? -0.14f : 0.14f);
         }
@@ -200,6 +209,7 @@ namespace Monopoly.Game
         void Update()
         {
             AnimateReach();
+            arena?.Animate(Time.time);
             if (running || tokens == null) return;
             float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
             bool charging = rollCharge > 0.001f && chargePlayer >= 0;
@@ -493,7 +503,8 @@ namespace Monopoly.Game
 
         // ---- tokens ----
 
-        Vector3 Spot(int player, int index, bool inJail) => BoardLayout.TokenSpot(index, player, inJail);
+        Vector3 Spot(int player, int index, bool inJail) =>
+            InArena ? Arena.Pedestal(player, S.Players.Count) : BoardLayout.TokenSpot(index, player, inJail);
 
         IEnumerator Walk(int player, int steps, int target)
         {
@@ -570,15 +581,25 @@ namespace Monopoly.Game
         IEnumerator ThrowDice(int player, int[] values)
         {
             // Thrown from the player's token into the board's middle, which is clear of tokens.
-            var travel = BoardLayout.TravelDirection(shownPos[player]);
+            var travel = Travel(player);
             var inward = CameraDirector.Inward(travel);
             var hand = tokens[player].position;
-            // Lands on the city's boulevard just inside the property row, level with the player.
-            float street = BoardLayout.InnerHalfWorld - CityView.StreetDepth;
-            float lateral = Mathf.Clamp(Vector3.Dot(hand, travel), -street + 0.4f, street - 0.4f);
-            var land = travel * lateral - inward * street + Vector3.up * (DieSize / 2f + 0.06f);
-            director.Shot(() => land - inward * 1.8f - travel * 0.7f + Vector3.up * 2.2f,
-                () => (dice[0].position + dice[1].position) / 2f, 0.45f, 0.12f);
+            Vector3 land;
+            if (InArena)
+            {
+                // Into the middle of the colosseum floor, watched from the south side of the arena.
+                land = Arena.DiceLanding + Vector3.up * (DieSize / 2f);
+                director.Shot(() => land + new Vector3(0f, 1.4f, -2.5f), () => (dice[0].position + dice[1].position) / 2f, 0.45f, 0.12f);
+            }
+            else
+            {
+                // Lands on the city's boulevard just inside the property row, level with the player.
+                float street = BoardLayout.InnerHalfWorld - CityView.StreetDepth;
+                float lateral = Mathf.Clamp(Vector3.Dot(hand, travel), -street + 0.4f, street - 0.4f);
+                land = travel * lateral - inward * street + Vector3.up * (DieSize / 2f + 0.06f);
+                director.Shot(() => land - inward * 1.8f - travel * 0.7f + Vector3.up * 2.2f,
+                    () => (dice[0].position + dice[1].position) / 2f, 0.45f, 0.12f);
+            }
 
             var from = new Vector3[2];
             var to = new Vector3[2];
