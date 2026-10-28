@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Watch your purchase get built
+
+### Changed
+- **Buying a property now shows it being delivered and built.** As soon as you press Buy, the buy card goes away and the camera closes in on the lot. You watch the crate in your color drop and burst open, and the building rises out of it. The big "Purchased!" deed pop-up no longer covers this. A small banner at the top confirms the purchase once the building is up.
+
 ## 2026-10-28: A museum-grade T. rex, smooth black roads
 
 ### Changed

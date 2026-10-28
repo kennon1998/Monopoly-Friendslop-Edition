@@ -431,9 +431,12 @@ namespace Monopoly.Game
                     break;
                 }
                 case EventType.BoughtDeed:
+                    // No dialog over it: the camera closes in on the lot to watch the crate drop and the building go up,
+                    // then a small banner confirms the purchase.
                     Sfx.Play(Sfx.Buy);
-                    RefreshDeeds(true);
-                    yield return ShowNotice(new Notice { Player = e.Player, Title = "Purchased!", Deed = e.DeedIndex, Body = $"Bought for ${e.Amount}" }, 1.8f);
+                    yield return WatchLot(e.DeedIndex);
+                    yield return ShowNotice(new Notice { Player = e.Player, Banner = true, Title = "Purchased!", Body = $"{D.Space(e.DeedIndex).Name} for ${e.Amount}" }, 1.4f);
+                    director.Tile(e.DeedIndex);
                     break;
                 case EventType.AuctionWon:
                     RefreshDeeds(true);
@@ -479,6 +482,28 @@ namespace Monopoly.Game
         }
 
         IEnumerator Wait(float seconds) => Animate(seconds, _ => { });
+
+        /// <summary>
+        /// A close 3/4 shot of a deed's city lot while its buildings change (the purchase crate and build-up),
+        /// holding until the city's transitions finish (capped, in case one is cut short).
+        /// </summary>
+        IEnumerator WatchLot(int index)
+        {
+            var center = city.LotCenter(index);
+            if (center.HasValue)
+            {
+                var travel = BoardLayout.TravelDirection(index);
+                var inward = CameraDirector.Inward(travel);
+                var look = center.Value + Vector3.up * 0.35f;
+                var eye = look - inward * 2.4f - travel * 1.1f + Vector3.up * 2.0f;
+                director.Shot(eye, look, 0.5f, 0.35f);
+                yield return Wait(0.6f);
+            }
+            RefreshDeeds(true);
+            yield return null;
+            for (float t = 0f; city.Transitions > 0 && t < 6f; t += Time.deltaTime * Speed) yield return null;
+            yield return Wait(0.4f);
+        }
 
         IEnumerator ShowCard(string id)
         {

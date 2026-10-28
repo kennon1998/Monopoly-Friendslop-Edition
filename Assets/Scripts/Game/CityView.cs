@@ -212,6 +212,19 @@ namespace Monopoly.Game
 
         // ---- property lots ----
 
+        /// <summary>How many lot transitions (crate drop, construction...) are still playing.</summary>
+        public int Transitions { get; private set; }
+
+        /// <summary>The middle of a deed's city lot at ground level, or null if the space has no lot.</summary>
+        public Vector3? LotCenter(int index) => deedLots.TryGetValue(index, out var lot) ? lot.Center : (Vector3?)null;
+
+        IEnumerator Tracked(IEnumerator transition)
+        {
+            Transitions++;
+            try { yield return transition; }
+            finally { Transitions--; }
+        }
+
         /// <summary>Grows or shrinks each property's building to match ownership and development.</summary>
         public void Refresh(GameState state, bool animate)
         {
@@ -230,7 +243,7 @@ namespace Monopoly.Game
                 lot.Owner = d.Owner;
                 lot.Mortgaged = d.Mortgaged;
 
-                if (animate) StartCoroutine(Transition(change, old, lot, oldTop));
+                if (animate) StartCoroutine(Tracked(Transition(change, old, lot, oldTop)));
                 else if (old != null) Destroy(old);
             }
         }
