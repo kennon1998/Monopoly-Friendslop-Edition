@@ -13,6 +13,7 @@ The first eight entries are the lots in front of Community Chest (2, 17, 33), In
 and Luxury Tax (38), each themed for its tile.
 """
 import json, math, os
+from mathutils import Matrix, Vector
 from city_core import Builder, mat_name, rot
 from city_parts import *
 from city_parts import _extrude
@@ -617,58 +618,87 @@ def bank(b, t, H):
 
 def community_chest(b, y, w):
     """
-    The Community Chest from the board and cards: a blue chest with a domed lid, gold bands, corner caps, studs and a
-    lock plate, its lid thrown open over a heap of gold coins and green bills, on a low gold-trimmed plinth.
+    The Community Chest from the board and cards: a blue chest with gold bands, corner caps, studs and a lock
+    plate, open. It is a real box: walls round a dark lining, filled nearly to the rim with gold coins under neat
+    bundles of bills, coin stacks and a few jewels; the domed lid stands open on its hinges, dark inside.
     """
     d, h = w * 0.62, w * 0.42
+    t = 0.012  # wall thickness
     blue = C((0.16, 0.42, 0.86), 0.15, 0.55)
     blue_dark = C((0.10, 0.28, 0.64), 0.15, 0.5)
+    lining = C((0.08, 0.10, 0.22), 0.0, 0.2)
     gold = C((0.98, 0.78, 0.26), 0.85, 0.7)
     bill = C((0.45, 0.72, 0.42), 0.0, 0.35)
+    band = C((0.96, 0.95, 0.9), 0.0, 0.3)
     b.box((0, y + 0.008, 0), (w * 1.12, 0.016, d * 1.2), blue_dark, bevel=0.003)
     b.box((0, y + 0.016, 0), (w * 1.13, 0.003, d * 1.21), gold)
     y += 0.017
-    # The body, with a darker inset panel on each face.
-    b.box((0, y + h / 2, 0), (w, h, d), blue, bevel=0.004)
+    # The box: a floor and four walls, lined dark inside.
+    b.box((0, y + t / 2, 0), (w, t, d), blue)
+    for z in (-1, 1):
+        b.box((0, y + h / 2, z * (d / 2 - t / 2)), (w, h, t), blue, bevel=0.002)
+        b.box((0, y + h / 2, z * (d / 2 - t - 0.001)), (w - 2 * t, h - 0.004, 0.002), lining)
+    for x in (-1, 1):
+        b.box((x * (w / 2 - t / 2), y + h / 2, 0), (t, h, d - 2 * t), blue, bevel=0.002)
+        b.box((x * (w / 2 - t - 0.001), y + h / 2, 0), (0.002, h - 0.004, d - 2 * t), lining)
+    # Darker inset panels on the outside faces.
     for z in (-1, 1):
         b.box((0, y + h / 2, z * (d / 2 + 0.0015)), (w * 0.78, h * 0.62, 0.003), blue_dark)
     for x in (-1, 1):
         b.box((x * (w / 2 + 0.0015), y + h / 2, 0), (0.003, h * 0.62, d * 0.7), blue_dark)
-    # Gold bands round the body, caps on every corner, studs along the front.
+    # Gold: two bands round the body, a rim along the top edge, caps on the corners, studs along the front.
     for x in (-0.3, 0.3):
         b.box((x * w, y + h / 2, 0), (w * 0.05, h + 0.004, d + 0.006), gold)
     b.box((0, y + 0.006, 0), (w + 0.006, 0.012, d + 0.006), gold)
-    b.box((0, y + h - 0.004, 0), (w + 0.006, 0.008, d + 0.006), gold)
+    for z in (-1, 1):
+        b.box((0, y + h - 0.003, z * (d / 2 - t / 2)), (w + 0.006, 0.006, t + 0.006), gold)
+    for x in (-1, 1):
+        b.box((x * (w / 2 - t / 2), y + h - 0.003, 0), (t + 0.006, 0.006, d), gold)
     for sx in (-1, 1):
         for sz in (-1, 1):
             b.box((sx * w / 2, y + h / 2, sz * d / 2), (0.014, h + 0.006, 0.014), gold, bevel=0.002)
             b.ball((sx * w / 2, y + h + 0.002, sz * d / 2), (0.016, 0.012, 0.016), gold, segs=8, rings=6)
     for k in range(9):
-        b.ball((-w * 0.42 + k * w * 0.105, y + h - 0.004, -d / 2 - 0.003), (0.008, 0.008, 0.004), gold, segs=6, rings=4)
-    # The lock: a gold plate with a dark keyhole.
-    b.box((0, y + h * 0.62, -d / 2 - 0.004), (w * 0.16, h * 0.42, 0.006), gold, bevel=0.002)
-    b.cyl((0, y + h * 0.62, -d / 2 - 0.0075), 0.012, 0.002, BLACK, segs=10, r=rot(90, 0, 0))
-    b.box((0, y + h * 0.55, -d / 2 - 0.0075), (0.005, 0.014, 0.002), BLACK)
-    # Treasure heaped inside: gold coins and bundles of bills spilling over the rim.
+        b.ball((-w * 0.42 + k * w * 0.105, y + h - 0.012, -d / 2 - 0.003), (0.008, 0.008, 0.004), gold, segs=6, rings=4)
+    b.box((0, y + h * 0.55, -d / 2 - 0.004), (w * 0.16, h * 0.42, 0.006), gold, bevel=0.002)
+    b.cyl((0, y + h * 0.55, -d / 2 - 0.0075), 0.012, 0.002, BLACK, segs=10, r=rot(90, 0, 0))
+    b.box((0, y + h * 0.48, -d / 2 - 0.0075), (0.005, 0.014, 0.002), BLACK)
+
+    # The treasure, inside the walls and just below the rim: a bed of gold coins with a low rise in the middle,
+    # bundles of bills (white paper bands) lying on it and propped against the back wall, coin stacks, jewels.
+    iw, idp = w - 2 * t - 0.002, d - 2 * t - 0.002
+    fill = y + h * 0.78
+    b.box((0, fill - 0.01, 0), (iw, 0.02, idp), gold)
+    b.ball((0, fill, 0.004), (iw * 0.7, 0.018, idp * 0.6), gold, segs=16, rings=6, half=True)
+    for x, z, yaw in ((-0.24, -0.12, 12), (0.06, -0.2, -8), (0.28, 0.02, 25)):
+        p = (x * w, fill + 0.004, z * d)
+        b.box(p, (w * 0.22, 0.008, w * 0.11), bill, r=rot(0, yaw, 0))
+        b.box((p[0], p[1] + 0.0005, p[2]), (w * 0.035, 0.0085, w * 0.112), band, r=rot(0, yaw, 0))
+    for x in (-0.18, 0.02, 0.2):
+        # Bundles standing up against the back wall, leaning out.
+        b.box((x * w, fill + w * 0.06, idp / 2 - 0.012), (w * 0.17, w * 0.13, 0.008), bill, r=rot(-14, 0, 0))
+    for x, z, n in ((-0.08, 0.08, 4), (0.14, 0.12, 3), (-0.32, 0.1, 2)):
+        for k in range(n):
+            b.cyl((x * w + k * 0.0015, fill + k * 0.0045, z * d), 0.022, 0.0042, gold, segs=12)
+    for (x, z, col) in ((-0.1, -0.05, (0.9, 0.1, 0.2)), (0.18, -0.08, (0.15, 0.75, 0.35)), (0.34, 0.16, (0.3, 0.45, 0.95))):
+        b.ball((x * w, fill + 0.008, z * d), (0.016, 0.014, 0.016), C(col, 0.3, 0.9), segs=8, rings=6)
+
+    # The lid: a dome hinged along the back edge, standing open; dark inside, gold bands and a hasp.
     top = y + h
-    b.ball((0, top - 0.004, 0.004), (w * 0.86, 0.05, d * 0.8), gold, segs=16, rings=8, half=True)
-    for k, (x, z, a) in enumerate(((-0.25, -0.1, 20), (0.2, 0.1, -30), (0.0, -0.15, 70), (0.33, -0.08, 5), (-0.36, 0.12, -50))):
-        b.box((x * w, top + 0.016 + k * 0.002, z * d), (w * 0.3, 0.006, w * 0.15), bill, r=rot(8 if k % 2 else -6, a, 0))
-    for k in range(12):
-        ang = k * 0.52
-        rr = 0.15 + (k % 3) * 0.06
-        b.cyl((math.cos(ang) * rr * w, top + 0.018 + (k % 4) * 0.004, math.sin(ang) * rr * 0.55 * d), 0.016, 0.003, gold, segs=10,
-              r=rot(15 * ((k % 3) - 1), k * 40, 20 * ((k % 2) - 0.5)))
-    # The domed lid, hinged along the back edge and swung open (front up) so its curve and the treasure show.
     prev = b.push((0, top, d / 2), 0)
-    b.offset = b.offset @ rot(58, 0, 0)
+    b.offset = b.offset @ rot(70, 0, 0)
     b.ball((0, 0, -d / 2), (w, d * 0.75, d), blue, segs=24, rings=12, half=True)
-    b.box((0, 0.003, -d / 2), (w, 0.006, d), blue_dark)
+    b.box((0, 0.002, -d / 2), (w - 0.004, 0.004, d - 0.004), lining)
     for x in (-0.3, 0.3):
         b.ball((x * w, 0, -d / 2), (w * 0.05, d * 0.77, d * 1.02), gold, segs=16, rings=10, half=True)
-    b.box((0, 0.004, -d + 0.003), (w + 0.004, 0.008, 0.008), gold)
-    b.box((0, 0.014, -d - 0.002), (w * 0.12, 0.022, 0.006), gold, bevel=0.002)
+    # A thin gold rim round the open edge (the inside stays dark).
+    for z in (-0.003, -d + 0.003):
+        b.box((0, 0.004, z), (w + 0.004, 0.008, 0.006), gold)
+    for x in (-1, 1):
+        b.box((x * (w / 2 - 0.003), 0.004, -d / 2), (0.006, 0.008, d), gold)
+    b.box((0, 0.02, -d - 0.004), (w * 0.1, 0.03, 0.006), gold, bevel=0.002)
     b.pop(prev)
+
 
 def sweep(b, pts, radius, mat, segs=10):
     """A smooth round tube along a polyline of Unity points (the question mark's curl and stem)."""
@@ -719,99 +749,141 @@ def onion_dome(b, x, y, z, dia, c1, c2):
 
 def fortune(b, t, H):
     """
-    Chance: a carnival fortune palace. An orange stucco hall with arched windows under striped awnings; a tall curved
-    showfront in magenta framing a round sign with a glowing ? ringed in bulbs; a bulb-lit marquee over the arched
-    entrance with a crystal ball beside it; corner turrets with striped onion domes; and on the roof a giant glossy
-    orange question mark, lined with lights, on a gold star-studded drum.
+    Chance: a carnival fortune palace, designed as one building. A hall of orange stucco on a purple plinth, with
+    arched windows under striped awnings down both sides and gold-capped pilasters at the corners; a red and yellow
+    striped big-top roof. The front is a tall magenta tower bay, part of the hall, rising above the roof to an arched
+    crown lined with bulbs that holds a round sign with a glowing ?; at its foot an arched doorway under a bulb-lit
+    marquee on gold posts. Round turrets are built into both front corners, with striped onion domes; and the giant
+    glossy ? stands on the tower's crown.
     """
-    w = t["w"]
-    d = w * 0.75
+    w0 = t["w"]
+    w, d = w0 * 0.84, w0 * 0.62
     hh = max(H, 0.3)
-    orange = (0.97, 0.56, 0.16)
+    stucco = WIN("stucco", (0.97, 0.56, 0.16))
     red = C((0.86, 0.16, 0.14), 0.0, 0.45)
+    yellow = C((1.0, 0.82, 0.2), 0.1, 0.5)
     magenta = C((0.78, 0.16, 0.52), 0.1, 0.5)
     purple = C((0.42, 0.16, 0.55), 0.1, 0.5)
-    yellow = C((1.0, 0.82, 0.2), 0.1, 0.5)
+    gold = GOLD
     glow = E((1.0, 0.62, 0.15))
-    b.chunk("Shaft")
-    walls(b, w * 0.86, hh, WIN("stucco", orange), d=d)
-    cornice(b, 0, 0, w * 0.86, d, hh + 0.012, red)
-    flat_roof(b, 0, 0, w * 0.86, d, hh + 0.012, parapet=0.012, wall=red, hatch=False)
-    # Striped awnings over the side windows and a band of purple at the base.
-    for s in (-1, 1):
-        prev = b.push((s * w * 0.43, 0, 0), s * 90)
-        awning(b, 0, hh * 0.62, 0, d * 0.7, 0.05, red, yellow, stripes=7)
-        b.pop(prev)
-    b.box((0, 0.012, 0), (w * 0.88, 0.024, d + 0.004), purple)
+    front = -d / 2
 
-    b.chunk("Front")
-    fz = -d / 2 - 0.012
-    # The showfront: a tall panel rising above the roof, its top a semicircle, in magenta with a gold rim.
-    top = hh + w * 0.18
-    b.box((0, top / 2, fz), (w * 0.62, top, 0.02), magenta)
+    b.chunk("Shaft")
+    # Plinth and hall.
+    b.box((0, 0.015, 0), (w + 0.03, 0.03, d + 0.03), purple)
+    walls(b, w, hh - 0.03, stucco, y=0.03, d=d)
+    # Corner pilasters on the back corners (the front ones are the turrets), with gold balls on top.
+    for sx in (-1, 1):
+        b.box((sx * (w / 2 - 0.008), hh / 2, d / 2 - 0.008), (0.024, hh, 0.024), yellow)
+        b.ball((sx * (w / 2 - 0.008), hh + 0.03, d / 2 - 0.008), (0.026, 0.026, 0.026), gold, segs=8, rings=6)
+    # A red cornice with a scalloped yellow trim round the top.
+    cornice(b, 0, 0, w, d, hh, red)
+    for side in range(4):
+        prev = b.push((0, 0, 0), side * 90)
+        span = w if side % 2 == 0 else d
+        depth = d if side % 2 == 0 else w
+        n = max(3, int(span / 0.05))
+        for k in range(n):
+            x = -span / 2 + (k + 0.5) * span / n
+            b.ball((x, hh - 0.012, -depth / 2 - 0.016), (span / n * 0.9, 0.022, 0.008), yellow, segs=8, rings=6, half=True, r=rot(180, 0, 0))
+        b.pop(prev)
+    # Side windows: three arched windows a side, each under a striped awning.
+    for s in (-1, 1):
+        prev = b.push((s * w / 2, 0, 0), s * 90)
+        for k in (-1, 0, 1):
+            z = 0.0
+            x = k * d * 0.28
+            b.box((x, hh * 0.45, z - 0.002), (d * 0.14, hh * 0.38, 0.004), C((0.25, 0.15, 0.35), 0.2, 0.7))
+            b.ball((x, hh * 0.64, z - 0.002), (d * 0.14, d * 0.14, 0.004), C((0.25, 0.15, 0.35), 0.2, 0.7), segs=12, rings=6, half=True)
+            awning(b, x, hh * 0.78, z, d * 0.2, 0.04, red, yellow, stripes=4)
+        b.pop(prev)
+
+    b.chunk("Roof")
+    # The big top: a striped pyramid over the hall with a gold finial and a pennant.
+    rise = w * 0.32
+    hip(b, 0, 0, hh + 0.012, w + 0.02, d + 0.02, rise, red, overhang=0.012)
+    # Yellow ridges down the hips and a yellow band round the eaves, like a big top.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            foot = (sx * (w / 2 + 0.01), hh + 0.014, sz * (d / 2 + 0.01))
+            peak = (0.0, hh + 0.012 + rise, 0.0)
+            b.cyl(foot, 0.012, math.dist(foot, peak), yellow, segs=6,
+                  r=Matrix.Rotation(Vector((0, 1, 0)).angle(Vector(peak) - Vector(foot)), 4, Vector((0, 1, 0)).cross(Vector(peak) - Vector(foot)).normalized()))
+    b.loft([(-w / 2 - 0.012, -d / 2 - 0.012), (w / 2 + 0.012, -d / 2 - 0.012), (w / 2 + 0.012, d / 2 + 0.012), (-w / 2 - 0.012, d / 2 + 0.012)],
+           [(-w / 2 - 0.012, -d / 2 - 0.012), (w / 2 + 0.012, -d / 2 - 0.012), (w / 2 + 0.012, d / 2 + 0.012), (-w / 2 - 0.012, d / 2 + 0.012)], hh + 0.008, hh + 0.024, yellow)
+    b.cyl((0, hh + rise, 0), 0.016, 0.05, gold, segs=8, dia_top=0.004)
+    b.box((0.022, hh + rise + 0.04, 0), (0.04, 0.022, 0.002), yellow)
+
+    b.chunk("Tower")
+    # The front tower bay: part of the hall, stepped out a little, rising above the roof to an arched crown.
+    bw = w * 0.46
+    fz = front - 0.025
+    top = hh + w * 0.22
+    b.box((0, top / 2, front - 0.0125), (bw, top, 0.05), magenta)
+    for sx in (-1, 1):
+        b.box((sx * (bw / 2 + 0.006), top / 2, fz + 0.012), (0.014, top, 0.06), gold)
+    b.box((0, top, fz + 0.012), (bw + 0.03, 0.016, 0.07), gold)
+    # The crown: a half-round panel over the bay, rimmed in gold and lined with bulbs.
+    r = bw / 2
+    b.cyl((0, top, front - 0.0125), bw, 0.05, magenta, segs=24, r=rot(90, 0, 0), smooth=False)
+    b.torus((0, top, fz - 0.002), r, 0.008, gold, segs=24, tube_segs=6, r=rot(90, 0, 0))
     for k in range(13):
         a = math.pi * k / 12
-        b.box((math.cos(a) * w * 0.31, top + math.sin(a) * w * 0.31 - 0.002, fz), (w * 0.09, 0.03, 0.02), magenta, r=rot(0, 0, math.degrees(a) - 90))
-        b.ball((math.cos(a) * w * 0.33, top + math.sin(a) * w * 0.33, fz - 0.006), (0.014, 0.014, 0.014), LAMP, segs=6, rings=4)
-    # The round sign: a gold ring of bulbs around a glowing ? on purple.
-    sy = top + w * 0.02
-    b.cyl((0, sy, fz - 0.011), w * 0.38, 0.004, purple, segs=28, r=rot(90, 0, 0), smooth=False)
-    b.torus((0, sy, fz - 0.014), w * 0.19, 0.008, GOLD, segs=28, tube_segs=6, r=rot(90, 0, 0))
-    for k in range(16):
-        a = k * math.tau / 16
-        b.ball((math.cos(a) * w * 0.19, sy + math.sin(a) * w * 0.19, fz - 0.022), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
-    qs = w * 0.07
-    hook = [(math.cos(math.radians(a)) * qs, sy + qs * 0.5 + math.sin(math.radians(a)) * qs, fz - 0.018) for a in range(200, -80, -20)]
-    end = hook[-1]
-    stem = [end, (end[0] * 0.3, end[1] - qs * 0.35, fz - 0.018), (0, sy - qs * 0.55, fz - 0.018)]
-    sweep(b, hook + stem[1:], 0.011, glow)
-    b.ball((0, sy - qs * 0.95, fz - 0.018), (0.024, 0.024, 0.014), glow, segs=8, rings=6)
-    # Pilasters with gold globes either side of the showfront.
-    for s in (-1, 1):
-        b.box((s * w * 0.33, hh * 0.5, fz - 0.006), (0.024, hh, 0.024), yellow)
-        b.ball((s * w * 0.33, hh + 0.02, fz - 0.006), (0.03, 0.03, 0.03), GOLD, segs=10, rings=8)
-
-    b.chunk("Entrance")
-    # An arched doorway under a marquee lined with two rows of bulbs, a red carpet and a crystal ball on a stand.
-    m = hh * 0.36
-    b.box((0, m * 0.45, fz - 0.002), (w * 0.2, m * 0.9, 0.006), C((0.2, 0.08, 0.25)))
+        b.ball((math.cos(a) * (r + 0.004), top + math.sin(a) * (r + 0.004), fz - 0.01), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
+    # The round sign with a glowing ? set into the bay.
+    sy = top - r * 0.15
+    b.cyl((0, sy, fz - 0.004), r * 1.2, 0.006, purple, segs=24, r=rot(90, 0, 0), smooth=False)
+    b.torus((0, sy, fz - 0.007), r * 0.6, 0.006, gold, segs=24, tube_segs=6, r=rot(90, 0, 0))
+    qs = r * 0.22
+    hook = [(math.cos(math.radians(a)) * qs, sy + qs * 0.55 + math.sin(math.radians(a)) * qs, fz - 0.01) for a in range(200, -80, -20)]
+    stem = [(hook[-1][0] * 0.3, hook[-1][1] - qs * 0.35, fz - 0.01), (0, sy - qs * 0.55, fz - 0.01)]
+    sweep(b, hook + stem, 0.008, glow)
+    b.ball((0, sy - qs * 1.0, fz - 0.01), (0.018, 0.018, 0.01), glow, segs=8, rings=6)
+    # The doorway: an arch in the bay with a dark door, under a marquee carried on two gold posts.
+    dh = hh * 0.42
+    b.box((0, dh / 2, fz - 0.001), (bw * 0.42, dh, 0.004), C((0.2, 0.08, 0.25)))
+    b.ball((0, dh, fz - 0.001), (bw * 0.42, bw * 0.42, 0.004), C((0.2, 0.08, 0.25)), segs=12, rings=6, half=True)
     for k in range(9):
         a = math.pi * k / 8
-        b.box((math.cos(a) * w * 0.11, m * 0.9 + math.sin(a) * w * 0.11, fz - 0.006), (0.014, 0.016, 0.01), GOLD, r=rot(0, 0, math.degrees(a) - 90))
-    b.box((0, m * 1.45, fz - 0.05), (w * 0.62, 0.035, 0.09), red, bevel=0.004)
-    for k in range(13):
-        x = -w * 0.29 + k * w * 0.58 / 12
-        for yy in (m * 1.45 + 0.022, m * 1.45 - 0.022):
-            b.ball((x, yy, fz - 0.096), (0.011, 0.011, 0.011), LAMP, segs=6, rings=4)
-    b.box((0, 0.003, fz - 0.07), (w * 0.14, 0.004, 0.14), red)
-    b.cyl((w * 0.2, 0, fz - 0.06), 0.02, 0.07, GOLD, segs=10)
-    b.ball((w * 0.2, 0.09, fz - 0.06), (0.04, 0.04, 0.04), E((0.72, 0.5, 1.0)), segs=12, rings=8)
+        b.box((math.cos(a) * bw * 0.23, dh + math.sin(a) * bw * 0.23, fz - 0.004), (0.012, 0.014, 0.008), gold, r=rot(0, 0, math.degrees(a) - 90))
+    my = dh + bw * 0.3
+    b.box((0, my, fz - 0.05), (bw * 1.2, 0.03, 0.1), red, bevel=0.004)
+    for sx in (-1, 1):
+        b.cyl((sx * bw * 0.55, 0.03, fz - 0.09), 0.012, my - 0.045, gold, segs=8)
+    for k in range(11):
+        x = -bw * 0.56 + k * bw * 1.12 / 10
+        b.ball((x, my - 0.018, fz - 0.1), (0.01, 0.01, 0.01), LAMP, segs=6, rings=4)
+        b.ball((x, my + 0.018, fz - 0.1), (0.01, 0.01, 0.01), LAMP, segs=6, rings=4)
+    for k in range(2):
+        b.box((0, 0.03 - 0.012 - k * 0.012, fz - 0.03 - k * 0.025), (bw * 0.6 + k * 0.03, 0.012, 0.03), purple)
+    b.box((0, 0.0315, fz - 0.06), (bw * 0.3, 0.003, 0.09), red)
 
     b.chunk("Turrets")
-    for s in (-1, 1):
-        tx, tz = s * w * 0.4, -d * 0.36
-        b.cyl((tx, 0, tz), w * 0.17, hh + 0.05, WIN("stucco", orange), segs=16)
-        b.torus((tx, hh + 0.05, tz), w * 0.088, 0.008, red, segs=16, tube_segs=6)
-        onion_dome(b, tx, hh + 0.05, tz, w * 0.17, red, yellow)
+    # Round turrets built into the front corners, rising a little above the cornice, with onion domes.
+    tr = w0 * 0.085
+    for sx in (-1, 1):
+        x, z = sx * (w / 2 - tr * 0.35), front + tr * 0.35
+        b.cyl((x, 0, z), tr * 2, hh + 0.04, stucco, segs=16)
+        b.torus((x, hh + 0.04, z), tr * 1.05, 0.008, red, segs=16, tube_segs=6)
+        b.torus((x, hh * 0.5, z), tr * 1.02, 0.005, yellow, segs=16, tube_segs=4)
+        onion_dome(b, x, hh + 0.04, z, tr * 2, red, yellow)
 
     b.chunk("Question")
-    # On the roof, a giant glossy question mark lined with lights on a gold drum studded with stars.
+    # The giant glossy ?, lined with lights, standing on the tower's crown.
     q = C((0.98, 0.42, 0.12), 0.25, 0.75)
-    y = hh + 0.03
-    b.cyl((0, hh + 0.012, d * 0.1), w * 0.36, 0.035, GOLD, segs=24)
-    for k in range(8):
-        a = k * math.tau / 8
-        b.ball((math.cos(a) * w * 0.18, hh + 0.03, d * 0.1 + math.sin(a) * w * 0.18), (0.016, 0.016, 0.008), yellow, segs=6, rings=4, r=rot(0, -math.degrees(a) + 90, 0))
-    s2 = w * 0.17
-    yc = y + s2 * 2.3
-    hook = [(math.cos(math.radians(a)) * s2, yc + math.sin(math.radians(a)) * s2, d * 0.1) for a in range(205, -80, -15)]
+    base = top + r
+    b.cyl((0, base - 0.01, front - 0.0125), 0.06, 0.02, gold, segs=12)
+    s2 = bw * 0.26
+    yc = base + s2 * 2.15
+    zq = front - 0.0125
+    hook = [(math.cos(math.radians(a)) * s2, yc + math.sin(math.radians(a)) * s2, zq) for a in range(205, -80, -15)]
     end = hook[-1]
-    stem = [(end[0] * 0.4, end[1] - s2 * 0.45, d * 0.1), (0, end[1] - s2 * 0.9, d * 0.1), (0, end[1] - s2 * 1.25, d * 0.1)]
+    stem = [(end[0] * 0.4, end[1] - s2 * 0.45, zq), (0, end[1] - s2 * 0.9, zq), (0, end[1] - s2 * 1.2, zq)]
     curve = hook + stem
-    sweep(b, curve, s2 * 0.24, q, segs=14)
+    sweep(b, curve, s2 * 0.22, q, segs=14)
     for p in curve[::2]:
-        b.ball((p[0], p[1], p[2] - s2 * 0.25), (0.012, 0.012, 0.012), LAMP, segs=6, rings=4)
-    b.ball((0, y + s2 * 0.3, d * 0.1), (s2 * 0.55, s2 * 0.55, s2 * 0.55), q, segs=14, rings=10)
+        b.ball((p[0], p[1], p[2] - s2 * 0.23), (0.01, 0.01, 0.01), LAMP, segs=6, rings=4)
+    b.ball((0, base + s2 * 0.32, zq), (s2 * 0.5, s2 * 0.5, s2 * 0.5), q, segs=14, rings=10)
 
 
 def tax_office(b, t, H):

@@ -2,6 +2,16 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: The Community Chest chest and the Chance palace, rebuilt
+
+### Changed
+- **The Community Chest chest is a real open box.** It has walls round a dark lining, filled nearly to the rim with gold coins. Bundles of bills with paper bands lie on top and lean against the back wall, with coin stacks and a few jewels. The lid stands open with a dark inside and a thin gold rim. Before, a gold dome and loose bills floated above a solid block.
+- **The Chance building, redesigned from scratch as one building:**
+  - An orange stucco hall on a purple plinth, with three arched windows and striped awnings down each side and a scalloped cornice.
+  - A red big-top roof with yellow ridges and a gold finial.
+  - The magenta front bay is part of the hall and rises to an arched crown lined with bulbs, holding the round ? sign. The arched door sits under a marquee on gold posts, with steps and a red carpet.
+  - Round turrets are built into the front corners with striped onion domes, and the giant lit ? stands on the bay's crown.
+
 ## 2026-10-28: The Community Chest chest, a new Chance building, merged parks, an oval skyscraper, a finer clock
 
 ### Changed
