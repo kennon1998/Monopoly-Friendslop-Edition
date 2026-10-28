@@ -56,6 +56,8 @@ namespace Monopoly.Game
             public Vector3[] Path;
             public float[] Cumulative;
             public float Speed, Distance;
+            /// <summary>The path segment the car was on last frame (where the next segment search starts).</summary>
+            public int Segment;
         }
 
         ModelKit kit;
@@ -70,7 +72,7 @@ namespace Monopoly.Game
         int towerCount;
         /// <summary>Roof height of each downtown cell's building (0 for parks and trees), for the swinger's anchors.</summary>
         readonly float[,] roofs = new float[Cells, Cells];
-        Material trunk, leaves, roof, beacon, metal, water, white, wood;
+        Material roof, beacon, metal, water, white, wood;
         /// <summary>Photo textures from Resources/Art/City (null when missing; the plain colors stand in).</summary>
         Texture2D cobbleTex;
         /// <summary>Wall and roof textures for every building (generated ones are destroyed with the city).</summary>
@@ -103,8 +105,6 @@ namespace Monopoly.Game
             models = new PropertyModels(kit, skins, library);
             cobbleTex = BuildingSkins.City("cobblestone");
 
-            trunk = kit.Lit(new Color(0.40f, 0.27f, 0.16f), 0f, 0.1f);
-            leaves = kit.Lit(new Color(0.24f, 0.56f, 0.25f), 0f, 0.2f);
             roof = kit.Lit(new Color(0.30f, 0.31f, 0.33f), 0f, 0.3f);
             beacon = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.8f);
             metal = kit.Lit(new Color(0.65f, 0.67f, 0.70f), 0.7f, 0.5f);
@@ -438,9 +438,11 @@ namespace Monopoly.Game
         /// <summary>The traffic, in order along both loops: sedans, a taxi, vans, a sports car, a pickup, a bus and a police car.</summary>
         static readonly string[] CarModels = { "Car0", "Car1", "Car2", "Car3", "Car4", "Car5", "Car1", "Police", "Car0", "Car3" };
 
+        /// <summary>Paint for the downtown cars: red, yellow, blue, white and green.</summary>
+        static readonly Color[] CarColors = { new Color(0.9f, 0.15f, 0.15f), new Color(0.95f, 0.8f, 0.1f), new Color(0.2f, 0.45f, 0.9f), Color.white, new Color(0.15f, 0.6f, 0.3f) };
+
         void BuildCars()
         {
-            var carColors = new[] { new Color(0.9f, 0.15f, 0.15f), new Color(0.95f, 0.8f, 0.1f), new Color(0.2f, 0.45f, 0.9f), Color.white, new Color(0.15f, 0.6f, 0.3f) };
             // Two loops on the downtown streets: around the inner 5 x 5 cells and around the middle 3 x 3.
             float outerLoop = Half - TileW * 2f, innerLoop = Half - TileW * 3f;
             foreach (var (lane, count, clockwise) in new[] { (outerLoop + 0.06f, 6, true), (innerLoop - 0.06f, 4, false) })
@@ -453,7 +455,7 @@ namespace Monopoly.Game
                 {
                     var car = new GameObject("Car").transform;
                     car.SetParent(root, false);
-                    var color = carColors[rng.Next(carColors.Length)];
+                    var color = CarColors[rng.Next(CarColors.Length)];
                     if (library.Spawn("Vehicles", CarModels[cars.Count % CarModels.Length], car, accent: color) == null)
                     {
                         var paint = kit.Lit(color, 0.3f, 0.7f);
@@ -467,12 +469,13 @@ namespace Monopoly.Game
 
         void Update()
         {
-            foreach (var car in cars)
+            float dt = Time.deltaTime, time = Time.time;
+            for (int n = 0; n < cars.Count; n++)
             {
+                var car = cars[n];
                 float total = car.Cumulative[car.Path.Length];
-                car.Distance = (car.Distance + car.Speed * Time.deltaTime) % total;
-                int seg = 0;
-                while (seg < car.Path.Length - 1 && car.Cumulative[seg + 1] < car.Distance) seg++;
+                car.Distance = (car.Distance + car.Speed * dt) % total;
+                int seg = car.Segment = PathSegment(car.Cumulative, car.Path.Length - 1, car.Distance, car.Segment);
                 var from = car.Path[seg];
                 var to = car.Path[(seg + 1) % car.Path.Length];
                 float t = Mathf.InverseLerp(car.Cumulative[seg], car.Cumulative[seg + 1], car.Distance);
@@ -484,9 +487,9 @@ namespace Monopoly.Game
             {
                 var (renderer, phase) = beacons[n];
                 if (renderer == null) beacons.RemoveAt(n);
-                else renderer.enabled = Mathf.Repeat(Time.time * 0.8f + phase, 1f) < 0.5f;
+                else renderer.enabled = Mathf.Repeat(time * 0.8f + phase, 1f) < 0.5f;
             }
-            library.AnimateWater(Time.time);
+            library.AnimateWater(time);
             SwayTrees();
             AnimateWorld();
             DrawPeople();
@@ -495,6 +498,19 @@ namespace Monopoly.Game
             FlyHelicopter();
             Swing();
             AnimateEffects();
+        }
+
+        /// <summary>
+        /// The segment of a path (cumulative lengths <paramref name="cumulative"/>, segments 0 to <paramref name="last"/>)
+        /// that <paramref name="distance"/> falls on: the first one whose end is not before it. The search resumes from
+        /// last frame's segment <paramref name="from"/> (things only move forward) and starts over from 0 once the
+        /// distance has wrapped round, so it finds the same segment as a search from the start, without the walk.
+        /// </summary>
+        static int PathSegment(float[] cumulative, int last, float distance, int from)
+        {
+            int seg = from > 0 && from <= last && cumulative[from] < distance ? from : 0;
+            while (seg < last && cumulative[seg + 1] < distance) seg++;
+            return seg;
         }
 
         // ---- animation ----
@@ -606,18 +622,6 @@ namespace Monopoly.Game
         /// <summary>Materials and meshes this city made outside the kit's cache, destroyed with it.</summary>
         readonly List<Material> extraMaterials = new List<Material>();
         readonly List<Mesh> extraMeshes = new List<Mesh>();
-
-        /// <summary>
-        /// A material from one of the Art/City photos, tiled so one copy covers <paramref name="tileSize"/> units of a
-        /// box face <paramref name="width"/> by <paramref name="depth"/> (rounded to quarters so lots of nearly the same
-        /// size share a material); <paramref name="plain"/> stands in when the photo is missing.
-        /// </summary>
-        Material Surface(Texture2D texture, Color tint, Color plain, float width, float depth, float tileSize, float smoothness)
-        {
-            if (texture == null) return kit.Lit(plain, 0f, smoothness);
-            var tiling = new Vector2(Mathf.Max(0.25f, Mathf.Round(width / tileSize * 4f) / 4f), Mathf.Max(0.25f, Mathf.Round(depth / tileSize * 4f) / 4f));
-            return kit.Lit(tint, 0f, smoothness, texture, tiling);
-        }
 
         /// <summary>A plain brick wall (the Bricks086 photo, about 0.7 x 0.35 units per copy) for a face <paramref name="width"/> by <paramref name="height"/>.</summary>
         Material Bricks(float width, float height) =>

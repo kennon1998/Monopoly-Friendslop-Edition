@@ -44,6 +44,11 @@ namespace Monopoly.Game
             public float Speed, Distance;
             public bool Loop = true;
             public float Bob;
+            /// <summary>Length of the whole path (back to the start for a loop) and its last segment's index.</summary>
+            public float Total;
+            public int Last;
+            /// <summary>The segment it was on last frame (where the next segment search starts).</summary>
+            public int Segment;
             /// <summary>Where it is and which way it faces this frame (citizens read these; they have no transform).</summary>
             public Vector3 Position, Heading = Vector3.forward;
         }
@@ -119,15 +124,15 @@ namespace Monopoly.Game
         void BuildRing()
         {
             // Square rings: four strips each, the north and south ones running corner to corner.
-            Ring(worldPave, PromenadeFrom, PromenadeTo, PromenadeY, 0.29f);
+            Ring(worldPave, PromenadeFrom, PromenadeTo, PromenadeY, PaveTile);
             Ring(worldRoad, PromenadeTo, RoadTo, RoadY, 0f);
-            Ring(worldPave, RoadTo, OuterWalkTo, PromenadeY, 0.29f);
+            Ring(worldPave, RoadTo, OuterWalkTo, PromenadeY, PaveTile);
             // Curbs: the promenade and outer sidewalk stand a little proud of the road.
             foreach (float r in new[] { PromenadeTo, RoadTo })
                 for (int s = 0; s < 4; s++)
                 {
                     var dir = Side(s);
-                    var along = Vector3.Cross(Vector3.up, dir);
+                    var along = SideAlong(s);
                     world.Box(curbMat, dir * r + Vector3.up * ((PromenadeY + RoadY) / 2f), Flat(along, r * 2f + 0.02f, 0.03f, PromenadeY - RoadY), castShadows: false);
                 }
             // Lane markings: a dashed white line down the middle of the boulevard.
@@ -136,7 +141,7 @@ namespace Monopoly.Game
             for (int s = 0; s < 4; s++)
             {
                 var dir = Side(s);
-                var along = Vector3.Cross(Vector3.up, dir);
+                var along = SideAlong(s);
                 for (float t = -mid + 0.3f; t < mid - 0.3f; t += 0.3f)
                     world.Box(paint, dir * mid + along * t + Vector3.up * (RoadY + 0.002f), Flat(along, 0.15f, 0.018f, 0.002f), castShadows: false);
             }
@@ -145,7 +150,7 @@ namespace Monopoly.Game
             for (int s = 0; s < 4; s++)
             {
                 var dir = Side(s);
-                var along = Vector3.Cross(Vector3.up, dir);
+                var along = SideAlong(s);
                 float edge = PromenadeTo - 0.12f;
                 for (float t = -6.6f; t <= 6.61f; t += 0.95f)
                 {
@@ -170,6 +175,9 @@ namespace Monopoly.Game
         /// <summary>Unit vector out from the board's center to side s (0 south, 1 west, 2 north, 3 east).</summary>
         static Vector3 Side(int s) => s == 0 ? Vector3.back : s == 1 ? Vector3.left : s == 2 ? Vector3.forward : Vector3.right;
 
+        /// <summary>Unit vector along side s, a quarter turn from <see cref="Side"/> (the way that side's strips run).</summary>
+        static Vector3 SideAlong(int s) => Vector3.Cross(Vector3.up, Side(s));
+
         /// <summary>A square ring between half-widths r0 and r1, as four non-overlapping strips.</summary>
         static void Ring(MeshData m, float r0, float r1, float y, float tile)
         {
@@ -189,6 +197,9 @@ namespace Monopoly.Game
             m.Quad(r0, r1, -r0, r0, y, true, w);
         }
 
+        /// <summary>Paint for the boulevard traffic: the downtown colors and a black car.</summary>
+        static readonly Color[] BoulevardColors = { new Color(0.9f, 0.15f, 0.15f), new Color(0.95f, 0.8f, 0.1f), new Color(0.2f, 0.45f, 0.9f), Color.white, new Color(0.15f, 0.6f, 0.3f), new Color(0.15f, 0.15f, 0.17f) };
+
         void AddLoopTraffic(float lane, int count, bool clockwise, float speed)
         {
             var path = new[] { new Vector3(-lane, 0f, -lane), new Vector3(-lane, 0f, lane), new Vector3(lane, 0f, lane), new Vector3(lane, 0f, -lane) };
@@ -199,7 +210,7 @@ namespace Monopoly.Game
             {
                 var car = new GameObject("Car").transform;
                 car.SetParent(root, false);
-                var color = new[] { new Color(0.9f, 0.15f, 0.15f), new Color(0.95f, 0.8f, 0.1f), new Color(0.2f, 0.45f, 0.9f), Color.white, new Color(0.15f, 0.6f, 0.3f), new Color(0.15f, 0.15f, 0.17f) }[scenery.Next(6)];
+                var color = BoulevardColors[scenery.Next(BoulevardColors.Length)];
                 if (library.Spawn("Vehicles", CarModels[(c + (clockwise ? 0 : 3)) % CarModels.Length], car, accent: color) == null)
                     kit.Box(car, kit.Lit(color, 0.3f, 0.7f), new Vector3(0f, 0.03f, 0f), new Vector3(0.08f, 0.05f, 0.16f));
                 AddMover(car, path, speed * (0.85f + 0.3f * (float)scenery.NextDouble()), (c + (float)scenery.NextDouble() * 0.4f) / count);
@@ -212,8 +223,12 @@ namespace Monopoly.Game
             int segments = loop ? path.Length : path.Length - 1;
             for (int n = 0; n < segments; n++) cumulative[n + 1] = cumulative[n] + Vector3.Distance(path[n], path[(n + 1) % path.Length]);
             if (!loop) cumulative[path.Length] = cumulative[path.Length - 1];
-            var m = new Mover { T = t, Path = path, Cumulative = cumulative, Speed = speed, Loop = loop };
-            m.Distance = cumulative[loop ? path.Length : path.Length - 1] * startFraction;
+            var m = new Mover
+            {
+                T = t, Path = path, Cumulative = cumulative, Speed = speed, Loop = loop,
+                Total = cumulative[loop ? path.Length : path.Length - 1], Last = loop ? path.Length - 1 : path.Length - 2,
+            };
+            m.Distance = m.Total * startFraction;
             movers.Add(m);
             return m;
         }
@@ -354,7 +369,7 @@ namespace Monopoly.Game
                     world.Box(copingMat, new Vector3(pierX + s, PromenadeY + 0.035f, z), new Vector3(0.014f, 0.06f, 0.014f), castShadows: false);
             FerrisWheel(new Vector3(pierX, PromenadeY, -17.2f), 1.5f);
             // A lighthouse at the end of a breakwater to the east.
-            worldPave.WorldQuad(16f, 16.6f, -22f, -Shore, LandY - 0.01f, 0.29f);
+            worldPave.WorldQuad(16f, 16.6f, -22f, -Shore, LandY - 0.01f, PaveTile);
             var lh = new Vector3(16.3f, LandY, -21.6f);
             world.Cylinder(white, lh, 0.5f, 1.6f);
             world.Cylinder(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), lh + Vector3.up * 0.5f, 0.505f, 0.3f);
@@ -503,7 +518,7 @@ namespace Monopoly.Game
                 for (int n = 0; n < 4; n++)
                     world.Box(roofDarkMat, p + new Vector3(0f, 0.68f, -0.82f + n * 0.55f), new Vector3(2.2f, 0.04f, 0.6f), Quaternion.Euler(-25f, 0f, 0f));
             }
-            worldGrass.WorldQuad(-40f, x1, -z, z, LandY - 0.006f, 1.2f);
+            worldGrass.WorldQuad(-40f, x1, -z, z, LandY - 0.006f, LawnTile);
         }
 
         // ---- north: riverside park ----
@@ -511,7 +526,7 @@ namespace Monopoly.Game
         void BuildPark()
         {
             const float z0 = OuterWalkTo, z1 = 40f, x = 40f;
-            worldGrass.WorldQuad(-x, x, z0, z1, LandY - 0.004f, 1.2f);
+            worldGrass.WorldQuad(-x, x, z0, z1, LandY - 0.004f, LawnTile);
             // A river winding across, with stone banks.
             var river = new List<Vector3>();
             for (float t = -x; t <= x; t += 0.5f)
@@ -582,7 +597,7 @@ namespace Monopoly.Game
             float a0 = OuterWalkTo, a1 = a0 + 1.4f;
             worldRoad.Quad(a0, a0 + 0.6f, -z, z, RoadY, true, 0.6f);
             worldRoad.Quad(a1 - 0.6f, a1, -z, z, RoadY, true, 0.6f);
-            worldGrass.WorldQuad(a0 + 0.6f, a1 - 0.6f, -z, z, PromenadeY, 1.2f);
+            worldGrass.WorldQuad(a0 + 0.6f, a1 - 0.6f, -z, z, PromenadeY, LawnTile);
             for (float t = -z + 0.5f; t < z; t += 1.1f) Palm(new Vector3((a0 + a1) / 2f, PromenadeY, t), 0.6f);
             var north = new[] { new Vector3(a0 + 0.15f, RoadY + 0.003f, -z - 3f), new Vector3(a0 + 0.15f, RoadY + 0.003f, z + 3f) };
             var south = new[] { new Vector3(a1 - 0.15f, RoadY + 0.003f, z + 3f), new Vector3(a1 - 0.15f, RoadY + 0.003f, -z - 3f) };
@@ -603,7 +618,7 @@ namespace Monopoly.Game
             for (float bx = b0; bx < 30f; bx += 2.4f)
                 for (float bz = -8.4f; bz < 8.4f; bz += 2.4f)
                 {
-                    worldPave.WorldQuad(bx, bx + 2f, bz, bz + 2f, PromenadeY, 0.29f);
+                    worldPave.WorldQuad(bx, bx + 2f, bz, bz + 2f, PromenadeY, PaveTile);
                     world.Box(curbMat, new Vector3(bx + 1f, (PromenadeY + RoadY) / 2f, bz + 1f), new Vector3(2f, PromenadeY - RoadY, 2f), castShadows: false);
                     int count = 1 + scenery.Next(3);
                     for (int n = 0; n < count; n++)
@@ -676,6 +691,9 @@ namespace Monopoly.Game
             world.Add(TreeKit.Get(kind), mats[1], m, true, 1);
         }
 
+        /// <summary>The palms' bark and frond materials, shared by every palm (made with the first one).</summary>
+        Material[] palmMats;
+
         /// <summary>A palm: a leaning trunk in segments and a crown of drooping fronds that sways.</summary>
         void Palm(Vector3 p, float h)
         {
@@ -685,12 +703,14 @@ namespace Monopoly.Game
             palm.position = p;
             float yaw = (float)scenery.NextDouble() * 360f;
             float lean = (float)scenery.NextDouble() * 6f - 3f;
-            palm.rotation = Quaternion.Euler(0f, yaw, 0f);
+            var turn = Quaternion.Euler(0f, yaw, 0f);
+            palm.rotation = turn;
             palm.localScale = Vector3.one * h;
             palm.gameObject.AddComponent<MeshFilter>().sharedMesh = TreeKit.Palm();
             var r = palm.gameObject.AddComponent<MeshRenderer>();
-            r.sharedMaterials = new[] { kit.Lit(new Color(0.55f, 0.45f, 0.33f), 0f, 0.1f), kit.Lit(new Color(0.22f, 0.55f, 0.2f), 0f, 0.2f) };
-            swaying.Add((palm, Phase(p) + lean, 1.4f, yaw));
+            palmMats ??= new[] { kit.Lit(new Color(0.55f, 0.45f, 0.33f), 0f, 0.1f), kit.Lit(new Color(0.22f, 0.55f, 0.2f), 0f, 0.2f) };
+            r.sharedMaterials = palmMats;
+            swaying.Add((palm, Phase(p) + lean, 1.4f, turn));
         }
 
         void WorldLamp(Vector3 p)
@@ -757,14 +777,13 @@ namespace Monopoly.Game
             shallowMat.mainTextureOffset = drift;
             foreach (var (surf, phase) in surfs)
                 if (surf != null) surf.localPosition = new Vector3(0f, 0f, Mathf.Sin(time * 0.9f + phase) * 0.12f);
-            foreach (var m in movers)
+            for (int n = 0; n < movers.Count; n++)
             {
-                float total = m.Cumulative[m.Loop ? m.Path.Length : m.Path.Length - 1];
+                var m = movers[n];
+                float total = m.Total;
                 m.Distance += m.Speed * dt;
                 if (m.Distance > total) m.Distance = m.Loop ? m.Distance % total : 0f;
-                int seg = 0;
-                int last = m.Loop ? m.Path.Length - 1 : m.Path.Length - 2;
-                while (seg < last && m.Cumulative[seg + 1] < m.Distance) seg++;
+                int seg = m.Segment = PathSegment(m.Cumulative, m.Last, m.Distance, m.Segment);
                 var from = m.Path[seg];
                 var to = m.Path[(seg + 1) % m.Path.Length];
                 float t = Mathf.InverseLerp(m.Cumulative[seg], m.Cumulative[seg + 1], m.Distance);

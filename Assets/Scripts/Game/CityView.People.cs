@@ -131,7 +131,7 @@ namespace Monopoly.Game
             for (int s = 0; s < 4; s++)
             {
                 var dir = Side(s);
-                var along = Vector3.Cross(Vector3.up, dir);
+                var along = SideAlong(s);
                 var corner = (dir + along) * (Half - 0.35f);
                 ChatGroup(corner, WalkTop);
                 ChatGroup(dir * (PromenadeFrom + 0.4f) + along * (2f - s), PromenadeY);
@@ -164,14 +164,13 @@ namespace Monopoly.Game
             var cam = Camera.main;
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             float t = Time.time;
-            foreach (var c in citizens)
+            for (int n = 0; n < citizens.Count; n++)
             {
-                if (c.Path != null)
-                {
-                    c.Position = c.Path.Position;
-                    c.Yaw = Mathf.Atan2(c.Path.Heading.x, c.Path.Heading.z) * Mathf.Rad2Deg;
-                }
-                if ((c.Position - eye).sqrMagnitude > 45f * 45f) continue;
+                var c = citizens[n];
+                if (c.Path != null) c.Position = c.Path.Position;
+                if ((c.Position - eye).sqrMagnitude > DrawDistance * DrawDistance) continue;
+                // Walkers face along their path; only the ones being drawn need it worked out.
+                if (c.Path != null) c.Yaw = Mathf.Atan2(c.Path.Heading.x, c.Path.Heading.z) * Mathf.Rad2Deg;
                 Pose(c, t);
             }
             foreach (var pair in batches)
@@ -187,11 +186,26 @@ namespace Monopoly.Game
             }
         }
 
-        void Add(Mesh mesh, Material material, Matrix4x4 m)
+        /// <summary>The matrices for one (mesh, material) batch, made the first time it is used.</summary>
+        List<Matrix4x4> Batch(Mesh mesh, Material material)
         {
             if (!batches.TryGetValue((mesh, material), out var list)) batches[(mesh, material)] = list = new List<Matrix4x4>();
-            list.Add(m);
+            return list;
         }
+
+        void Add(Mesh mesh, Material material, Matrix4x4 m) => Batch(mesh, material).Add(m);
+
+        /// <summary>Citizens further than this from the camera are not drawn.</summary>
+        const float DrawDistance = 45f;
+
+        // Each part's fixed offset and size within its parent (body, hip, shoulder or dog), worked out once.
+        static readonly Matrix4x4 TorsoPart = Matrix4x4.TRS(new Vector3(0f, 0.026f, 0f), Quaternion.identity, new Vector3(0.0125f, 0.016f, 0.008f));
+        static readonly Matrix4x4 HeadPart = Matrix4x4.TRS(new Vector3(0f, 0.0395f, 0f), Quaternion.identity, Vector3.one * 0.0105f);
+        static readonly Matrix4x4 HairPart = Matrix4x4.TRS(new Vector3(0f, 0.0425f, 0.0008f), Quaternion.identity, new Vector3(0.0112f, 0.0068f, 0.0112f));
+        static readonly Matrix4x4 LegPart = Matrix4x4.TRS(new Vector3(0f, -0.009f, 0f), Quaternion.identity, new Vector3(0.0045f, 0.018f, 0.005f));
+        static readonly Matrix4x4 SleevePart = Matrix4x4.TRS(new Vector3(0f, -0.0065f, 0f), Quaternion.identity, new Vector3(0.0035f, 0.013f, 0.0035f));
+        static readonly Matrix4x4 HandPart = Matrix4x4.TRS(new Vector3(0f, -0.0135f, 0f), Quaternion.identity, Vector3.one * 0.0035f);
+        static readonly Matrix4x4 DogOffset = Matrix4x4.TRS(new Vector3(0.012f, 0f, -0.02f), Quaternion.identity, Vector3.one);
 
         /// <summary>
         /// One citizen's parts, about 0.05 units tall: legs swing from the hips, arms from the shoulders, the head
@@ -260,22 +274,23 @@ namespace Monopoly.Game
             // About 0.065 units tall: small beside the buildings, still readable from the game camera.
             float k = c.Scale * 0.065f / 0.046f;
             var root = Matrix4x4.TRS(pos + Vector3.up * lift, rootRot, Vector3.one * k);
-            var body = root * Matrix4x4.Rotate(Quaternion.Euler(bodyPitch, 0f, 0f));
-            var shirt = peopleShirts[c.Shirt];
-            var pants = peoplePants[c.Pants];
-            var skin = peopleSkin[c.Skin];
+            // Only joggers lean forward; everyone else's body frame is the root's.
+            var body = bodyPitch != 0f ? root * Matrix4x4.Rotate(Quaternion.Euler(bodyPitch, 0f, 0f)) : root;
+            // The batches for this citizen's colors, looked up once (in the order the parts first add to them).
+            var pants = Batch(cubeMesh, peoplePants[c.Pants]);
+            var shirt = Batch(cubeMesh, peopleShirts[c.Shirt]);
+            var skin = Batch(ballMesh, peopleSkin[c.Skin]);
             Leg(root, -1f, legSwing - legsForward, pants);
             Leg(root, 1f, -legSwing - legsForward, pants);
-            Add(cubeMesh, shirt, body * Matrix4x4.TRS(new Vector3(0f, 0.026f, 0f), Quaternion.identity, new Vector3(0.0125f, 0.016f, 0.008f)));
+            shirt.Add(body * TorsoPart);
             Arm(body, -1f, armL, 0f, shirt, skin);
             Arm(body, 1f, armR, armSideR, shirt, skin);
-            Add(ballMesh, skin, body * Matrix4x4.TRS(new Vector3(0f, 0.0395f, 0f), Quaternion.identity, Vector3.one * 0.0105f));
-            if (c.Hair >= 0)
-                Add(ballMesh, peopleHair[c.Hair], body * Matrix4x4.TRS(new Vector3(0f, 0.0425f, 0.0008f), Quaternion.identity, new Vector3(0.0112f, 0.0068f, 0.0112f)));
+            skin.Add(body * HeadPart);
+            if (c.Hair >= 0) Add(ballMesh, peopleHair[c.Hair], body * HairPart);
             if (c.Dog)
             {
                 // A little dog trotting just behind and to the side.
-                var dog = root * Matrix4x4.TRS(new Vector3(0.012f, 0f, -0.02f), Quaternion.identity, Vector3.one);
+                var dog = root * DogOffset;
                 float trot = Mathf.Abs(Mathf.Sin(phase * 12f)) * 0.0015f;
                 Add(cubeMesh, dogMat, dog * Matrix4x4.TRS(new Vector3(0f, 0.008f + trot, 0f), Quaternion.identity, new Vector3(0.006f, 0.006f, 0.014f)));
                 Add(cubeMesh, dogMat, dog * Matrix4x4.TRS(new Vector3(0f, 0.012f + trot, 0.008f), Quaternion.identity, new Vector3(0.006f, 0.006f, 0.006f)));
@@ -289,18 +304,18 @@ namespace Monopoly.Game
         }
 
         /// <summary>A leg swinging from the hip (y 0.018).</summary>
-        void Leg(Matrix4x4 root, float side, float angle, Material pants)
+        static void Leg(Matrix4x4 root, float side, float angle, List<Matrix4x4> pants)
         {
             var hip = root * Matrix4x4.TRS(new Vector3(side * 0.0032f, 0.018f, 0f), Quaternion.Euler(angle, 0f, 0f), Vector3.one);
-            Add(cubeMesh, pants, hip * Matrix4x4.TRS(new Vector3(0f, -0.009f, 0f), Quaternion.identity, new Vector3(0.0045f, 0.018f, 0.005f)));
+            pants.Add(hip * LegPart);
         }
 
         /// <summary>An arm from the shoulder (y 0.032): swung forward and back, or raised out to the side.</summary>
-        void Arm(Matrix4x4 body, float side, float swing, float raise, Material sleeve, Material skin)
+        static void Arm(Matrix4x4 body, float side, float swing, float raise, List<Matrix4x4> sleeve, List<Matrix4x4> skin)
         {
             var shoulder = body * Matrix4x4.TRS(new Vector3(side * 0.0082f, 0.032f, 0f), Quaternion.Euler(swing, 0f, side * raise), Vector3.one);
-            Add(cubeMesh, sleeve, shoulder * Matrix4x4.TRS(new Vector3(0f, -0.0065f, 0f), Quaternion.identity, new Vector3(0.0035f, 0.013f, 0.0035f)));
-            Add(ballMesh, skin, shoulder * Matrix4x4.TRS(new Vector3(0f, -0.0135f, 0f), Quaternion.identity, Vector3.one * 0.0035f));
+            sleeve.Add(shoulder * SleevePart);
+            skin.Add(shoulder * HandPart);
         }
     }
 }

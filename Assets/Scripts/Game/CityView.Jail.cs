@@ -27,7 +27,7 @@ namespace Monopoly.Game
             const float half = 0.68f, height = 0.95f, bar = 0.016f;
             for (int c = 0; c < 4; c++)
             {
-                var post = cell + new Vector3((c % 2 == 0 ? -1f : 1f) * half, 0f, (c / 2 == 0 ? -1f : 1f) * half);
+                var post = cell + CornerOffset(c, half);
                 jail.Box(steel, post + Vector3.up * (height / 2f), new Vector3(0.05f, height, 0.05f));
                 jail.Box(steel, post + Vector3.up * 0.02f, new Vector3(0.08f, 0.04f, 0.08f));
                 jail.Ball(steel, post + Vector3.up * (height + 0.03f), Vector3.one * 0.07f);
@@ -75,7 +75,7 @@ namespace Monopoly.Game
             float cabin = width + 0.14f, cabinY = height * 0.8f + 0.02f;
             b.Box(stone, foot + Vector3.up * (cabinY + 0.03f), new Vector3(cabin, 0.06f, cabin));
             for (int c = 0; c < 4; c++)
-                b.Box(stone, foot + new Vector3((c % 2 == 0 ? -1f : 1f) * (cabin / 2f - 0.02f), cabinY + 0.13f, (c / 2 == 0 ? -1f : 1f) * (cabin / 2f - 0.02f)), new Vector3(0.04f, 0.2f, 0.04f));
+                b.Box(stone, foot + CornerOffset(c, cabin / 2f - 0.02f, cabinY + 0.13f), new Vector3(0.04f, 0.2f, 0.04f));
             b.Box(windowMat, foot + Vector3.up * (cabinY + 0.13f), new Vector3(cabin - 0.04f, 0.16f, cabin - 0.04f));
             b.Box(roofMat, foot + Vector3.up * (cabinY + 0.25f), new Vector3(cabin + 0.08f, 0.03f, cabin + 0.08f));
             b.Add(ConeMesh, roofMat, Matrix4x4.TRS(foot + Vector3.up * (cabinY + 0.265f), Quaternion.Euler(0f, 45f, 0f), new Vector3(cabin * 1.45f, 0.22f, cabin * 1.45f)));

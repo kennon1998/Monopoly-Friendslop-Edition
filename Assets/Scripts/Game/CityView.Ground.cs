@@ -24,6 +24,10 @@ namespace Monopoly.Game
         const float WalkTop = Base + 0.018f;
         /// <summary>Top of a property lot's planted plinth, where its building stands.</summary>
         const float LotTop = WalkTop + 0.03f;
+        /// <summary>World-space texture repeats: units per copy of the concrete paving and of the lawn.</summary>
+        const float PaveTile = 0.29f, LawnTile = 1.2f;
+        /// <summary>Width of the paved border round a park's lawn.</summary>
+        const float ParkBorder = 0.05f;
 
         Batcher ground;
         MeshData paveTop, grassTop, cobbleTop, pathTop, mulchTop;
@@ -31,8 +35,8 @@ namespace Monopoly.Game
         Material paveMat, grassMat, cobbleMat, pathMat, mulchMat, curbMat, plinthMat, copingMat;
         Material hedgeMat, shrubMat, shrub2Mat, darkGreenMat, woodMat, lampGlobeMat, hydrantMat, sandMat;
         Material[] flowerMats;
-        /// <summary>Trees that sway in the breeze: (tree, phase, strength).</summary>
-        readonly List<(Transform tree, float phase, float strength, float yaw)> swaying = new List<(Transform, float, float, float)>();
+        /// <summary>Trees that sway in the breeze: (tree, phase, strength, its own turn about the vertical).</summary>
+        readonly List<(Transform tree, float phase, float strength, Quaternion turn)> swaying = new List<(Transform, float, float, Quaternion)>();
         readonly List<Texture2D> extraTextures = new List<Texture2D>();
 
         void BeginGround()
@@ -122,8 +126,30 @@ namespace Monopoly.Game
         void Walk(float x0, float x1, float z0, float z1, float top = WalkTop)
         {
             ground.Box(curbMat, new Vector3((x0 + x1) / 2f, (Base + top) / 2f - 0.0005f, (z0 + z1) / 2f), new Vector3(x1 - x0, top - Base - 0.001f, z1 - z0), castShadows: false);
-            paveTop.WorldQuad(x0, x1, z0, z1, top, 0.29f);
+            paveTop.WorldQuad(x0, x1, z0, z1, top, PaveTile);
         }
+
+        /// <summary>The curbed base of a square downtown cell <paramref name="size"/> across, up to sidewalk height.</summary>
+        void CurbBlock(Vector3 center, float size) =>
+            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(size, WalkTop - Base - 0.001f, size), castShadows: false);
+
+        /// <summary>
+        /// A square lawn <paramref name="size"/> across at sidewalk height with a paved border round it (four strips
+        /// that don't overlap); returns the lawn's half-width.
+        /// </summary>
+        float BorderedLawn(Vector3 center, float size)
+        {
+            float h = size / 2f, g = h - ParkBorder;
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z - g, WalkTop, PaveTile);
+            paveTop.WorldQuad(center.x - h, center.x + h, center.z + g, center.z + h, WalkTop, PaveTile);
+            paveTop.WorldQuad(center.x - h, center.x - g, center.z - g, center.z + g, WalkTop, PaveTile);
+            paveTop.WorldQuad(center.x + g, center.x + h, center.z - g, center.z + g, WalkTop, PaveTile);
+            grassTop.WorldQuad(center.x - g, center.x + g, center.z - g, center.z + g, WalkTop, LawnTile);
+            return g;
+        }
+
+        /// <summary>Offset to corner <paramref name="c"/> (0 to 3) of a square, <paramref name="d"/> out from its center along X and Z.</summary>
+        static Vector3 CornerOffset(int c, float d, float y = 0f) => new Vector3((c % 2 == 0 ? -1f : 1f) * d, y, (c / 2 == 0 ? -1f : 1f) * d);
 
         /// <summary>A property's plinth: stone sides, a pale coping and a lawn on top for its garden and building.</summary>
         void Plinth(Vector3 center, Vector3 along, float width, float depth)
@@ -137,7 +163,7 @@ namespace Monopoly.Game
             ground.Box(copingMat, new Vector3(center.x, LotTop + 0.002f, z1 - c / 2f), new Vector3(size.x + 0.006f, 0.008f, c), castShadows: false);
             ground.Box(copingMat, new Vector3(x0 + c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
             ground.Box(copingMat, new Vector3(x1 - c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
-            grassTop.WorldQuad(x0 + c, x1 - c, z0 + c, z1 - c, LotTop, 1.2f);
+            grassTop.WorldQuad(x0 + c, x1 - c, z0 + c, z1 - c, LotTop, LawnTile);
         }
 
         /// <summary>
@@ -195,7 +221,7 @@ namespace Monopoly.Game
             int pick = (i * 7 + j * 3) % 4;
             for (int c = 0; c < 4; c++)
             {
-                var corner = center + new Vector3((c % 2 == 0 ? -1f : 1f) * (h - 0.06f), WalkTop, (c / 2 == 0 ? -1f : 1f) * (h - 0.06f));
+                var corner = center + CornerOffset(c, h - 0.06f, WalkTop);
                 if (c == pick || c == (pick + 2) % 4)
                 {
                     mulchTop.WorldQuad(corner.x - 0.035f, corner.x + 0.035f, corner.z - 0.035f, corner.z + 0.035f, WalkTop + 0.0012f, 0.3f);
@@ -213,15 +239,9 @@ namespace Monopoly.Game
         /// <summary>A pocket park in an open downtown cell: one of a grove, a garden square, a playground or a pond.</summary>
         void PocketPark(int i, int j, Vector3 center, float pad)
         {
-            float h = pad / 2f;
             // A curb around the lawn, the lawn just inside it.
-            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(pad, WalkTop - Base - 0.001f, pad), castShadows: false);
-            paveTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z - h + 0.05f, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x - h, center.x + h, center.z + h - 0.05f, center.z + h, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x - h, center.x - h + 0.05f, center.z - h + 0.05f, center.z + h - 0.05f, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x + h - 0.05f, center.x + h, center.z - h + 0.05f, center.z + h - 0.05f, WalkTop, 0.29f);
-            float g = h - 0.05f;
-            grassTop.WorldQuad(center.x - g, center.x + g, center.z - g, center.z + g, WalkTop, 1.2f);
+            CurbBlock(center, pad);
+            float g = BorderedLawn(center, pad);
             var top = center + Vector3.up * WalkTop;
             int kind = (i * 3 + j * 5) % 4;
             switch (kind)
@@ -256,7 +276,7 @@ namespace Monopoly.Game
                     ground.Box(copingMat, top + Vector3.up * 0.015f, new Vector3(0.05f, 0.03f, 0.05f));
                     ground.Box(copingMat, top + Vector3.up * 0.07f, new Vector3(0.025f, 0.08f, 0.025f), 45f);
                     for (int c = 0; c < 4; c++)
-                        Tree(top + new Vector3((c % 2 == 0 ? -1f : 1f) * g * 0.62f, 0f, (c / 2 == 0 ? -1f : 1f) * g * 0.62f), Range2(0.16f, 0.21f), 1f);
+                        Tree(top + CornerOffset(c, g * 0.62f), Range2(0.16f, 0.21f), 1f);
                     break;
                 }
                 case 2:
@@ -312,13 +332,8 @@ namespace Monopoly.Game
         /// <summary>The fountain parks: a lawn with a ring path, four paths in from the corners, flower beds and benches.</summary>
         void FountainGround(Vector3 center, float size)
         {
-            float h = size / 2f, g = h - 0.05f;
-            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(size, WalkTop - Base - 0.001f, size), castShadows: false);
-            paveTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z - g, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x - h, center.x + h, center.z + g, center.z + h, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x - h, center.x - g, center.z - g, center.z + g, WalkTop, 0.29f);
-            paveTop.WorldQuad(center.x + g, center.x + h, center.z - g, center.z + g, WalkTop, 0.29f);
-            grassTop.WorldQuad(center.x - g, center.x + g, center.z - g, center.z + g, WalkTop, 1.2f);
+            CurbBlock(center, size);
+            float g = BorderedLawn(center, size);
             var top = center + Vector3.up * (WalkTop + 0.0008f);
             pathTop.Ring(top, size * 0.24f, size * 0.33f, 32);
             for (int c = 0; c < 4; c++)
@@ -338,13 +353,9 @@ namespace Monopoly.Game
         void LandmarkGround(Vector3 center, float pad)
         {
             float h = pad / 2f;
-            ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(pad, WalkTop - Base - 0.001f, pad), castShadows: false);
+            CurbBlock(center, pad);
             cobbleTop.WorldQuad(center.x - h, center.x + h, center.z - h, center.z + h, WalkTop, 0.5f);
-            for (int c = 0; c < 4; c++)
-            {
-                var p = center + new Vector3((c % 2 == 0 ? -1f : 1f) * (h - 0.07f), WalkTop, (c / 2 == 0 ? -1f : 1f) * (h - 0.07f));
-                Planter(p, c % 3);
-            }
+            for (int c = 0; c < 4; c++) Planter(center + CornerOffset(c, h - 0.07f, WalkTop), c % 3);
         }
 
         /// <summary>Bakes all the ground built so far.</summary>
@@ -447,12 +458,12 @@ namespace Monopoly.Game
             var tree = new GameObject("Tree").transform;
             tree.SetParent(root, false);
             tree.position = p;
-            float yaw = (p.x * 131f + p.z * 71f) % 360f;
-            tree.rotation = Quaternion.Euler(0f, yaw, 0f);
+            var turn = Quaternion.Euler(0f, (p.x * 131f + p.z * 71f) % 360f, 0f);
+            tree.rotation = turn;
             tree.localScale = Vector3.one * (size / 0.2f);
             tree.gameObject.AddComponent<MeshFilter>().sharedMesh = TreeKit.Get(kind);
             tree.gameObject.AddComponent<MeshRenderer>().sharedMaterials = TreeMaterials(kind);
-            swaying.Add((tree, Phase(p), sway, yaw));
+            swaying.Add((tree, Phase(p), sway, turn));
         }
 
         /// <summary>Mostly broadleaves, about one in five a conifer, chosen from the position so the city looks the same each game.</summary>
@@ -462,7 +473,11 @@ namespace Monopoly.Game
             return h < 8 ? h % 4 : 4 + h % 2;
         }
 
-        Material[] TreeMaterials(int kind) => new[] { kit.Lit(TreeKit.Bark, 0f, 0.1f), kit.Lit(TreeKit.Leaves[kind], 0f, 0.15f) };
+        /// <summary>Bark and leaf materials per tree kind (from the kit's cache), made the first time each kind is used.</summary>
+        readonly Material[][] treeMats = new Material[TreeKit.Kinds][];
+
+        /// <summary>The bark and leaf materials for a tree kind (shared: renderers copy the array, nothing else may change it).</summary>
+        Material[] TreeMaterials(int kind) => treeMats[kind] ??= new[] { kit.Lit(TreeKit.Bark, 0f, 0.1f), kit.Lit(TreeKit.Leaves[kind], 0f, 0.15f) };
 
         /// <summary>A size from the decoration's own random sequence.</summary>
         float Range2(float min, float max) => min + (float)decor.NextDouble() * (max - min);
@@ -471,12 +486,14 @@ namespace Monopoly.Game
         void SwayTrees()
         {
             float t = Time.time;
-            foreach (var (tree, phase, strength, yaw) in swaying)
+            for (int n = swaying.Count - 1; n >= 0; n--)
             {
-                if (tree == null) continue;
+                var (tree, phase, strength, turn) = swaying[n];
+                // Garden trees go with their building when it is rebuilt; drop them as they turn up.
+                if (tree == null) { swaying.RemoveAt(n); continue; }
                 float lean = (Mathf.Sin(t * 1.3f + phase) * 1.2f + Mathf.Sin(t * 2.9f + phase * 2f) * 0.4f) * strength;
                 // Lean in world space (the breeze comes from one side), then the tree's own turn.
-                tree.rotation = Quaternion.Euler(lean, 0f, lean * 0.6f) * Quaternion.Euler(0f, yaw, 0f);
+                tree.rotation = Quaternion.Euler(lean, 0f, lean * 0.6f) * turn;
             }
         }
 

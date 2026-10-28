@@ -12,8 +12,17 @@ namespace Monopoly.Game
     {
         static Mesh cube, cylinder, sphere, quad;
 
-        readonly Dictionary<Material, List<CombineInstance>> parts = new Dictionary<Material, List<CombineInstance>>();
-        readonly Dictionary<Material, bool> shadows = new Dictionary<Material, bool>();
+        /// <summary>Everything added with one material, and whether that material's mesh casts shadows.</summary>
+        sealed class Group
+        {
+            public readonly List<CombineInstance> Parts = new List<CombineInstance>();
+            public bool CastShadows;
+        }
+
+        /// <summary>Largest number of parts baked into one mesh, so no single mesh gets unwieldy for culling.</summary>
+        const int ChunkSize = 1500;
+
+        readonly Dictionary<Material, Group> groups = new Dictionary<Material, Group>();
 
         static Mesh Builtin(PrimitiveType type)
         {
@@ -36,10 +45,10 @@ namespace Monopoly.Game
 
         public void Add(Mesh mesh, Material material, Matrix4x4 matrix, bool castShadows = true, int subMesh = 0)
         {
-            if (!parts.TryGetValue(material, out var list)) parts[material] = list = new List<CombineInstance>();
-            list.Add(new CombineInstance { mesh = mesh, transform = matrix, subMeshIndex = subMesh });
+            if (!groups.TryGetValue(material, out var group)) groups[material] = group = new Group();
+            group.Parts.Add(new CombineInstance { mesh = mesh, transform = matrix, subMeshIndex = subMesh });
             // A material casts shadows if any of its parts asks to.
-            shadows[material] = shadows.TryGetValue(material, out bool s) ? s || castShadows : castShadows;
+            group.CastShadows |= castShadows;
         }
 
         /// <summary>A box of the given size centered at <paramref name="center"/>, turned by <paramref name="yaw"/> degrees.</summary>
@@ -63,15 +72,16 @@ namespace Monopoly.Game
         /// <summary>Bakes everything added so far under <paramref name="parent"/>; the meshes go into <paramref name="owned"/> to destroy later.</summary>
         public void Bake(Transform parent, string name, List<Mesh> owned)
         {
-            foreach (var pair in parts)
+            foreach (var pair in groups)
             {
-                var list = pair.Value;
+                var list = pair.Value.Parts;
                 // Split into chunks so no single mesh gets unwieldy for culling.
-                for (int start = 0; start < list.Count; start += 1500)
+                for (int start = 0; start < list.Count; start += ChunkSize)
                 {
-                    var chunk = list.GetRange(start, Mathf.Min(1500, list.Count - start));
+                    var chunk = new CombineInstance[Mathf.Min(ChunkSize, list.Count - start)];
+                    list.CopyTo(start, chunk, 0, chunk.Length);
                     var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                    mesh.CombineMeshes(chunk.ToArray(), true, true);
+                    mesh.CombineMeshes(chunk, true, true);
                     mesh.RecalculateBounds();
                     owned.Add(mesh);
                     var go = new GameObject($"{name} ({pair.Key.name})");
@@ -80,11 +90,10 @@ namespace Monopoly.Game
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var r = go.AddComponent<MeshRenderer>();
                     r.sharedMaterial = pair.Key;
-                    r.shadowCastingMode = shadows[pair.Key] ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.shadowCastingMode = pair.Value.CastShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
-            parts.Clear();
-            shadows.Clear();
+            groups.Clear();
         }
     }
 }
