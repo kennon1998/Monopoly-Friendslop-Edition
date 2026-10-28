@@ -39,12 +39,15 @@ namespace Monopoly.Game
             spider = new GameObject("Web Swinger").transform;
             spider.SetParent(root, false);
             spider.localScale = Vector3.one * SpiderScale;
+            // The skinned body (Swinger.fbx) when it's there: the joints below are then its bones and carry no meshes.
+            // (Unity folds the file's single root into the asset, so the body mesh is a direct child.)
+            var body = library.Spawn("Swinger", "Swinger_Body", spider);
             Transform Part(string name, Transform parent, Vector3 at)
             {
                 var joint = new GameObject(name).transform;
                 joint.SetParent(parent, false);
                 joint.localPosition = at;
-                return library.Spawn("Vehicles", name, joint) != null ? joint : null;
+                return body != null || library.Spawn("Vehicles", name, joint) != null ? joint : null;
             }
             pelvis = Part("Sp_Pelvis", spider, Vector3.zero);
             if (pelvis == null)
@@ -63,10 +66,71 @@ namespace Monopoly.Game
                 hips[s] = Part("Sp_Thigh", pelvis, new Vector3(0.009f * side, -0.004f, 0f));
                 knees[s] = Part("Sp_Shin", hips[s], new Vector3(0f, -0.034f, 0f));
             }
+            if (body != null) SkinBody(body);
             web = kit.Primitive(PrimitiveType.Cylinder, kit.Lit(new Color(0.95f, 0.95f, 0.95f), 0f, 0.6f), root).transform;
             web.name = "Web";
             PlanSwingRoute();
         }
+
+        /// <summary>The A-pose the body was modeled in (Tools~/Blender/city_swinger.py): arms and legs swung out this far.</summary>
+        const float ModelArmOut = 35f, ModelLegOut = 8f;
+
+        /// <summary>
+        /// Turns the imported body into a skinned mesh driven by the joints: each vertex's color holds its two bones
+        /// (R, G as (index + 0.5) / 16) and the first one's weight (B), in the order of <see cref="SwingerBones"/>.
+        /// The bind poses are taken with the joints in the modeled A-pose, so the swing poses (which start from
+        /// limbs hanging straight down) bend the skin exactly as they turned the old rigid limbs.
+        /// </summary>
+        void SkinBody(GameObject body)
+        {
+            var filter = body.GetComponentInChildren<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) return;
+            var source = filter.sharedMesh;
+            var colors = source.colors;
+            if (colors.Length != source.vertexCount) return;
+            var bones = SwingerBones();
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? 1f : -1f;
+                shoulders[s].localRotation = Quaternion.Euler(0f, 0f, side * ModelArmOut);
+                hips[s].localRotation = Quaternion.Euler(0f, 0f, side * ModelLegOut);
+            }
+
+            var mesh = Instantiate(source);
+            mesh.name = "Web Swinger (skinned)";
+            extraMeshes.Add(mesh);
+            var weights = new BoneWeight[colors.Length];
+            for (int v = 0; v < colors.Length; v++)
+            {
+                var c = colors[v];
+                int a = Mathf.Clamp(Mathf.FloorToInt(c.r * 16f), 0, bones.Length - 1);
+                int b = Mathf.Clamp(Mathf.FloorToInt(c.g * 16f), 0, bones.Length - 1);
+                weights[v] = new BoneWeight { boneIndex0 = a, weight0 = c.b, boneIndex1 = b, weight1 = 1f - c.b };
+            }
+            mesh.boneWeights = weights;
+
+            var holder = filter.transform;
+            var skin = new GameObject("Body").AddComponent<SkinnedMeshRenderer>();
+            skin.transform.SetParent(holder.parent, false);
+            skin.transform.SetLocalPositionAndRotation(holder.localPosition, holder.localRotation);
+            skin.transform.localScale = holder.localScale;
+            var bind = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++) bind[i] = bones[i].worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            mesh.bindposes = bind;
+            skin.sharedMesh = mesh;
+            skin.bones = bones;
+            skin.rootBone = pelvis;
+            skin.sharedMaterials = filter.GetComponent<MeshRenderer>().sharedMaterials;
+            skin.localBounds = new Bounds(Vector3.zero, Vector3.one * 0.4f);
+            Destroy(filter.gameObject);
+            foreach (var t in bones) t.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>The bones in the skin's order: pelvis, torso, head, then upper arm, forearm, thigh, shin for +X and -X.</summary>
+        Transform[] SwingerBones() => new[]
+        {
+            pelvis, torso, head, shoulders[0], elbows[0], hips[0], knees[0], shoulders[1], elbows[1], hips[1], knees[1],
+        };
 
         /// <summary>The legs of the loop: one per block, anchored on the taller of the two buildings flanking it.</summary>
         void PlanSwingRoute()

@@ -2,6 +2,16 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: A rigged web-swinger
+
+### Changed
+- **The web-swinger is one smooth, rigged body** instead of seven rigid limb pieces:
+  - It is modeled in Blender (`Tools~/Blender/city_swinger.py`, rig in `Tools~/Blender/swinger.blend`, export `Resources/Art/CityModels/Swinger.fbx`, about 10.5k triangles).
+  - It has a sculpted heroic build and a red and blue suit: red chest panel, blue sides, legs and inner arms, red gloves and boots.
+  - Black emblems on the chest and back, and white eye lenses in black rims.
+- **The skin bends at the shoulders, elbows, hips and knees** as he swings, tucks and flips. Each vertex is weighted to its two nearest bones in Blender. The game builds the skin around the swing animation's own joints, so the animation is unchanged.
+- The old jointed figure is the fallback if the model is missing.
+
 ## 2026-10-28: Roll for turn order in a colosseum; city code refactor
 
 ### Added
