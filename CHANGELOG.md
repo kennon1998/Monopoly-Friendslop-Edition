@@ -2,6 +2,21 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: City textures, real pieces, winner screen, bankruptcy anytime, undo a house
+
+### Added
+- **City textures.** The city uses the photo textures in `Resources/Art/City`: asphalt streets, sidewalk pavers on every lot, cobbled plazas in the corners and around the center landmark, grass in the fountain parks, brick railroad stations, and downtown towers in a glass curtain wall (every tall tower) or tiled cladding with window bands (alternating by block, and the small shops beside the corners). The layout and building heights are unchanged.
+- **Classic Monopoly pieces.** Mr. Monopoly and the colored pawn are no longer pieces. The 8 tokens are Top Hat, Thimble, Iron, Wheelbarrow, Race Car, Scottie Dog, Battleship and Boot, all in pewter. Mr. Monopoly still presents cards and bills.
+- **Winner screen.** When one player is left, confetti falls over a "WINNER!" panel with their piece large on spinning gold rays, their name and the turn count, then the final standings. On the board the camera goes to the winner's piece, which hops and spins on its space.
+- **Dice knock pieces over.** A thrown die that touches a piece tips it over the way the die was moving. Once the dice settle, the pieces hop back up onto the spots they stood on. The toss now drops low out of the hand, so pieces sharing the thrower's space get hit.
+- **Undo a house.** A house or hotel built this turn can be taken back for its full price (the red button says "Undo house" / "Undo hotel") until the turn ends. After that, selling pays the usual half.
+- **Declare bankruptcy at any time.** The debt dialog's Bankrupt button works even when you could still raise the money, and the Properties panel has a "Declare bankruptcy" button. Both ask "Are you sure?" first, and No is the default (Enter or Esc backs out). While you owe someone, everything goes to them; otherwise it goes to the Bank, which auctions your properties.
+
+### Changed
+- **Properties cycles through color sets.** Q / E step to the previous or next color set (railroads and utilities are sets too). Tabs under the set name, or Left / Right, pick the lot within the set.
+- **Bigger jail cage** (0.38 to 0.44 units wide, 0.58 to 0.7 tall). The jail spots are spread to fit.
+- **Credits:** "Created by Kennon LeJeune" and "Brought to you by The LeJeune Brothers".
+
 ## 2026-10-26: Roll for turn order, token pictures in the lobby, auction fix
 
 ### Added

@@ -383,9 +383,11 @@ namespace Monopoly.Game
         {
             var r = Panel(560f, 420f, "Credits");
             GUI.Label(new Rect(r.x, r.y + 80f, r.width, 40f), "MONOPOLY: FRIENDSLOP EDITION", Style(title, 26, color: Gold));
-            GUI.Label(new Rect(r.x, r.y + 140f, r.width, 30f), "Created by", center);
-            GUI.Label(new Rect(r.x, r.y + 172f, r.width, 50f), "Kennon LeJeune & Brothers", Style(title, 30));
-            GUI.Label(new Rect(r.x + 40f, r.y + 250f, r.width - 80f, 60f),
+            GUI.Label(new Rect(r.x, r.y + 132f, r.width, 30f), "Created by", center);
+            GUI.Label(new Rect(r.x, r.y + 160f, r.width, 46f), "Kennon LeJeune", Style(title, 30));
+            GUI.Label(new Rect(r.x, r.y + 214f, r.width, 30f), "Brought to you by", center);
+            GUI.Label(new Rect(r.x, r.y + 242f, r.width, 46f), "The LeJeune Brothers", Style(title, 30, color: Gold));
+            GUI.Label(new Rect(r.x + 40f, r.y + 296f, r.width - 80f, 50f),
                 "A private, non-commercial fan project. MONOPOLY is a trademark of Hasbro.",
                 Style(small, align: TextAnchor.MiddleCenter, wrap: true));
             if (BigButton(new Rect(r.center.x - 70f, r.yMax - 58f, 140f, 42f), "Back", Red)) page = Page.Main;

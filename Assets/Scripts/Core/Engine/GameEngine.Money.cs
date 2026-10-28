@@ -98,11 +98,22 @@ namespace Monopoly.Core
             return deed.Buildings * data.HouseCost / 2;
         }
 
-        /// <summary>What selling one building on the lot pays back: half a hotel, or half a house.</summary>
+        /// <summary>
+        /// What selling one building on the lot pays back: half a hotel or half a house, or the full price when that
+        /// building went up this turn (taking it back is an undo).
+        /// </summary>
         public int SellRefund(int index)
         {
             var data = Data.Deed(index);
-            return (State.Deed(index).Buildings == 5 ? data.HotelCost : data.HouseCost) / 2;
+            int cost = State.Deed(index).Buildings == 5 ? data.HotelCost : data.HouseCost;
+            return IsUndo(index) ? cost : cost / 2;
+        }
+
+        /// <summary>True when the next building sold on the lot is one put up this turn.</summary>
+        public bool IsUndo(int index)
+        {
+            bool hotel = State.Deed(index).Buildings == 5;
+            return State.BuiltThisTurn.Any(b => b.DeedIndex == index && b.Hotel == hotel);
         }
 
         /// <summary>Returns every building on the lot to the Bank and gives the half-price value.</summary>
@@ -129,18 +140,20 @@ namespace Monopoly.Core
             return total;
         }
 
+        /// <summary>
+        /// A player can give up at any time, even when they could still pay (the interface asks "Are you sure?" first).
+        /// While they owe someone, everything goes to that creditor; otherwise it goes to the Bank.
+        /// </summary>
         void DeclareBankruptcy(int pid)
         {
-            if (State.Debts.Count == 0 || State.Debts[0].Debtor != pid)
-                throw new RuleException("You only declare bankruptcy when you owe money you cannot pay.");
-            var debt = State.Debts[0];
-            int raisable = MaxRaisable(pid);
-            if (raisable >= debt.Total)
-                throw new RuleException($"You can still raise ${raisable} by selling buildings and mortgaging. You owe ${debt.Total}.");
-
-            State.Debts.RemoveAt(0);
-            // Several creditors at once (Chairman of the Board) is treated as bankruptcy to the Bank.
-            int creditor = !debt.ToBank && debt.Payees.Count == 1 ? debt.Payees[0] : Bank;
+            int creditor = Bank;
+            var debt = State.Debts.FirstOrDefault(d => d.Debtor == pid);
+            if (debt != null)
+            {
+                State.Debts.Remove(debt);
+                // Several creditors at once (Chairman of the Board) is treated as bankruptcy to the Bank.
+                if (!debt.ToBank && debt.Payees.Count == 1) creditor = debt.Payees[0];
+            }
             GoBankrupt(pid, creditor);
         }
 
@@ -190,6 +203,7 @@ namespace Monopoly.Core
             foreach (var d in State.Debts) d.Payees.Remove(pid);
             State.Trades.RemoveAll(t => t.From == pid || t.To == pid);
             State.MortgageTransfers.RemoveAll(m => m.Player == pid);
+            State.BuiltThisTurn.RemoveAll(b => owned.Any(d => d.Index == b.DeedIndex));
 
             if (State.CurrentPlayer == pid)
             {

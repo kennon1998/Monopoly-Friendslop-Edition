@@ -1,3 +1,4 @@
+using System.Linq;
 using Newtonsoft.Json;
 using NUnit.Framework;
 
@@ -16,7 +17,6 @@ namespace Monopoly.Core.Tests
 
             Assert.AreEqual(1, g.State.Debts.Count);
             g.Rejected(0, GameAction.Of(ActionType.EndTurn));
-            g.Rejected(0, GameAction.Of(ActionType.DeclareBankruptcy)); // could mortgage Park Place
 
             g.Ok(0, GameAction.OnDeed(ActionType.Mortgage, 37));
             Assert.AreEqual(0, g.State.Debts.Count);
@@ -120,6 +120,37 @@ namespace Monopoly.Core.Tests
             var copy = JsonConvert.DeserializeObject<GameAction>(JsonConvert.SerializeObject(action));
             Assert.AreEqual(ActionType.ProposeTrade, copy.Type);
             Assert.AreEqual(50, copy.Trade.GiveCash);
+        }
+
+        [Test]
+        public void BankruptcyIsAllowedEvenWhenTheDebtCouldBePaid()
+        {
+            var g = new TestGame();
+            g.Give(1, 5);
+            g.Give(0, 37);
+            g.P(0).Cash = 10;
+            g.Roll(0, 2, 3);
+
+            Assert.AreEqual(1, g.State.Debts.Count);
+            Assert.Greater(g.Engine.MaxRaisable(0), g.State.Debts[0].Total); // could mortgage Park Place
+            g.Ok(0, GameAction.Of(ActionType.DeclareBankruptcy));
+            Assert.IsTrue(g.P(0).Bankrupt);
+            Assert.AreEqual(1, g.Deed(37).Owner);
+            Assert.AreEqual(TurnPhase.GameOver, g.State.Phase);
+            Assert.AreEqual(1, g.State.Winner);
+        }
+
+        [Test]
+        public void AnyoneCanGiveUpWithoutADebtAndTheBankTakesEverything()
+        {
+            var g = new TestGame(3);
+            g.Give(1, 1, 3);
+            g.Ok(1, GameAction.Of(ActionType.DeclareBankruptcy));
+            Assert.IsTrue(g.P(1).Bankrupt);
+            Assert.AreEqual(0, g.P(1).Cash);
+            Assert.AreEqual(-1, g.Deed(1).Owner);
+            CollectionAssert.AreEquivalent(new[] { 1, 3 }, g.State.AuctionQueue.Concat(g.State.Auction != null ? new[] { g.State.Auction.DeedIndex } : new int[0]));
+            Assert.AreEqual(TurnPhase.PreRoll, g.State.Phase);
         }
     }
 }

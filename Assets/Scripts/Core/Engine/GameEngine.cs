@@ -209,6 +209,7 @@ namespace Monopoly.Core
             State.DoublesThisTurn = 0;
             State.CanRollAgain = false;
             State.PendingPurchase = -1;
+            State.BuiltThisTurn.Clear();
             State.TurnNumber++;
             EmitTurnStarted();
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Monopoly.Core;
 using UnityEngine;
 using EventType = Monopoly.Core.EventType;
@@ -325,7 +326,12 @@ namespace Monopoly.Game
                     director.Overview(BoardLayout.Side(e.DeedIndex));
                     break;
                 case EventType.GameOver:
-                    director.Overview(0);
+                    if (e.Player >= 0)
+                    {
+                        director.Tile(shownPos[e.Player]);
+                        StartCoroutine(Celebrate(e.Player));
+                    }
+                    else director.Overview(0);
                     break;
                 case EventType.SentToJail:
                     director.Tile(D.Rules.JailIndex);
@@ -456,6 +462,21 @@ namespace Monopoly.Game
             }
         }
 
+        /// <summary>The winner's piece jumps and spins on its space for as long as the board is up.</summary>
+        IEnumerator Celebrate(int player)
+        {
+            var token = tokens[player];
+            for (float t = 0f; token != null; t += Time.deltaTime)
+            {
+                var rest = Spot(player, shownPos[player], S.Players[player].InJail);
+                float k = Mathf.Repeat(t, 1.4f) / 1.4f;
+                // Half the cycle in the air with a full turn, half resting.
+                float air = Mathf.Clamp01(k * 2f);
+                token.SetPositionAndRotation(rest + Vector3.up * (4f * 0.45f * air * (1f - air)), Quaternion.Euler(0f, Ease.OutBack(air) * 360f, 0f));
+                yield return null;
+            }
+        }
+
         IEnumerator Hop(Transform token, Vector3 to, float duration, float height)
         {
             var from = token.position;
@@ -520,16 +541,19 @@ namespace Monopoly.Game
             Sfx.Loop(null);
             Sfx.Play(Sfx.DiceThrow);
 
-            // Like a real throw: a flight out of the hand, three bounces that lose height, then a short roll into
+            // Like a real throw: tossed down out of the hand, three bounces that lose height, then a short roll into
             // place. Each segment covers part of the way along the ground; the tumble slows down as it goes.
-            // (share of the way, bounce height, seconds) per segment.
-            var hops = new[] { (0.52f, 0.9f, 0.42f), (0.24f, 0.32f, 0.26f), (0.13f, 0.12f, 0.17f), (0.07f, 0.03f, 0.12f) };
+            // (share of the way, bounce height, seconds) per segment; the toss has no bounce of its own.
+            var hops = new[] { (0.45f, 0f, 0.4f), (0.30f, 0.34f, 0.27f), (0.16f, 0.13f, 0.18f), (0.09f, 0.03f, 0.12f) };
             const float rollTime = 0.22f;
             float covered = 0f;
             var tumble = new float[2];
             var spinRate = new float[2];
             for (int d = 0; d < 2; d++) spinRate[d] = Random.Range(900f, 1300f);
             var segmentStart = (Vector3[])from.Clone();
+            // Pieces the dice run into fall over, and stand back up once the dice settle.
+            var knocked = new List<Knock>();
+            var previous = (Vector3[])from.Clone();
 
             foreach (var (share, height, time) in hops)
             {
@@ -542,11 +566,15 @@ namespace Monopoly.Game
                     {
                         var ground = Vector3.Lerp(from[d], to[d], Mathf.Lerp(a, b, t));
                         ground.y = to[d].y;
-                        float lift = Mathf.Lerp(starts[d].y - to[d].y, 0f, t) + 4f * height * t * (1f - t) * (a > 0f ? 1f : 0.6f);
+                        // The toss drops fast out of the hand (low enough to bowl over pieces nearby); bounces arc.
+                        float lift = a > 0f
+                            ? Mathf.Lerp(starts[d].y - to[d].y, 0f, t) + 4f * height * t * (1f - t)
+                            : (starts[d].y - to[d].y) * (1f - t) * (1f - t);
                         dice[d].position = ground + Vector3.up * Mathf.Max(0f, lift);
                         tumble[d] += spinRate[d] * Time.deltaTime * Speed;
                         dice[d].rotation = Quaternion.AngleAxis(tumble[d], spinAxis[d]) * startRot[d];
                     }
+                    KnockTokens(knocked, previous);
                 });
                 covered = b;
                 for (int d = 0; d < 2; d++)
@@ -568,6 +596,7 @@ namespace Monopoly.Game
                     dice[d].position = Vector3.Lerp(slideFrom[d], to[d], e);
                     dice[d].rotation = Quaternion.Slerp(rollFrom[d], endRot[d], e);
                 }
+                KnockTokens(knocked, previous);
             });
             for (int d = 0; d < 2; d++)
             {
@@ -575,6 +604,74 @@ namespace Monopoly.Game
                 dice[d].rotation = endRot[d];
             }
             if (values[0] == values[1]) Sfx.Play(Sfx.Doubles);
+            if (knocked.Count > 0) yield return StandBackUp(knocked, previous);
+        }
+
+        /// <summary>A piece the dice bowled over: where it stood, which way it falls, and how far it has fallen (0 to 1).</summary>
+        sealed class Knock
+        {
+            public Transform Token;
+            public Vector3 Position, Direction;
+            public Quaternion Rotation;
+            public float Fall;
+        }
+
+        /// <summary>
+        /// Knocks over any standing piece a die touches (a tumbling die reaches out to its corners, about 0.87 of its
+        /// size from the center), tipping it the way the die was moving, and advances the falls already under way.
+        /// Jailed pieces are safe in their cages.
+        /// </summary>
+        void KnockTokens(List<Knock> knocked, Vector3[] previous)
+        {
+            const float reach = DieSize * 0.87f;
+            for (int d = 0; d < 2; d++)
+            {
+                var die = dice[d].position;
+                var motion = die - previous[d];
+                motion.y = 0f;
+                previous[d] = die;
+                for (int i = 0; i < tokens.Length; i++)
+                {
+                    var token = tokens[i];
+                    if (!token.gameObject.activeSelf || cages.ContainsKey(i) || knocked.Exists(k => k.Token == token)) continue;
+                    var offset = token.position - die;
+                    offset.y = 0f;
+                    if (offset.magnitude > reach + 0.14f || die.y - reach > token.position.y + TokenSize) continue;
+                    var direction = motion.sqrMagnitude > 1e-8f ? motion.normalized : offset.sqrMagnitude > 1e-8f ? offset.normalized : Vector3.forward;
+                    knocked.Add(new Knock { Token = token, Position = token.position, Rotation = token.rotation, Direction = direction });
+                    Sfx.Play(Sfx.TokenLand, 0.7f, 0.15f);
+                }
+            }
+            foreach (var k in knocked)
+            {
+                if (k.Fall >= 1f) continue;
+                k.Fall = Mathf.Min(1f, k.Fall + Time.deltaTime * Speed / 0.3f);
+                // Falls fast like it's hit, with a little skid; the puck edge lifts the base as it tips.
+                float e = 1f - (1f - k.Fall) * (1f - k.Fall);
+                float angle = 84f * e;
+                var lift = Vector3.up * (0.18f * Mathf.Sin(angle * Mathf.Deg2Rad));
+                k.Token.SetPositionAndRotation(k.Position + k.Direction * (0.16f * e) + lift,
+                    Quaternion.AngleAxis(angle, Vector3.Cross(Vector3.up, k.Direction)) * k.Rotation);
+            }
+        }
+
+        /// <summary>Once the dice settle, the fallen pieces finish falling, then hop back up onto the spots they stood on.</summary>
+        IEnumerator StandBackUp(List<Knock> knocked, Vector3[] previous)
+        {
+            yield return Animate(0.45f, _ => KnockTokens(knocked, previous));
+            var fallen = knocked.Select(k => (k.Token.position, k.Token.rotation)).ToList();
+            yield return Animate(0.45f, t =>
+            {
+                float s = Mathf.SmoothStep(0f, 1f, t);
+                for (int n = 0; n < knocked.Count; n++)
+                {
+                    var k = knocked[n];
+                    k.Token.SetPositionAndRotation(Vector3.Lerp(fallen[n].position, k.Position, s) + Vector3.up * (4f * 0.25f * t * (1f - t)),
+                        Quaternion.Slerp(fallen[n].rotation, k.Rotation, s));
+                }
+            });
+            foreach (var k in knocked) k.Token.SetPositionAndRotation(k.Position, k.Rotation);
+            Sfx.Play(Sfx.TokenLand, 0.6f);
         }
 
         // ---- deeds ----
@@ -610,7 +707,7 @@ namespace Monopoly.Game
         /// <summary>A barred cage that fits over a token in the jail cell: posts, bars, frame, top plate and a padlock.</summary>
         Transform MakeCage(Vector3 at)
         {
-            const float size = 0.38f, height = 0.58f;
+            const float size = 0.44f, height = 0.7f;
             var iron = kit.Lit(new Color(0.22f, 0.22f, 0.25f), 0.8f, 0.5f);
             var cage = new GameObject("Jail Cage").transform;
             cage.SetParent(root, false);

@@ -24,6 +24,8 @@ The five dice and token sounds (`dice_shake`, `dice_throw`, `dice_bounce`, `toke
 
 ## Building textures (drop-in)
 
+The city already uses the photo textures in `Assets/Resources/Art/City/` (asphalt, sidewalk, cobblestone, grass, brick, glass_office, tiled_facade); see `CityView.Surface` and `CityView.Facade`. A file with the same name replaces any of them. The themed property buildings (`PropertyModels`) and the power plant still use the window grid below.
+
 `Assets/Resources/Art/Buildings/facade.png` (or .jpg), if present, replaces the generated window grid on every tower and property building. One tile of the texture should be **one window bay** (a window with its wall around it), since the walls tile it about every 0.09 units across and 0.11 up. White areas take the building's tint color, so a light gray or white wall with darker glass works best. Set it to Repeat wrap in the importer (the code also forces it).
 
 ## Environment
@@ -38,7 +40,9 @@ The five dice and token sounds (`dice_shake`, `dice_throw`, `dice_bounce`, `toke
 - Mr. Monopoly's presenter picture (card and debt dialogs) assumes the OBJ faces +Z; if he shows his back, change the `200f` yaw in `BoardView.BuildTokenIcons`.
 - Dialogs: the board behind them dims (dark tint), and comes back while holding to roll.
 - Web swinger: swings down the street between downtown rows 4 and 5, anchoring on the taller roof each block, turning at columns 2 and 6. Tune `SwingSeconds` / `SwingHandoff` in `CityView`.
-- Dice: four bounces then a short roll; timing constants are the `hops` table in `BoardView.ThrowDice`.
+- Dice: a low toss out of the hand, three bounces, then a short roll; timing constants are the `hops` table in `BoardView.ThrowDice`. Two players on one space: the dice should knock the other piece over and it should hop back up after they settle. If knocks happen too rarely or too often, tune `reach` in `BoardView.KnockTokens`.
+- New pieces (Race Car, Scottie Dog, Battleship, Boot) are modeled from primitives in `TokenStudio`; check their proportions in the lobby picker and on the player cards.
+- City textures: asphalt brightness (tint 2.1 in `CityView.Build`) and paving scale (0.6 units per copy in `CityView.Paving`) are guesses; adjust after a look in Play.
 
 ## Open work
 
@@ -49,10 +53,12 @@ Bigger items, roughly in order of value.
 3. **Payment reasons on events.** `BoardView` guesses whether a `PaidMoney` was rent or tax from where the token stands. Have the engine tag payments (Rent / Tax / Card / Fee plus the deed) and give money events explicit From / To.
 4. **Static batching of the city.** Hundreds of separate primitives; combining the static downtown (`StaticBatchingUtility.Combine`) and enabling GPU instancing on `LitTemplate.mat` would cut draw calls. Needs profiling in the editor first.
 5. **Rules not implemented yet:** housing-shortage auctions, Income Tax 10% choice, claim-rent mode, Short Game / Time Limit modes.
-6. **Monopoly Plus touches still missing:** dice that can knock tokens (cosmetic), a Mr. Monopoly celebration on the results screen, a deed card flying to the owner's player card on purchase, gamepad prompts.
+6. **Monopoly Plus touches still missing:** a Mr. Monopoly celebration on the winner screen, a deed card flying to the owner's player card on purchase, gamepad prompts.
 
 ## Done (recent)
 
+- Dice knock over pieces they touch; the pieces stand back up when the dice settle.
+- City surfaces and downtown towers use the Art/City photo textures.
 - City build / sell / crumble animations follow fast forward.
 - Event log capped at 60 lines with a running total for auto-scroll.
 - Online updates no longer resend the event log, and the state is embedded as raw JSON instead of an escaped string.

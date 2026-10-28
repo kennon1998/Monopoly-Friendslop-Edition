@@ -69,7 +69,7 @@ namespace Monopoly.Core.Tests
 
             g.Rejected(0, Sell(3)); // must sell from Mediterranean (2) first
             g.Ok(0, Sell(1));
-            Assert.AreEqual(1375, g.P(0).Cash);
+            Assert.AreEqual(1400, g.P(0).Cash); // built this turn, so taking it back refunds the full $50
         }
 
         [Test]
@@ -176,6 +176,44 @@ namespace Monopoly.Core.Tests
             g.Ok(1, GameAction.OnTrade(ActionType.AcceptTrade, g.State.Trades[0].Id));
             CollectionAssert.Contains(g.P(0).JailCards, "CC5");
             Assert.IsEmpty(g.P(1).JailCards);
+        }
+
+        [Test]
+        public void TakingBackABuildingThisTurnRefundsTheFullPrice()
+        {
+            var g = new TestGame();
+            g.Give(0, 1, 3);
+            g.Ok(0, Build(1));
+            g.Ok(0, Sell(1));
+            Assert.AreEqual(1500, g.P(0).Cash);
+            Assert.IsEmpty(g.State.BuiltThisTurn);
+
+            g.Ok(0, Build(1));
+            g.Ok(0, Build(3));
+            Assert.AreEqual(1400, g.P(0).Cash);
+            g.Roll(0, 1, 2); // Baltic, their own lot
+            g.EndTurn(0);
+            Assert.IsEmpty(g.State.BuiltThisTurn);
+
+            // A later turn: back to the normal half price.
+            g.Ok(0, Sell(1));
+            Assert.AreEqual(1425, g.P(0).Cash);
+        }
+
+        [Test]
+        public void TakingBackAHotelBuiltThisTurnRefundsTheHotelOnly()
+        {
+            var g = new TestGame();
+            g.Give(0, 1, 3);
+            g.Deed(1).Buildings = 4;
+            g.Deed(3).Buildings = 4;
+            g.State.BankHouses = 24;
+            g.Ok(0, Build(1));
+            Assert.AreEqual(1450, g.P(0).Cash);
+            g.Ok(0, Sell(1)); // the hotel: full $50 back
+            Assert.AreEqual(1500, g.P(0).Cash);
+            g.Ok(0, Sell(3)); // a house from an earlier turn: half price
+            Assert.AreEqual(1525, g.P(0).Cash);
         }
     }
 }

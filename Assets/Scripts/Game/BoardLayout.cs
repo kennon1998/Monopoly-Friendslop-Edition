@@ -95,8 +95,8 @@ namespace Monopoly.Game
             {
                 if (inJail)
                 {
-                    // Spaced so a jail cage (0.38 units) fits over each token without overlapping its neighbors.
-                    var off = new Vector2((slot % 3 - 1) * 42f * K, (slot / 3 - 0.5f) * 44f * K);
+                    // Spaced so a jail cage (0.44 units) fits over each token without overlapping its neighbors.
+                    var off = new Vector2((slot % 3 - 1) * 49f * K, (slot / 3 - 0.5f) * 49f * K);
                     return PxToWorld(JailCell.x + off.x, JailCell.y + off.y);
                 }
                 return PxToWorld(100f + slot * 95f, VisitingStripY);

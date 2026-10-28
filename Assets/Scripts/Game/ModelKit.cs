@@ -124,6 +124,9 @@ namespace Monopoly.Game
             return g;
         }
 
+        /// <summary>Wraps a model built at the origin so it sits on its bottom center with <paramref name="size"/> as its largest dimension.</summary>
+        public static GameObject Fit(GameObject model, float size) => Wrap(model, model.name, size, null);
+
         static GameObject Wrap(GameObject model, string name, float size, Material material)
         {
             foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);

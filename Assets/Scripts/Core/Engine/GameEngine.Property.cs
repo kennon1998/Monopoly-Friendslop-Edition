@@ -131,6 +131,7 @@ namespace Monopoly.Core
                 p.Cash -= data.HouseCost;
                 deed.Buildings++;
                 State.BankHouses--;
+                State.BuiltThisTurn.Add(new BuiltThisTurn { DeedIndex = index });
                 Emit(new GameEvent { Type = EventType.BuildingBuilt, Player = pid, DeedIndex = index, Amount = data.HouseCost, Text = $"{p.Name} builds a house on {SpaceName(index)}" });
             }
             else
@@ -142,6 +143,7 @@ namespace Monopoly.Core
                 deed.Buildings = 5;
                 State.BankHotels--;
                 State.BankHouses += Rules.MaxHousesPerLot;
+                State.BuiltThisTurn.Add(new BuiltThisTurn { DeedIndex = index, Hotel = true });
                 Emit(new GameEvent { Type = EventType.BuildingBuilt, Player = pid, DeedIndex = index, Amount = data.HotelCost, Text = $"{p.Name} builds a hotel on {SpaceName(index)}" });
             }
         }
@@ -158,7 +160,8 @@ namespace Monopoly.Core
 
             var p = State.Player(pid);
             int refund = SellRefund(index);
-            if (deed.Buildings == 5)
+            bool undo = IsUndo(index), hotel = deed.Buildings == 5;
+            if (hotel)
             {
                 if (State.BankHouses < Rules.MaxHousesPerLot)
                     throw new RuleException("The Bank lacks the 4 houses to break this hotel down. Sell the whole group's buildings instead.");
@@ -172,7 +175,13 @@ namespace Monopoly.Core
                 State.BankHouses++;
             }
             p.Cash += refund;
-            Emit(new GameEvent { Type = EventType.BuildingSold, Player = pid, DeedIndex = index, Amount = refund, Text = $"{p.Name} sells a building on {SpaceName(index)} for ${refund}" });
+            string what = hotel ? "hotel" : "house";
+            if (undo)
+            {
+                State.BuiltThisTurn.RemoveAt(State.BuiltThisTurn.FindLastIndex(b => b.DeedIndex == index && b.Hotel == hotel));
+                Emit(new GameEvent { Type = EventType.BuildingSold, Player = pid, DeedIndex = index, Amount = refund, Text = $"{p.Name} takes back the {what} on {SpaceName(index)} (${refund} refunded)" });
+            }
+            else Emit(new GameEvent { Type = EventType.BuildingSold, Player = pid, DeedIndex = index, Amount = refund, Text = $"{p.Name} sells a {what} on {SpaceName(index)} for ${refund}" });
         }
 
         void SellAllBuildingsInGroup(int pid, string group)
@@ -186,6 +195,7 @@ namespace Monopoly.Core
             var p = State.Player(pid);
             int refund = 0;
             foreach (var deed in deeds) refund += ReturnBuildingsToBank(deed);
+            State.BuiltThisTurn.RemoveAll(b => deeds.Any(d => d.Index == b.DeedIndex));
             p.Cash += refund;
             Emit(new GameEvent { Type = EventType.BuildingSold, Player = pid, Amount = refund, Text = $"{p.Name} sells every building in the {group} group for ${refund}" });
         }

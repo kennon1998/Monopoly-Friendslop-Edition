@@ -71,7 +71,11 @@ namespace Monopoly.Game
         /// <summary>The swing in progress: from the street beside cell <see cref="swingCell"/> toward the next one.</summary>
         int swingCell = SwingFirst, swingDir = 1;
         float swingT;
-        Material asphalt, sidewalk, grass, trunk, leaves, roof, beacon, brick, metal, water, white, wood;
+        Material asphalt, trunk, leaves, roof, beacon, metal, water, white, wood;
+        /// <summary>Photo textures from Resources/Art/City (null when missing; the plain colors stand in).</summary>
+        Texture2D asphaltTex, sidewalkTex, cobbleTex, grassTex, brickTex, glassTex, tiledTex;
+        /// <summary>The wall finish of a tower: glass curtain wall, tiled cladding with window bands, or the window grid.</summary>
+        enum Skin { Glass, Tiled, Windows }
         readonly Dictionary<int, Lot> deedLots = new Dictionary<int, Lot>();
         readonly List<Car> cars = new List<Car>();
         readonly List<(Renderer renderer, float phase)> beacons = new List<(Renderer, float)>();
@@ -91,14 +95,19 @@ namespace Monopoly.Game
 
             facade = MakeFacade();
             models = new PropertyModels(kit, facade);
-            asphalt = kit.Lit(new Color(0.22f, 0.23f, 0.25f), 0f, 0.2f);
-            sidewalk = kit.Lit(new Color(0.70f, 0.70f, 0.68f), 0f, 0.15f);
-            grass = kit.Lit(new Color(0.38f, 0.64f, 0.32f), 0f, 0.1f);
+            asphaltTex = CityTexture("asphalt");
+            sidewalkTex = CityTexture("sidewalk");
+            cobbleTex = CityTexture("cobblestone");
+            grassTex = CityTexture("grass");
+            brickTex = CityTexture("brick");
+            glassTex = CityTexture("glass_office");
+            tiledTex = CityTexture("tiled_facade");
+            // The asphalt photo is nearly black, so its tint goes above 1 to lift it to road gray.
+            asphalt = Surface(asphaltTex, new Color(2.1f, 2.1f, 2.2f), new Color(0.22f, 0.23f, 0.25f), Half * 2f, Half * 2f, 1.1f, 0.2f);
             trunk = kit.Lit(new Color(0.40f, 0.27f, 0.16f), 0f, 0.1f);
             leaves = kit.Lit(new Color(0.24f, 0.56f, 0.25f), 0f, 0.2f);
             roof = kit.Lit(new Color(0.30f, 0.31f, 0.33f), 0f, 0.3f);
             beacon = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.8f);
-            brick = kit.Lit(new Color(0.62f, 0.30f, 0.22f), 0f, 0.2f);
             metal = kit.Lit(new Color(0.65f, 0.67f, 0.70f), 0.7f, 0.5f);
             water = kit.Lit(new Color(0.35f, 0.62f, 0.85f), 0.2f, 0.7f);
             white = kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.4f);
@@ -254,11 +263,12 @@ namespace Monopoly.Game
             float padDepth = (RingPadTo - RingPadFrom) * TileW, padMid = (RingPadFrom + RingPadTo) / 2f * TileW;
             bool corner = k == 1 || k == 9;
 
-            if (!corner) Box(root, sidewalk, edge + inward * padMid + Vector3.up * (Base + 0.008f), Flat(along, Pad * TileW, padDepth, 0.016f));
+            if (!corner) Paving(sidewalkTex, edge + inward * padMid + Vector3.up * (Base + 0.008f), Flat(along, Pad * TileW, padDepth, 0.016f));
             else if (k == 1)
             {
+                // The corner cells are cobbled plazas.
                 var cornerPoint = edge - along * (TileW * 0.5f);
-                Box(root, sidewalk, cornerPoint + (along + inward) * padMid + Vector3.up * (Base + 0.008f), new Vector3(padDepth, 0.016f, padDepth));
+                Paving(cobbleTex, cornerPoint + (along + inward) * padMid + Vector3.up * (Base + 0.008f), new Vector3(padDepth, 0.016f, padDepth));
             }
 
             float width = corner ? TileW * 0.34f : TileW * 0.52f;
@@ -272,7 +282,7 @@ namespace Monopoly.Game
                 Box(root, kit.Lit(DistrictColor(data.Deed(index)), 0f, 0.4f), curb + Vector3.up * (Base + 0.022f), Flat(along, corner ? width * 1.1f : Pad * TileW, 0.05f, 0.012f));
                 deedLots[index] = new Lot { Center = center, Along = along, Inward = inward, Width = width };
             }
-            else Tower(center, width * 0.9f, Range(0.25f, 0.5f), Pick(Palette), false);
+            else Tower(center, width * 0.9f, Range(0.25f, 0.5f), Pick(Palette), false, Skin.Tiled);
         }
 
         /// <summary>The inner 7 x 7 cells: towers taller toward the middle, the landmark in the center cell, parks.</summary>
@@ -283,14 +293,18 @@ namespace Monopoly.Game
             for (int j = 1; j < Cells - 1; j++)
             {
                 var center = Cell(i, j);
-                Box(root, sidewalk, center + Vector3.up * (Base + 0.008f), new Vector3(pad, 0.016f, pad));
-                if (i == 4 && j == 4) { roofs[i, j] = Landmark(center, pad); continue; }
+                bool landmark = i == 4 && j == 4;
+                Paving(landmark ? cobbleTex : sidewalkTex, center + Vector3.up * (Base + 0.008f), new Vector3(pad, 0.016f, pad));
+                if (landmark) { roofs[i, j] = Landmark(center, pad); continue; }
                 if ((i == 2 && j == 6) || (i == 6 && j == 2)) { FountainPark(center, pad); continue; }
                 if (rng.NextDouble() < 0.12) { Trees(center, pad, 3); continue; }
                 // Ring distance from the center cell: 1 next to the landmark, 3 at the dice street.
                 float ring = Mathf.Max(Mathf.Abs(i - mid), Mathf.Abs(j - mid));
                 float height = Mathf.Lerp(2.6f, 0.7f, (ring - 1f) / 2f) * Range(0.75f, 1.2f);
-                roofs[i, j] = Tower(center, pad * Range(0.62f, 0.8f), height, Pick(Palette), height > 1.9f);
+                // Tall towers are glass; the rest alternate glass and tiled cladding like a checkerboard. Picked from
+                // the cell rather than the random sequence, so the seeded layout stays the same.
+                var skin = height > 1.3f || (i + j) % 2 == 0 ? Skin.Glass : Skin.Tiled;
+                roofs[i, j] = Tower(center, pad * Range(0.62f, 0.8f), height, Pick(Palette), height > 1.9f, skin);
             }
         }
 
@@ -361,27 +375,27 @@ namespace Monopoly.Game
         // ---- buildings ----
 
         /// <summary>Builds a tower and returns the height of its outer roof edge (the setback on tall ones).</summary>
-        float Tower(Vector3 center, float width, float height, Color color, bool withBeacon)
+        float Tower(Vector3 center, float width, float height, Color color, bool withBeacon, Skin skin)
         {
             var holder = new GameObject("Tower").transform;
             holder.SetParent(root, false);
             holder.position = center + Vector3.up * (Base + 0.024f);
-            TowerParts(holder, width, height, color, withBeacon);
+            TowerParts(holder, width, height, color, withBeacon, skin);
             return holder.position.y + (height > 1.3f ? height * 0.7f : height);
         }
 
         /// <summary>A building with setbacks: tall ones get a narrower upper tier and a spire.</summary>
-        void TowerParts(Transform holder, float width, float height, Color color, bool withBeacon)
+        void TowerParts(Transform holder, float width, float height, Color color, bool withBeacon, Skin skin)
         {
             bool tall = height > 1.3f;
             float baseHeight = tall ? height * 0.7f : height;
-            Box(holder, Facade(color, width, baseHeight), new Vector3(0f, baseHeight / 2f, 0f), new Vector3(width, baseHeight, width));
+            Box(holder, Facade(color, width, baseHeight, skin), new Vector3(0f, baseHeight / 2f, 0f), new Vector3(width, baseHeight, width));
             float y = baseHeight, top = width;
             if (tall)
             {
                 top = width * 0.72f;
                 float upper = height - baseHeight;
-                Box(holder, Facade(color, top, upper), new Vector3(0f, y + upper / 2f, 0f), new Vector3(top, upper, top));
+                Box(holder, Facade(color, top, upper, skin), new Vector3(0f, y + upper / 2f, 0f), new Vector3(top, upper, top));
                 y += upper;
             }
             Box(holder, roof, new Vector3(0f, y + 0.01f, 0f), new Vector3(top * 1.05f, 0.02f, top * 1.05f));
@@ -414,7 +428,7 @@ namespace Monopoly.Game
             foreach (var (fraction, height) in new[] { (1f, 1.3f), (0.78f, 0.9f), (0.55f, 0.6f) })
             {
                 float tw = w * fraction;
-                Box(holder, Facade(glass, tw, height), new Vector3(0f, y + height / 2f, 0f), new Vector3(tw, height, tw));
+                Box(holder, Facade(glass, tw, height, Skin.Glass), new Vector3(0f, y + height / 2f, 0f), new Vector3(tw, height, tw));
                 y += height;
                 Box(holder, roof, new Vector3(0f, y + 0.01f, 0f), new Vector3(tw * 1.03f, 0.02f, tw * 1.03f));
             }
@@ -425,9 +439,9 @@ namespace Monopoly.Game
 
         void Station(Transform holder, float w)
         {
-            Box(holder, brick, new Vector3(0f, 0.13f, 0f), new Vector3(w, 0.26f, w * 0.45f));
+            Box(holder, Bricks(w, 0.26f), new Vector3(0f, 0.13f, 0f), new Vector3(w, 0.26f, w * 0.45f));
             Box(holder, roof, new Vector3(0f, 0.28f, 0f), new Vector3(w * 1.06f, 0.04f, w * 0.52f));
-            Box(holder, brick, new Vector3(w * 0.3f, 0.36f, 0f), new Vector3(w * 0.16f, 0.72f, w * 0.16f));
+            Box(holder, Bricks(w * 0.16f, 0.72f), new Vector3(w * 0.3f, 0.36f, 0f), new Vector3(w * 0.16f, 0.72f, w * 0.16f));
             Box(holder, roof, new Vector3(w * 0.3f, 0.73f, 0f), new Vector3(w * 0.19f, 0.03f, w * 0.19f));
             var clock = kit.Primitive(PrimitiveType.Cylinder, white, holder);
             clock.transform.localScale = new Vector3(w * 0.11f, 0.004f, w * 0.11f);
@@ -466,7 +480,7 @@ namespace Monopoly.Game
 
         void FountainPark(Vector3 center, float size)
         {
-            Box(root, grass, center + Vector3.up * (Base + 0.02f), new Vector3(size, 0.02f, size));
+            Box(root, Surface(grassTex, Color.white, new Color(0.38f, 0.64f, 0.32f), size, size, 0.5f, 0.1f), center + Vector3.up * (Base + 0.02f), new Vector3(size, 0.02f, size));
             var basin = kit.Primitive(PrimitiveType.Cylinder, white, root);
             basin.transform.localScale = new Vector3(size * 0.42f, 0.04f, size * 0.42f);
             basin.transform.position = center + Vector3.up * (Base + 0.07f);
@@ -619,7 +633,48 @@ namespace Monopoly.Game
         static Vector3 Flat(Vector3 along, float length, float depth, float height) =>
             Mathf.Abs(along.x) > 0.5f ? new Vector3(length, height, depth) : new Vector3(depth, height, length);
 
-        Material Facade(Color color, float width, float height) => kit.Facade(color, width, height, facade);
+        Material Facade(Color color, float width, float height, Skin skin = Skin.Windows)
+        {
+            if (skin == Skin.Glass && glassTex != null)
+            {
+                // glass_office is 14 x 8 window bays; a bay stays about 0.09 x 0.11 units like the window grid's.
+                var bays = new Vector2(Mathf.Max(1f, Mathf.Round(width / 0.09f)) / 14f, Mathf.Max(1f, Mathf.Round(height / 0.11f)) / 8f);
+                return kit.Lit(color, 0.1f, 0.55f, glassTex, bays);
+            }
+            if (skin == Skin.Tiled && tiledTex != null)
+            {
+                // tiled_facade has 7 floors (dark window bands) per copy; it is already brown, so the tint is kept light.
+                var floors = new Vector2(Mathf.Max(0.25f, Mathf.Round(width / 0.77f * 4f) / 4f), Mathf.Max(1f, Mathf.Round(height / 0.11f)) / 7f);
+                return kit.Lit(Color.Lerp(color, Color.white, 0.55f), 0f, 0.25f, tiledTex, floors);
+            }
+            return kit.Facade(color, width, height, facade);
+        }
+
+        static Texture2D CityTexture(string name)
+        {
+            var t = Resources.Load<Texture2D>("Art/City/" + name);
+            if (t != null) t.wrapMode = TextureWrapMode.Repeat;
+            return t;
+        }
+
+        /// <summary>
+        /// A material from one of the Art/City photos, tiled so one copy covers <paramref name="tileSize"/> units of a
+        /// box face <paramref name="width"/> by <paramref name="depth"/> (rounded to quarters so lots of nearly the same
+        /// size share a material); <paramref name="plain"/> stands in when the photo is missing.
+        /// </summary>
+        Material Surface(Texture2D texture, Color tint, Color plain, float width, float depth, float tileSize, float smoothness)
+        {
+            if (texture == null) return kit.Lit(plain, 0f, smoothness);
+            var tiling = new Vector2(Mathf.Max(0.25f, Mathf.Round(width / tileSize * 4f) / 4f), Mathf.Max(0.25f, Mathf.Round(depth / tileSize * 4f) / 4f));
+            return kit.Lit(tint, 0f, smoothness, texture, tiling);
+        }
+
+        /// <summary>A paved lot (sidewalk pavers or cobbles) of the given box size.</summary>
+        void Paving(Texture2D paving, Vector3 center, Vector3 size) =>
+            Box(root, Surface(paving, new Color(1.15f, 1.15f, 1.12f), new Color(0.70f, 0.70f, 0.68f), size.x, size.z, 0.6f, 0.15f), center, size);
+
+        /// <summary>A brick wall material for a face <paramref name="width"/> by <paramref name="height"/>.</summary>
+        Material Bricks(float width, float height) => Surface(brickTex, Color.white, new Color(0.62f, 0.30f, 0.22f), width, height, 0.45f, 0.2f);
 
         /// <summary>
         /// The window texture for every facade: Resources/Art/Buildings/facade if present (one window bay per tile,

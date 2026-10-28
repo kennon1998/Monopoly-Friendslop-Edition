@@ -18,8 +18,9 @@ namespace Monopoly.Game
     public sealed partial class HotSeatGame : MonoBehaviour
     {
         const float ChargeTime = 0.75f;
-        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Mr. Monopoly", "Pawn" };
-        public const int TokenCount = 6;
+        /// <summary>The classic pewter pieces; <see cref="TokenStudio.Make"/> builds them in this order.</summary>
+        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Race Car", "Scottie Dog", "Battleship", "Boot" };
+        public const int TokenCount = 8;
         public static string TokenName(int token) => token >= 0 && token < TokenNames.Length ? TokenNames[token] : "Token";
         /// <summary>Columns of the owned-property grid on each player card, in board order.</summary>
         static readonly string[] GridGroups = { "Brown", "LightBlue", "Pink", "Orange", "Red", "Yellow", "Green", "DarkBlue", "Railroad", "Utility" };
@@ -61,7 +62,10 @@ namespace Monopoly.Game
         const float DialogDim = 0.38f;
         int manageFor;
         Vector2 logScroll;
-        int propCursor;
+        /// <summary>The color set shown in the property manager (Q / E), and the lot within it (arrows or the tabs).</summary>
+        int setCursor, propCursor;
+        /// <summary>The player being asked "Are you sure?" about declaring bankruptcy, or -1.</summary>
+        int confirmBankrupt = -1;
         /// <summary>R / F pressed while managing properties: press the red / green button on the next GUI pass.</summary>
         bool redKey, greenKey;
         /// <summary>The deed whose purchase card is showing, and when it popped up (for the pop-in animation).</summary>
@@ -98,7 +102,8 @@ namespace Monopoly.Game
             if (view == null) return;
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && !showProperties && !showTrade && engine != null) TogglePause();
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && confirmBankrupt >= 0 && !showProperties) confirmBankrupt = -1;
+            else if (kb != null && kb.escapeKey.wasPressedThisFrame && !showProperties && !showTrade && engine != null) TogglePause();
             // Enter presses a dialog's first button, like the confirm button on a controller (the intro uses it itself).
             if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) && !introActive) confirmKey = true;
             UpdatePause();
@@ -122,14 +127,17 @@ namespace Monopoly.Game
             if (kb != null && kb.tabKey.wasPressedThisFrame && !view.Busy) view.ToggleOverview();
             if (kb != null && kb.lKey.wasPressedThisFrame) showLog = !showLog;
             if (!Buying) popDeed = -1;
-            if ((showProperties || Buying) && kb != null && !view.Busy)
+            if (showProperties && confirmBankrupt >= 0 && kb != null && kb.escapeKey.wasPressedThisFrame) confirmBankrupt = -1;
+            else if ((showProperties || Buying) && kb != null && !view.Busy && confirmBankrupt < 0)
             {
                 if (kb.rKey.wasPressedThisFrame) redKey = true;
                 if (kb.fKey.wasPressedThisFrame) greenKey = true;
                 if (showProperties)
                 {
-                    if (kb.qKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame) StepProperty(-1);
-                    if (kb.eKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) StepProperty(1);
+                    if (kb.qKey.wasPressedThisFrame) StepSet(-1);
+                    if (kb.eKey.wasPressedThisFrame) StepSet(1);
+                    if (kb.leftArrowKey.wasPressedThisFrame) StepInSet(-1);
+                    if (kb.rightArrowKey.wasPressedThisFrame) StepInSet(1);
                     if (kb.escapeKey.wasPressedThisFrame) CloseProperties();
                 }
             }
@@ -280,8 +288,12 @@ namespace Monopoly.Game
                 // While paused nothing under the pause menu is drawn as clickable.
                 if (!paused)
                 {
+                    if (confirmBankrupt >= 0)
+                    {
+                        if (idle) DrawBankruptConfirm();
+                    }
                     // The property panel stays up through the short build / mortgage animations (its buttons wait).
-                    if (showProperties && S.Phase != TurnPhase.GameOver) DrawManage();
+                    else if (showProperties && S.Phase != TurnPhase.GameOver) DrawManage();
                     else if (idle)
                     {
                         if (netProblem != null) DrawConnectionLost();
@@ -869,7 +881,46 @@ namespace Monopoly.Game
             {
                 case 0: Do(() => OpenProperties(pid)); break;
                 case 1: Do(() => OpenTrade(pid)); break;
-                case 2: Do(() => Act(pid, GameAction.Of(ActionType.DeclareBankruptcy))); break;
+                case 2: Do(() => confirmBankrupt = pid); break;
+            }
+        }
+
+        /// <summary>
+        /// "Are you sure?" before a player declares bankruptcy, which they may do at any time, even when they could
+        /// still pay. No is the first button, so Enter (or Esc) backs out.
+        /// </summary>
+        void DrawBankruptConfirm()
+        {
+            int pid = confirmBankrupt;
+            var p = S.Player(pid);
+            if (p.Bankrupt || S.Phase == TurnPhase.GameOver || !Mine(pid))
+            {
+                confirmBankrupt = -1;
+                return;
+            }
+            var debt = S.Debts.FirstOrDefault(d => d.Debtor == pid);
+            int creditor = debt != null && !debt.ToBank && debt.Payees.Count == 1 ? debt.Payees[0] : -1;
+            var r = DialogRect(560f, 340f);
+            DialogFrame(r, pid, "Declare Bankruptcy");
+            ShadowLabel(new Rect(r.x, r.y + 66f, r.width, 50f), "Are you sure?", Style(dialogTitle, 34, color: Gold));
+            string goesTo = creditor >= 0 ? S.Player(creditor).Name : "the Bank, which auctions your properties";
+            string body = $"{p.Name} is out of the game. Your cash, properties and jail-free cards go to {goesTo}. This can't be undone.";
+            if (debt != null && engine.MaxRaisable(pid) >= debt.Total)
+                body += $"\n\nYou could still raise {Money(engine.MaxRaisable(pid))} to pay the {Money(debt.Total)} you owe.";
+            else if (debt == null)
+                body += $"\n\nYou have {Money(p.Cash)} and don't owe anything right now.";
+            GUI.Label(new Rect(r.x + 34f, r.y + 124f, r.width - 68f, 150f), body, Style(label, align: TextAnchor.UpperCenter, wrap: true));
+            switch (StripButtons(r, "No, keep playing", "Yes, go bankrupt"))
+            {
+                case 0: Do(() => confirmBankrupt = -1); break;
+                case 1:
+                    Do(() =>
+                    {
+                        confirmBankrupt = -1;
+                        showProperties = showTrade = false;
+                        Act(pid, GameAction.Of(ActionType.DeclareBankruptcy));
+                    });
+                    break;
             }
         }
 
@@ -1014,7 +1065,7 @@ namespace Monopoly.Game
         void OpenProperties(int player)
         {
             manageFor = player;
-            propCursor = 0;
+            setCursor = propCursor = 0;
             showProperties = true;
             showTrade = false;
             FocusSelectedProperty();
@@ -1026,14 +1077,28 @@ namespace Monopoly.Game
             view.FocusTile(S.Player(S.CurrentPlayer).Position);
         }
 
-        List<DeedState> ManagedDeeds() => S.DeedsOwnedBy(manageFor).OrderBy(d => d.Index).ToList();
+        /// <summary>The managed player's properties grouped into color sets (railroads and utilities are sets too), in board order.</summary>
+        List<List<DeedState>> ManagedSets() =>
+            S.DeedsOwnedBy(manageFor).OrderBy(d => d.Index).GroupBy(d => data.Deed(d.Index).Group).Select(g => g.ToList()).ToList();
 
-        /// <summary>Steps through the managed player's properties, wrapping around, and moves the camera to the new one.</summary>
-        void StepProperty(int delta)
+        static int Wrap(int i, int count) => (i % count + count) % count;
+
+        /// <summary>Steps to the previous or next color set, wrapping around, and moves the camera to it.</summary>
+        void StepSet(int delta)
         {
-            int count = ManagedDeeds().Count;
+            int count = ManagedSets().Count;
             if (count == 0) return;
-            propCursor = ((propCursor + delta) % count + count) % count;
+            setCursor = Wrap(setCursor + delta, count);
+            propCursor = 0;
+            FocusSelectedProperty();
+        }
+
+        /// <summary>Steps between the lots of the color set on screen.</summary>
+        void StepInSet(int delta)
+        {
+            var sets = ManagedSets();
+            if (sets.Count == 0) return;
+            propCursor = Wrap(propCursor + delta, sets[Mathf.Clamp(setCursor, 0, sets.Count - 1)].Count);
             FocusSelectedProperty();
         }
 
@@ -1041,15 +1106,17 @@ namespace Monopoly.Game
         {
             var active = S.TurnOrder.Where(id => !S.Player(id).Bankrupt).ToList();
             int at = Mathf.Max(0, active.IndexOf(manageFor));
-            manageFor = active[((at + delta) % active.Count + active.Count) % active.Count];
-            propCursor = 0;
+            manageFor = active[Wrap(at + delta, active.Count)];
+            setCursor = propCursor = 0;
             FocusSelectedProperty();
         }
 
         void FocusSelectedProperty()
         {
-            var owned = ManagedDeeds();
-            if (owned.Count > 0) view.FocusTile(owned[Mathf.Clamp(propCursor, 0, owned.Count - 1)].Index);
+            var sets = ManagedSets();
+            if (sets.Count == 0) return;
+            var set = sets[Mathf.Clamp(setCursor, 0, sets.Count - 1)];
+            view.FocusTile(set[Mathf.Clamp(propCursor, 0, set.Count - 1)].Index);
         }
 
         void OpenTrade(int player)
@@ -1075,7 +1142,7 @@ namespace Monopoly.Game
             if (S.Player(manageFor).Bankrupt) manageFor = S.CurrentPlayer;
             var p = S.Player(manageFor);
             int pid = manageFor;
-            var owned = ManagedDeeds();
+            var sets = ManagedSets();
             var r = new Rect(W - 394f, 56f, 374f, 600f);
 
             Frame(r, 46f);
@@ -1087,24 +1154,43 @@ namespace Monopoly.Game
                 if (GUI.Button(new Rect(r.xMax - 38f, r.y + 8f, 30f, 30f), ">", button)) Do(() => StepPlayer(1));
             }
 
-            if (owned.Count == 0)
+            if (sets.Count == 0)
             {
                 GUI.Label(new Rect(r.x + 20f, r.y + 120f, r.width - 40f, 80f), $"{p.Name} has no properties yet.", Style(label, align: TextAnchor.MiddleCenter));
             }
             else
             {
-                propCursor = Mathf.Clamp(propCursor, 0, owned.Count - 1);
-                var d = owned[propCursor];
+                setCursor = Mathf.Clamp(setCursor, 0, sets.Count - 1);
+                var set = sets[setCursor];
+                propCursor = Mathf.Clamp(propCursor, 0, set.Count - 1);
+                var d = set[propCursor];
                 var deed = data.Deed(d.Index);
                 int index = d.Index;
                 DrawTipBanner(Hint(pid, index));
 
+                // Q / E step through the player's color sets; the tabs (or the arrow keys) pick a lot in the set.
                 var nav = new Rect(r.x + 12f, r.y + 52f, r.width - 24f, 30f);
-                if (GUI.Button(new Rect(nav.x, nav.y, 40f, nav.height), "Q <", button)) Do(() => StepProperty(-1));
-                if (GUI.Button(new Rect(nav.xMax - 40f, nav.y, 40f, nav.height), "> E", button)) Do(() => StepProperty(1));
-                GUI.Label(nav, $"{propCursor + 1} of {owned.Count}", centered);
+                if (GUI.Button(new Rect(nav.x, nav.y, 40f, nav.height), "Q <", button)) Do(() => StepSet(-1));
+                if (GUI.Button(new Rect(nav.xMax - 40f, nav.y, 40f, nav.height), "> E", button)) Do(() => StepSet(1));
+                string setName = deed.Kind == SpaceType.Railroad ? "Railroads" : deed.Kind == SpaceType.Utility ? "Utilities" : PrettyGroup(deed.Group) + " set";
+                GUI.Label(nav, $"{setName}  ({setCursor + 1} of {sets.Count})", centered);
 
-                DrawDeed(new Rect(r.x + 18f, r.y + 90f, r.width - 36f, 388f), index, d.Mortgaged, RentRow(d));
+                float gap = 6f, tabW = (r.width - 24f - gap * (set.Count - 1)) / set.Count;
+                for (int k = 0; k < set.Count; k++)
+                {
+                    var tab = new Rect(r.x + 12f + k * (tabW + gap), r.y + 88f, tabW, 28f);
+                    var tabDeed = data.Deed(set[k].Index);
+                    var c = DeedColor(tabDeed);
+                    bool selected = k == propCursor;
+                    Fill(tab, selected ? c : Color.Lerp(c, Color.black, 0.5f), 6f);
+                    if (selected) Outline(tab, Gold, 2f);
+                    var ink = selected && c.grayscale > 0.6f ? new Color(0.1f, 0.1f, 0.12f) : Color.white;
+                    GUI.Label(tab, tabDeed.Name.Replace(" Avenue", "").Replace(" Railroad", " RR"), Style(small, align: TextAnchor.MiddleCenter, color: ink));
+                    int pick = k;
+                    if (GUI.Button(tab, GUIContent.none, GUIStyle.none)) Do(() => { propCursor = pick; FocusSelectedProperty(); });
+                }
+
+                DrawDeed(new Rect(r.x + 18f, r.y + 122f, r.width - 36f, 358f), index, d.Mortgaged, RentRow(d));
                 string status = d.Mortgaged ? "Mortgaged" : d.Buildings == 5 ? "Hotel" : d.Buildings > 0 ? (d.Buildings == 1 ? "1 house" : d.Buildings + " houses") : "No buildings";
                 GUI.Label(new Rect(r.x + 12f, r.y + 484f, r.width - 24f, 22f), $"{status}  ·  Bank: {S.BankHouses} houses, {S.BankHotels} hotels", centered);
 
@@ -1115,7 +1201,9 @@ namespace Monopoly.Game
                 var right = new Rect(left.xMax + 8f, left.y, left.width, left.height);
                 if (d.Buildings > 0)
                 {
-                    if (ActionButton(left, ActionRed, "R", "+" + Money(engine.SellRefund(index)), d.Buildings == 5 ? "Sell hotel" : "Sell house",
+                    // A building put up this turn comes back at full price: an undo, not a sale.
+                    string what = d.Buildings == 5 ? "hotel" : "house";
+                    if (ActionButton(left, ActionRed, "R", "+" + Money(engine.SellRefund(index)), engine.IsUndo(index) ? "Undo " + what : "Sell " + what,
                             b => HouseIcon(b, Color.white, "-"), Mine(pid), red))
                         Do(() => Act(pid, GameAction.OnDeed(ActionType.SellBuilding, index)));
                 }
@@ -1136,7 +1224,11 @@ namespace Monopoly.Game
                     Do(() => Act(pid, GameAction.OnDeed(ActionType.Build, index)));
             }
 
-            if (GUI.Button(new Rect(r.center.x - 70f, r.yMax + 10f, 140f, 32f), "Close (Esc)", button)) Do(CloseProperties);
+            bool canQuit = Mine(pid) && !p.Bankrupt;
+            var close = canQuit ? new Rect(r.x + 12f, r.yMax + 10f, (r.width - 32f) / 2f, 32f) : new Rect(r.center.x - 70f, r.yMax + 10f, 140f, 32f);
+            if (GUI.Button(close, "Close (Esc)", button)) Do(CloseProperties);
+            if (canQuit && GUI.Button(new Rect(close.xMax + 8f, close.y, close.width, close.height), "Declare bankruptcy", button))
+                Do(() => confirmBankrupt = pid);
         }
 
         /// <summary>Which rent row of the deed applies right now, for the highlight.</summary>

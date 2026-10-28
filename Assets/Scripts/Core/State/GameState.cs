@@ -87,6 +87,13 @@ namespace Monopoly.Core
         public int DeedIndex;
     }
 
+    /// <summary>A house or hotel put up this turn: selling it back before the turn ends refunds its full price.</summary>
+    public sealed class BuiltThisTurn
+    {
+        public int DeedIndex;
+        public bool Hotel;
+    }
+
     public sealed class GameState
     {
         public List<PlayerState> Players = new List<PlayerState>();
@@ -124,6 +131,9 @@ namespace Monopoly.Core
         public int PendingJailMove = -1;
         /// <summary>The current player went bankrupt: end the turn once auctions and transfers finish.</summary>
         public bool EndTurnWhenClear;
+
+        /// <summary>Buildings put up since the turn started; selling one of these back is an undo at full price.</summary>
+        public List<BuiltThisTurn> BuiltThisTurn = new List<BuiltThisTurn>();
 
         public int Winner = -1;
         public List<GameEvent> Log = new List<GameEvent>();

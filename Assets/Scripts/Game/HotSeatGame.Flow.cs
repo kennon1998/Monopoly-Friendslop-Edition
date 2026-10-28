@@ -377,32 +377,80 @@ namespace Monopoly.Game
             return worth;
         }
 
+        /// <summary>
+        /// The winner screen: confetti over the board, the last player standing's piece large on a spinning burst of
+        /// gold rays with their name, then the final standings.
+        /// </summary>
         void DrawResults()
         {
             int winner = S.Winner;
+            float t = Time.unscaledTime;
+            DrawConfetti(t);
+
             var ranking = S.Players.Select(p => p.Id).OrderByDescending(id => id == winner ? 1 : 0).ThenByDescending(NetWorth).ToList();
-            var r = DialogRect(640f, 210f + ranking.Count * 58f);
-            DialogFrame(r, winner, "Game Over");
-            GUI.Label(new Rect(r.x, r.y + 58f, r.width, 50f), winner >= 0 ? S.Player(winner).Name + " wins!" : "Game over", big);
-            GUI.Label(new Rect(r.x, r.y + 106f, r.width, 22f), $"After {S.TurnNumber} turns", centered);
+            const float hero = 300f, rowStep = 52f;
+            var r = DialogRect(660f, hero + ranking.Count * rowStep + 70f);
+            DialogFrame(r, -1, winner >= 0 ? "WINNER!" : "Game Over", 54f, 32);
+
+            if (winner >= 0)
+            {
+                var center = new Vector2(r.center.x, r.y + 148f);
+                var saved = GUI.matrix;
+                for (int n = 0; n < 16; n++)
+                {
+                    GUI.matrix = saved;
+                    Rotate(t * 18f + n * (360f / 16f), center);
+                    Fill(new Rect(center.x, center.y - 7f, 130f, 14f), new Color(1f, 0.86f, 0.35f, n % 2 == 0 ? 0.32f : 0.16f), 7f);
+                }
+                GUI.matrix = saved;
+                Fill(new Rect(center.x - 78f, center.y - 78f, 156f, 156f), new Color(1f, 0.9f, 0.5f, 0.28f), 78f);
+                // The winning piece bobs and breathes in the middle of the burst.
+                float size = 176f * (1f + Mathf.Sin(t * 3f) * 0.03f);
+                var icon = new Rect(center.x - size / 2f, center.y - size / 2f + Mathf.Sin(t * 2.2f) * 6f, size, size);
+                TokenIcon(icon, winner);
+
+                var w = S.Player(winner);
+                ShadowLabel(new Rect(r.x, r.y + 222f, r.width, 50f), w.Name + " wins!", Style(big, 44));
+                GUI.Label(new Rect(r.x, r.y + 266f, r.width, 24f), $"The {TokenName(w.Token)} is the last one standing after {S.TurnNumber} turns", centered);
+            }
+            else GUI.Label(new Rect(r.x, r.y + 120f, r.width, 50f), "Game over", big);
 
             var medals = new[] { new Color(0.95f, 0.78f, 0.25f), new Color(0.78f, 0.80f, 0.84f), new Color(0.80f, 0.52f, 0.30f) };
             for (int n = 0; n < ranking.Count; n++)
             {
                 int id = ranking[n];
                 var p = S.Player(id);
-                var row = new Rect(r.x + 24f, r.y + 136f + n * 58f, r.width - 48f, 50f);
+                var row = new Rect(r.x + 24f, r.y + hero + n * rowStep, r.width - 48f, rowStep - 6f);
                 Fill(row, new Color(0f, 0f, 0f, 0.18f), 8f);
-                var badge = new Rect(row.x + 8f, row.y + 7f, 36f, 36f);
+                var badge = new Rect(row.x + 8f, row.y + 5f, 36f, 36f);
                 Fill(badge, n < medals.Length ? medals[n] : new Color(0.3f, 0.3f, 0.32f), 18f);
                 GUI.Label(badge, (n + 1).ToString(), Style(dialogTitle, 18, color: new Color(0.12f, 0.12f, 0.14f)));
-                TokenIcon(new Rect(row.x + 50f, row.y + 1f, 48f, 48f), id);
+                TokenIcon(new Rect(row.x + 50f, row.y - 1f, 48f, 48f), id);
                 GUI.Label(new Rect(row.x + 104f, row.y, 200f, row.height), p.Name, Style(bold, 20, TextAnchor.MiddleLeft));
                 string detail = p.Bankrupt ? "Bankrupt" : $"{S.DeedsOwnedBy(id).Count()} properties";
                 GUI.Label(new Rect(row.x + 300f, row.y, 130f, row.height), detail, Style(small, align: TextAnchor.MiddleLeft));
                 GUI.Label(new Rect(row.xMax - 160f, row.y, 150f, row.height), Money(NetWorth(id)), Style(money, 22, TextAnchor.MiddleRight, color: n == 0 ? Gold : Color.white));
             }
             if (StripButtons(r, "New Game") == 0) Do(EndGame);
+        }
+
+        /// <summary>Paper confetti tumbling down the whole screen; positions come from the time, so it keeps no state.</summary>
+        void DrawConfetti(float t)
+        {
+            var colors = new[] { Gold, new Color(0.90f, 0.22f, 0.20f), new Color(0.20f, 0.55f, 0.90f), new Color(0.25f, 0.75f, 0.35f), Color.white, new Color(0.95f, 0.50f, 0.80f) };
+            var saved = GUI.matrix;
+            for (int n = 0; n < 80; n++)
+            {
+                float a = Mathf.Repeat(Mathf.Sin(n * 12.9898f) * 43758.55f, 1f);
+                float b = Mathf.Repeat(Mathf.Sin(n * 78.233f) * 24634.63f, 1f);
+                float speed = 70f + 110f * b;
+                float y = Mathf.Repeat(t * speed + a * H * 1.7f, H + 40f) - 20f;
+                float x = a * W + Mathf.Sin(t * (1f + b) + n) * 28f;
+                GUI.matrix = saved;
+                Rotate(t * (120f + 240f * b) + n * 37f, new Vector2(x, y));
+                Fill(new Rect(x - 6f, y - 3.5f, 12f, 7f), colors[n % colors.Length]);
+            }
+            GUI.matrix = saved;
         }
     }
 }
