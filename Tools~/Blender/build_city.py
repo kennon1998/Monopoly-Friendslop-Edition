@@ -53,6 +53,7 @@ def export_all():
     export_specials()
     export_vehicles()
     export_colosseum()
+    export_landmarks()
     city_core.clear_scene()
 
 
@@ -66,3 +67,9 @@ def export_colosseum():
     import city_colosseum
     importlib.reload(city_colosseum)
     city_core.export("Colosseum", city_colosseum.build())
+
+
+def export_landmarks():
+    import city_landmarks
+    importlib.reload(city_landmarks)
+    city_core.export("Landmarks", city_landmarks.build())

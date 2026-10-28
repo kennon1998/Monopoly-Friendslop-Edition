@@ -409,6 +409,7 @@ namespace Monopoly.Game
                     shownPos[e.Player] = D.Rules.JailIndex;
                     yield return Hop(tokens[e.Player], Spot(e.Player, D.Rules.JailIndex, true), 0.7f, 1.4f);
                     Sfx.Play(Sfx.JailCage);
+                    city.SetJailOccupied(true);
                     yield return DropCage(e.Player);
                     yield return Wait(0.4f);
                     break;
@@ -781,6 +782,7 @@ namespace Monopoly.Game
                     cage.localScale = Vector3.one;
                 }
             }
+            city.SetJailOccupied(cages.Count > 0);
             RefreshDeeds(false);
         }
 
@@ -846,6 +848,7 @@ namespace Monopoly.Game
             // Removed only now, so a skip mid-lift lets SyncAll clean it up.
             cages.Remove(player);
             Destroy(cage.gameObject);
+            city.SetJailOccupied(cages.Count > 0);
         }
 
         void RefreshDeeds(bool animate)

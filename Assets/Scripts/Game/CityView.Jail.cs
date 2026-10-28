@@ -22,7 +22,9 @@ namespace Monopoly.Game
             var roofTile = kit.Lit(new Color(0.42f, 0.24f, 0.18f), 0f, 0.25f);
 
             // The cell over the orange In Jail square: corner posts, a top frame, a grid of bars across the top and
-            // vertical bars down every side.
+            // vertical bars down every side. It is its own mesh so it can drop down only while someone is in jail.
+            var towers = jail;
+            jail = new Batcher();
             var cell = BoardLayout.PxToWorld(383f, 4413f);
             const float half = 0.68f, height = 0.95f, bar = 0.016f;
             for (int c = 0; c < 4; c++)
@@ -51,6 +53,13 @@ namespace Monopoly.Game
             }
             // A JAIL plate on the frame's city-facing top beam.
             jail.Box(kit.Lit(new Color(0.95f, 0.65f, 0.12f), 0.2f, 0.5f), cell + new Vector3(half * 0.25f, height + 0.08f, half), new Vector3(0.5f, 0.12f, 0.02f));
+
+            jailCell = new GameObject("Jail Cell").transform;
+            jailCell.SetParent(root, false);
+            jail.Bake(jailCell, "Jail Cell", extraMeshes);
+            jailCell.localPosition = Vector3.up * CellLift;
+            jailCell.gameObject.SetActive(false);
+            jail = towers;
 
             // The main guard tower on the corner of the promenade, a smaller one at each end of the jail corner.
             float r = (PromenadeFrom + PromenadeTo) / 2f;
@@ -163,8 +172,40 @@ namespace Monopoly.Game
             return pivot;
         }
 
+        const float CellLift = 3f;
+        Transform jailCell;
+        bool jailOccupied;
+        float cellDrop, cellVelocity;
+
+        /// <summary>
+        /// The big barred cell over In Jail drops down (with a bounce) while anyone is in jail and lifts away when the
+        /// last prisoner leaves.
+        /// </summary>
+        public void SetJailOccupied(bool occupied) => jailOccupied = occupied;
+
+        void AnimateCell()
+        {
+            if (jailCell == null) return;
+            float target = jailOccupied ? 1f : 0f;
+            if (jailOccupied)
+            {
+                // Falls fast, overshoots a little into the ground and settles.
+                cellVelocity += (target - cellDrop) * 60f * Time.deltaTime - cellVelocity * 9f * Time.deltaTime;
+                cellDrop += cellVelocity * Time.deltaTime;
+            }
+            else
+            {
+                cellVelocity = 0f;
+                cellDrop = Mathf.MoveTowards(cellDrop, 0f, Time.deltaTime * 1.4f);
+            }
+            jailCell.gameObject.SetActive(cellDrop > 0.002f || jailOccupied);
+            cellDrop = Mathf.Clamp(cellDrop, 0f, 1.03f);
+            jailCell.localPosition = Vector3.up * (CellLift * (1f - cellDrop));
+        }
+
         void AnimateJail()
         {
+            AnimateCell();
             float t = Time.time;
             for (int n = searchlights.Count - 1; n >= 0; n--)
             {

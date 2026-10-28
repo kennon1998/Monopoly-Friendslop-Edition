@@ -51,6 +51,9 @@ namespace Monopoly.Game
             public int Segment;
             /// <summary>Where it is and which way it faces this frame (citizens read these; they have no transform).</summary>
             public Vector3 Position, Heading = Vector3.forward;
+            /// <summary>Above zero: runs to the end and back again (a shuttle train), pausing this long at each end.</summary>
+            public float ShuttlePause, Wait;
+            public int Direction = 1;
         }
         readonly List<Mover> movers = new List<Mover>();
         readonly List<(Transform t, float speed)> spinners = new List<(Transform, float)>();
@@ -251,7 +254,7 @@ namespace Monopoly.Game
             for (int i = 1; i < Cells - 1; i++)
             for (int j = 1; j < Cells - 1; j++)
             {
-                if ((i * 5 + j * 3) % 3 != 0 || (i == 4 && j == 4)) continue;
+                if ((i * 5 + j * 3) % 3 != 0 || (i == 4 && j == 4) || InGrandPark(i, j) || InMuseum(i, j)) continue;
                 var c = Cell(i, j);
                 var path = new[] { new Vector3(c.x - h, WalkTop, c.z - h), new Vector3(c.x - h, WalkTop, c.z + h), new Vector3(c.x + h, WalkTop, c.z + h), new Vector3(c.x + h, WalkTop, c.z - h) };
                 if ((i + j) % 2 == 0) System.Array.Reverse(path);
@@ -461,65 +464,190 @@ namespace Monopoly.Game
             spinners.Add((wheel, 7f));
         }
 
-        // ---- west: rail yard ----
+        // ---- west: the station square and its line ----
 
+        /// <summary>The station square west of the board (x0..x1 across, z -RailHalf..RailHalf).</summary>
+        const float RailX0 = -OuterWalkTo - 0.3f, RailX1 = -14f, RailHalf = 2.3f;
+        /// <summary>The main line's centerline, from the buffers in the square out over the river to the haze.</summary>
+        readonly List<Vector3> railLine = new List<Vector3>();
+
+        /// <summary>
+        /// A compact station square: paved, with a brick station hall (arched windows, slate roof, a clock gable),
+        /// a canopied platform, a siding with freight wagons and buffer stops. One main line leaves it to the north,
+        /// curves away across the grass and crosses the river on a girder bridge into the distance; a train runs out
+        /// along it and back.
+        /// </summary>
         void BuildRailYard()
         {
-            const float x0 = -OuterWalkTo - 0.3f, x1 = -14f, z = 9.05f;
-            worldGravel.WorldQuad(x1, x0, -z, z, LandY - 0.005f, 0.5f);
-            var rail = kit.Lit(new Color(0.5f, 0.48f, 0.46f), 0.7f, 0.5f);
-            var tie = kit.Lit(new Color(0.35f, 0.27f, 0.2f), 0f, 0.1f);
-            var tracks = new List<float>();
-            for (float x = x0 - 0.35f; x > x1 + 0.3f; x -= 0.55f) tracks.Add(x);
-            foreach (float x in tracks)
+            const float mainX = -11.05f, sidingX = -10.45f;
+            worldPave.WorldQuad(RailX1, RailX0, -RailHalf, RailHalf, LandY - 0.004f, PaveTile);
+            worldGrass.WorldQuad(-40f, RailX0, -9.05f, -RailHalf, LandY - 0.006f, LawnTile);
+            worldGrass.WorldQuad(-40f, RailX0, RailHalf, 9.05f, LandY - 0.006f, LawnTile);
+            worldGrass.WorldQuad(-40f, RailX1, -RailHalf, RailHalf, LandY - 0.006f, LawnTile);
+            // Low hedges round the square, open where the line leaves.
+            world.Box(hedgeMat, new Vector3((RailX0 + RailX1) / 2f, LandY + 0.04f, -RailHalf), new Vector3(RailX0 - RailX1, 0.08f, 0.08f));
+            world.Box(hedgeMat, new Vector3(RailX1, LandY + 0.04f, 0f), new Vector3(0.08f, 0.08f, RailHalf * 2f));
+            world.Box(hedgeMat, new Vector3((RailX1 + mainX - 0.35f) / 2f, LandY + 0.04f, RailHalf), new Vector3(mainX - 0.35f - RailX1, 0.08f, 0.08f));
+
+            // The main line: straight up the square, then curving north-west over the river and away.
+            var keys = new[]
             {
-                for (float t = -z; t < z; t += 0.09f)
-                    world.Box(tie, new Vector3(x, LandY + 0.002f, t), new Vector3(0.2f, 0.008f, 0.03f), castShadows: false);
-                foreach (float s in new[] { -0.06f, 0.06f })
-                    world.Box(rail, new Vector3(x + s, LandY + 0.01f, 0f), new Vector3(0.012f, 0.012f, 2f * z), castShadows: false);
-            }
-            // Parked wagons on most tracks.
-            for (int k = 1; k < tracks.Count; k++)
+                new Vector3(mainX, 0f, -RailHalf + 0.2f), new Vector3(mainX, 0f, 1.5f), new Vector3(mainX - 0.4f, 0f, 5.5f),
+                new Vector3(-13.5f, 0f, 9f), new Vector3(-17.5f, 0f, 11.6f), new Vector3(-21f, 0f, 14f),
+                new Vector3(-28f, 0f, 19f), new Vector3(-45f, 0f, 30f), new Vector3(-80f, 0f, 52f),
+            };
+            for (int k = 0; k < keys.Length - 1; k++)
             {
-                float t = -z + 0.6f + (float)scenery.NextDouble() * 2f;
-                int wagons = 3 + scenery.Next(6);
-                var mat = wagonMats[k % wagonMats.Length];
-                for (int n = 0; n < wagons && t < z - 0.6f; n++, t += 0.66f)
+                var p0 = keys[Mathf.Max(0, k - 1)];
+                var p1 = keys[k];
+                var p2 = keys[k + 1];
+                var p3 = keys[Mathf.Min(keys.Length - 1, k + 2)];
+                int steps = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 0.4f));
+                for (int s = 0; s < steps; s++)
                 {
-                    var p = new Vector3(tracks[k], LandY + 0.11f, t);
-                    world.Box(mat, p, new Vector3(0.2f, 0.17f, 0.6f));
-                    world.Box(roofDarkMat, p + Vector3.up * 0.09f, new Vector3(0.21f, 0.02f, 0.61f));
+                    float u = s / (float)steps;
+                    railLine.Add(0.5f * (2f * p1 + (p2 - p0) * u + (2f * p0 - 5f * p1 + 4f * p2 - p3) * u * u + (3f * p1 - p0 - 3f * p2 + p3) * u * u * u));
                 }
             }
-            // Overhead line gantries across the yard.
-            for (float t = -z + 1f; t < z; t += 3f)
+            railLine.Add(keys[keys.Length - 1]);
+            var ballast = new List<Vector3>();
+            foreach (var p in railLine) ballast.Add(new Vector3(p.x, LandY - 0.002f, p.z));
+            worldGravel.Strip(ballast, 0.3f);
+            Track(railLine, true);
+            Track(new List<Vector3> { new Vector3(sidingX, 0f, -RailHalf + 0.2f), new Vector3(sidingX, 0f, 1.2f), new Vector3(mainX + 0.1f, 0f, 2.6f) }, false);
+            worldGravel.WorldQuad(sidingX - 0.15f, sidingX + 0.15f, -RailHalf + 0.1f, 1.3f, LandY - 0.002f, 0.5f);
+            foreach (float x in new[] { mainX, sidingX })
+                Buffers(new Vector3(x, LandY, -RailHalf + 0.12f));
+
+            // Freight wagons on the siding.
+            for (int n = 0; n < 3; n++)
             {
-                foreach (float x in new[] { x0 - 0.05f, x1 + 0.05f })
-                    world.Box(darkGreenMat, new Vector3(x, LandY + 0.25f, t), new Vector3(0.04f, 0.5f, 0.04f));
-                world.Box(darkGreenMat, new Vector3((x0 + x1) / 2f, LandY + 0.5f, t), new Vector3(x0 - x1, 0.03f, 0.03f));
+                var p = new Vector3(sidingX, LandY + 0.1f, -RailHalf + 0.5f + n * 0.5f);
+                world.Box(wagonMats[n % wagonMats.Length], p, new Vector3(0.18f, 0.15f, 0.46f));
+                world.Box(roofDarkMat, p + Vector3.up * 0.085f, new Vector3(0.19f, 0.02f, 0.47f));
             }
-            // A passenger train running through on the first track, out into the haze and back.
+
+            // The platform and its canopy along the west side of the main line.
+            float px0 = mainX - 0.17f, px1 = mainX - 0.62f;
+            world.Box(copingMat, new Vector3((px0 + px1) / 2f, LandY + 0.03f, 0f), new Vector3(px0 - px1, 0.06f, 3.6f));
+            world.Box(kit.Lit(new Color(0.95f, 0.8f, 0.2f)), new Vector3(px0 - 0.02f, LandY + 0.061f, 0f), new Vector3(0.015f, 0.002f, 3.6f), castShadows: false);
+            var canopy = kit.Lit(new Color(0.2f, 0.42f, 0.32f), 0.3f, 0.4f);
+            for (float z = -1.5f; z <= 1.51f; z += 0.5f)
+                world.Cylinder(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.06f, z), 0.025f, 0.24f);
+            world.Box(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.31f, 0f), new Vector3(0.62f, 0.02f, 3.4f), Quaternion.Euler(0f, 0f, 6f));
+            for (int n = 0; n < 5; n++) Bench(new Vector3((px0 + px1) / 2f - 0.05f, LandY + 0.06f, -1.2f + n * 0.6f), Vector3.forward);
+
+            // The station hall: brick with arched windows, a slate roof and a clock gable facing the line.
+            float hx = mainX - 1.35f;
+            var hall = new Vector3(hx, LandY, 0f);
+            world.Box(brickWorldMat, hall + Vector3.up * 0.2f, new Vector3(0.9f, 0.4f, 2.6f));
+            world.Box(copingMat, hall + Vector3.up * 0.41f, new Vector3(0.96f, 0.025f, 2.66f));
+            var slate = kit.Lit(new Color(0.36f, 0.4f, 0.47f), 0f, 0.3f);
+            foreach (float s in new[] { -1f, 1f })
+                world.Box(slate, hall + new Vector3(s * 0.24f, 0.52f, 0f), new Vector3(0.56f, 0.025f, 2.7f), Quaternion.Euler(0f, 0f, -s * 25f));
+            world.Box(slate, hall + Vector3.up * 0.635f, new Vector3(0.04f, 0.03f, 2.7f));
+            var glass = kit.Lit(new Color(0.22f, 0.3f, 0.4f), 0.4f, 0.8f);
+            foreach (float s in new[] { -1f, 1f })
+                for (float z = -1.05f; z <= 1.06f; z += 0.35f)
+                {
+                    world.Box(glass, hall + new Vector3(s * 0.452f, 0.19f, z), new Vector3(0.006f, 0.17f, 0.14f), castShadows: false);
+                    world.Ball(glass, hall + new Vector3(s * 0.452f, 0.275f, z), new Vector3(0.006f, 0.14f, 0.14f), false);
+                    world.Box(copingMat, hall + new Vector3(s * 0.455f, 0.1f, z), new Vector3(0.01f, 0.012f, 0.17f), castShadows: false);
+                }
+            // The clock gable over the middle of the platform side.
+            var gable = hall + new Vector3(0.42f, 0f, 0f);
+            world.Box(brickWorldMat, gable + Vector3.up * 0.55f, new Vector3(0.12f, 0.3f, 0.5f));
+            world.Box(slate, gable + new Vector3(0f, 0.74f, -0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(30f, 0f, 0f));
+            world.Box(slate, gable + new Vector3(0f, 0.74f, 0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(-30f, 0f, 0f));
+            world.Add(BoxMesh, white, Matrix4x4.TRS(gable + new Vector3(0.065f, 0.56f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.22f, 0.006f, 0.22f)));
+            world.Box(BlackMat, gable + new Vector3(0.07f, 0.6f, 0f), new Vector3(0.004f, 0.08f, 0.012f), castShadows: false);
+            world.Box(BlackMat, gable + new Vector3(0.07f, 0.56f, 0.03f), new Vector3(0.004f, 0.012f, 0.06f), castShadows: false);
+
+            // The girder bridge where the line crosses the river.
+            for (int k = 1; k < railLine.Count; k++)
+            {
+                var a = railLine[k - 1];
+                var b = railLine[k];
+                float river = 13.5f + Mathf.Sin(a.x * 0.35f) * 1.2f + Mathf.Sin(a.x * 0.11f) * 0.8f;
+                if (Mathf.Abs(a.z - river) > 1.1f) continue;
+                var mid = (a + b) / 2f;
+                float yaw = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                float len = Vector3.Distance(a, b) + 0.02f;
+                world.Box(SteelMat, mid + Vector3.up * (LandY + 0.03f), new Vector3(0.36f, 0.04f, len), rot);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    world.Box(SteelMat, mid + rot * new Vector3(s * 0.19f, LandY + 0.12f, 0f), new Vector3(0.025f, 0.2f, len), rot);
+                    world.Box(SteelMat, mid + rot * new Vector3(s * 0.19f, LandY + 0.22f, 0f), new Vector3(0.04f, 0.025f, len), rot);
+                }
+                if (k % 2 == 0) world.Box(copingMat, mid + Vector3.up * (LandY - 0.05f), new Vector3(0.3f, 0.1f, 0.12f), rot);
+            }
+
+            // The train: a locomotive and four coaches, out along the line to the haze and back into the square.
             var train = new GameObject("Train").transform;
             train.SetParent(root, false);
             var coach = kit.Lit(new Color(0.85f, 0.85f, 0.88f), 0.3f, 0.5f);
             var stripe = kit.Lit(new Color(0.85f, 0.2f, 0.15f), 0.2f, 0.5f);
-            for (int n = 0; n < 6; n++)
+            kit.Box(train, stripe, new Vector3(0f, 0.11f, -0.25f), new Vector3(0.19f, 0.17f, 0.5f));
+            kit.Box(train, coach, new Vector3(0f, 0.13f, 0.02f), new Vector3(0.18f, 0.13f, 0.06f)).transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+            kit.Box(train, windowMat, new Vector3(0f, 0.16f, -0.02f), new Vector3(0.17f, 0.05f, 0.03f));
+            for (int n = 0; n < 4; n++)
             {
-                kit.Box(train, coach, new Vector3(0f, 0.11f, -n * 0.7f), new Vector3(0.2f, 0.17f, 0.66f));
-                kit.Box(train, stripe, new Vector3(0f, 0.09f, -n * 0.7f), new Vector3(0.205f, 0.03f, 0.66f));
-                kit.Box(train, windowMat, new Vector3(0f, 0.14f, -n * 0.7f), new Vector3(0.205f, 0.04f, 0.6f));
+                float z = -0.8f - n * 0.56f;
+                kit.Box(train, coach, new Vector3(0f, 0.11f, z), new Vector3(0.18f, 0.16f, 0.52f));
+                kit.Box(train, stripe, new Vector3(0f, 0.09f, z), new Vector3(0.185f, 0.025f, 0.52f));
+                kit.Box(train, windowMat, new Vector3(0f, 0.14f, z), new Vector3(0.185f, 0.04f, 0.46f));
             }
-            AddMover(train, new[] { new Vector3(tracks[0], LandY + 0.002f, -45f), new Vector3(tracks[0], LandY + 0.002f, 45f) }, 1.4f, 0.3f, false);
-            // Warehouses beyond the yard, sawtooth roofs facing north.
-            for (float t = -8f; t < 8f; t += 2.6f)
-            {
-                var p = new Vector3(-15.5f, LandY, t);
-                world.Box(brickWorldMat, p + Vector3.up * 0.3f, new Vector3(2.2f, 0.6f, 2.2f));
-                for (int n = 0; n < 4; n++)
-                    world.Box(roofDarkMat, p + new Vector3(0f, 0.68f, -0.82f + n * 0.55f), new Vector3(2.2f, 0.04f, 0.6f), Quaternion.Euler(-25f, 0f, 0f));
-            }
-            worldGrass.WorldQuad(-40f, x1, -z, z, LandY - 0.006f, LawnTile);
+            var line = new List<Vector3>();
+            int start = 0;
+            while (start < railLine.Count - 1 && railLine[start].z < 1.5f) start++;
+            for (int k = start; k < railLine.Count; k++) line.Add(railLine[k] + Vector3.up * (railLine[k].z > 9.5f && Mathf.Abs(railLine[k].z - (13.5f + Mathf.Sin(railLine[k].x * 0.35f) * 1.2f + Mathf.Sin(railLine[k].x * 0.11f) * 0.8f)) < 1.1f ? LandY + 0.05f : LandY + 0.002f));
+            var mover = AddMover(train, line.ToArray(), 1.1f, 0f, false);
+            mover.ShuttlePause = 3f;
         }
+
+        /// <summary>Rails on sleepers along a polyline (or only the curve between its points for the siding's points).</summary>
+        void Track(List<Vector3> pts, bool main)
+        {
+            var rail = kit.Lit(new Color(0.5f, 0.48f, 0.46f), 0.7f, 0.5f);
+            var tie = kit.Lit(new Color(0.35f, 0.27f, 0.2f), 0f, 0.1f);
+            for (int k = 1; k < pts.Count; k++)
+            {
+                var a = pts[k - 1];
+                var b = pts[k];
+                var dir = b - a;
+                float len = dir.magnitude;
+                if (len < 1e-4f) continue;
+                var rot = Quaternion.LookRotation(dir / len);
+                var mid = (a + b) / 2f;
+                foreach (float s in new[] { -0.06f, 0.06f })
+                    world.Box(rail, mid + rot * new Vector3(s, 0f, 0f) + Vector3.up * (LandY + 0.012f), new Vector3(0.012f, 0.012f, len + 0.01f), rot, false);
+                for (float t = 0f; t < len; t += 0.09f)
+                    world.Box(tie, a + dir * (t / len) + Vector3.up * (LandY + 0.003f), new Vector3(0.2f, 0.008f, 0.03f), rot, false);
+            }
+        }
+
+        void Buffers(Vector3 p)
+        {
+            var red = kit.Lit(new Color(0.8f, 0.15f, 0.12f), 0.2f, 0.5f);
+            world.Box(red, p + new Vector3(0f, 0.07f, 0f), new Vector3(0.24f, 0.08f, 0.06f));
+            foreach (float s in new[] { -0.07f, 0.07f })
+                world.Cylinder(SteelMat, p + new Vector3(s, 0f, 0.02f), 0.04f, 0.07f);
+        }
+
+        /// <summary>Is a point on the main line's way (kept clear of park trees)?</summary>
+        bool NearRail(Vector3 p)
+        {
+            for (int k = 0; k < railLine.Count; k += 2)
+            {
+                float dx = p.x - railLine[k].x, dz = p.z - railLine[k].z;
+                if (dx * dx + dz * dz < 0.7f * 0.7f) return true;
+            }
+            return false;
+        }
+
+        Material SteelMat => kit.Lit(new Color(0.3f, 0.32f, 0.36f), 0.6f, 0.45f);
+        Material BlackMat => kit.Lit(new Color(0.08f, 0.08f, 0.09f), 0.2f, 0.4f);
 
         // ---- north: riverside park ----
 
@@ -687,8 +815,9 @@ namespace Monopoly.Game
         /// The colosseum's ground (<see cref="Arena"/>) and its avenue from the promenade: kept clear of park trees.
         /// Callers still draw their random numbers first, so the rest of the scenery stays where it was.
         /// </summary>
-        static bool ArenaClearing(Vector3 p)
+        bool ArenaClearing(Vector3 p)
         {
+            if (NearRail(p)) return true;
             var d = p - Arena.Center;
             d.y = 0f;
             return d.magnitude < 5.4f || (Mathf.Abs(p.x) < 1.4f && p.z > OuterWalkTo && p.z < Arena.Center.z);
@@ -794,8 +923,25 @@ namespace Monopoly.Game
             {
                 var m = movers[n];
                 float total = m.Total;
-                m.Distance += m.Speed * dt;
-                if (m.Distance > total) m.Distance = m.Loop ? m.Distance % total : 0f;
+                if (m.ShuttlePause > 0f)
+                {
+                    if (m.Wait > 0f) m.Wait -= dt;
+                    else
+                    {
+                        m.Distance += m.Direction * m.Speed * dt;
+                        if (m.Distance >= total || m.Distance <= 0f)
+                        {
+                            m.Distance = Mathf.Clamp(m.Distance, 0f, total);
+                            m.Direction = -m.Direction;
+                            m.Wait = m.ShuttlePause;
+                        }
+                    }
+                }
+                else
+                {
+                    m.Distance += m.Speed * dt;
+                    if (m.Distance > total) m.Distance = m.Loop ? m.Distance % total : 0f;
+                }
                 int seg = m.Segment = PathSegment(m.Cumulative, m.Last, m.Distance, m.Segment);
                 var from = m.Path[seg];
                 var to = m.Path[(seg + 1) % m.Path.Length];

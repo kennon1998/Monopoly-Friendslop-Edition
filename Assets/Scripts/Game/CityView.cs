@@ -181,11 +181,17 @@ namespace Monopoly.Game
                 bool landmark = i == 4 && j == 4;
                 if (landmark) { LandmarkGround(center, pad); roofs[i, j] = Landmark(center, pad); continue; }
                 if ((i == 2 && j == 6) || (i == 6 && j == 2)) { FountainGround(center, pad); FountainPark(center, pad); continue; }
+                bool claimed = InGrandPark(i, j) || InMuseum(i, j);
                 if (rng.NextDouble() < 0.12)
                 {
                     // The seeded sequence still draws the three trees this cell used to get, so the layout stays put.
                     for (int n = 0; n < 9; n++) rng.NextDouble();
-                    parks.Add((i, j));
+                    if (!claimed) parks.Add((i, j));
+                    continue;
+                }
+                if (claimed)
+                {
+                    SkipTower();
                     continue;
                 }
                 BlockGround(i, j, center, pad, true);
@@ -200,6 +206,8 @@ namespace Monopoly.Game
                 roofs[i, j] = Tower(center, pad * Range(0.62f, 0.8f), height, Pick(Palette), height > 1.9f, skin);
             }
             BuildParks(parks, pad);
+            GrandPark(pad);
+            Museum(pad);
         }
 
         // ---- property lots ----

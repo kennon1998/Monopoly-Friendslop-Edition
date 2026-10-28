@@ -2,6 +2,28 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Jail cell on demand, the Grand Park, a dinosaur museum, a new station square
+
+### Added
+- **The Grand Park** fills the whole top row of downtown (seven cells and the quiet cross streets between them):
+  - A long canal down the middle, lined with fountain jets and benches.
+  - A fountain plaza on the landmark's axis, and avenues of trees down both sides.
+  - A lily pond with an island gazebo at the west end, and flower parterres round a bandstand at the east end.
+  - People strolling the walks.
+- **A natural history museum** replaces two look-alike towers by the west dice street (Blender, `Resources/Art/CityModels/Landmarks.fbx` from `Tools~/Blender/city_landmarks.py`):
+  - A limestone hall with arched windows, pilasters and a balustrade, and end pavilions hung with red and blue banners.
+  - A six-column portico with a pediment over broad steps, and a ribbed copper dome with a lantern.
+  - A T. rex skeleton roars on its plinth on the forecourt, with visitors gathered round.
+- Explore City has Station, Museum and Grand Park viewpoints.
+
+### Changed
+- **The jail's big barred cell only comes down while someone is in jail.** It drops onto the In Jail square with a bounce and lifts away when the last prisoner leaves.
+- **The rail yard is now one cohesive station square:**
+  - A paved square edged with hedges, with a brick station hall (arched windows, slate roof, clock gable), a canopied platform with benches, and a siding with freight wagons and buffer stops.
+  - A single main line leaves it, curves away across the grass and crosses the river on a girder bridge into the distance.
+  - The train runs out along it, pauses, and comes back into the platform.
+- The other towers keep their models: the park and museum cells still use up their seeded tower slots.
+
 ## 2026-10-28: The Community Chest chest and the Chance palace, rebuilt
 
 ### Changed
