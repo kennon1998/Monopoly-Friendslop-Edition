@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: App icon
+
+### Added
+- **The game has its own icon:** Mr. Monopoly with the MONOPOLY / FRIENDSLOP EDITION logo (`Assets/Art/Icon/AppIcon.png`). It shows on the Windows exe, the taskbar and desktop shortcuts. `Editor/AppIconSetup.cs` sets it as the default icon through PlayerSettings when the editor loads.
+
 ## 2026-10-28: Watch your purchase get built
 
 ### Changed
