@@ -2,6 +2,19 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Every building wall and roof textured
+
+### Added
+- **Each property building has its own wall and roof.** Walls have windows built in: red brick (Baltic row houses, Virginia manor, Tennessee music hall, North Carolina mill), white clapboard with shutters (Connecticut, the Atlantic keeper's cottage, Ventnor), stucco (Mediterranean diner, Oriental pagoda, St. Charles, Pacific motel, Boardwalk casino), cut stone (States capitol, St. James church, New York Art Deco tower, Pennsylvania), planks (Vermont barn, Kentucky stable) and corrugated metal (Indiana garage). Roofs: slate (Connecticut, Virginia, St. James), standing-seam metal (Vermont barn, Marvin Gardens greenhouse, the mill's sawtooth roof, the capitol dome), shingles (Kentucky, Atlantic), cedar shakes (Ventnor), green glazed tiles (Oriental pagoda), and tar and gravel on every flat roof.
+- **Pitched roofs are real roof planes** with overhanging eaves over a gable in the wall color, instead of a solid block.
+- **Skyscrapers** share the glass facades: the new `skyscraper_a` (ambientCG Facade005 glass panels) and `glass_office` (Facade006), on the downtown towers, the center landmark, the Illinois towers and the Park Place tower. Marvin Gardens' greenhouse is office glass.
+- **New photo texture** `brick_red` (ambientCG Bricks086) for plain brick: chimneys, the mill smokestack, the station clock tower. Both new photos are downscaled to 1024 px.
+- **Generated textures** (`BuildingSkins`): wall bays (brick, clapboard, stucco, stone, planks, corrugated metal) and roof coverings (gravel, shingles, clay tiles, slate, standing seam, shakes), tinted per building.
+
+### Changed
+- **No more windows on rooftops.** Every block has a flat roof cap, and tower setbacks and tops are gravel. Shorter downtown blocks rotate office glass, tiled cladding and brick. Stations are brick with windows under a slate roof; the power plant is corrugated metal with a ribbon window.
+- Owned, unowned (faded) and mortgaged (gray) buildings still tint the same way.
+
 ## 2026-10-28: City textures, real pieces, winner screen, bankruptcy anytime, undo a house
 
 ### Added
