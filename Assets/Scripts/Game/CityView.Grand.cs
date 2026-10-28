@@ -177,7 +177,8 @@ namespace Monopoly.Game
             // The building: front (local -Z) toward the street, -X.
             var holder = new GameObject("Museum").transform;
             holder.SetParent(root, false);
-            holder.SetPositionAndRotation(new Vector3(center.x + 0.17f, WalkTop, center.z), Quaternion.LookRotation(Vector3.right));
+            holder.SetPositionAndRotation(new Vector3(center.x + 0.22f, WalkTop, center.z), Quaternion.LookRotation(Vector3.right));
+            holder.localScale = Vector3.one * 0.9f;
             if (library.Spawn("Landmarks", "Museum", holder) == null)
             {
                 kit.Box(holder, kit.Lit(new Color(0.9f, 0.86f, 0.78f)), new Vector3(0f, 0.25f, 0f), new Vector3(1.8f, 0.5f, 0.5f));
@@ -188,8 +189,8 @@ namespace Monopoly.Game
             // The T. rex on the south half of the forecourt, clear of the steps, striding off down the street.
             var rex = new GameObject("T. rex").transform;
             rex.SetParent(root, false);
-            rex.SetPositionAndRotation(new Vector3(fx0 + 0.11f, WalkTop + 0.001f, center.z - 0.52f), Quaternion.LookRotation(new Vector3(-0.15f, 0f, -1f)));
-            rex.localScale = Vector3.one * 1.2f;
+            rex.SetPositionAndRotation(new Vector3(fx0 + 0.11f, WalkTop + 0.001f, center.z - 0.45f), Quaternion.LookRotation(Vector3.back));
+            rex.localScale = Vector3.one * 0.9f;
             library.Spawn("Landmarks", "TRex", rex);
             // Visitors gathered round it.
             for (int n = 0; n < 7; n++)

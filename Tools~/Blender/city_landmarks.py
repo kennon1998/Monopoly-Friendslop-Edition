@@ -13,8 +13,9 @@ from city_parts import C, P, WIN, E, GOLD, WHITE, BLACK, DARK, COPPER, GLASS, pe
 LIMESTONE = WIN("stone", (0.93, 0.89, 0.8))
 TRIM = C((0.96, 0.94, 0.88), 0.0, 0.3)
 PLAIN = P("stone", (0.9, 0.86, 0.78))
-BONE = C((0.9, 0.85, 0.72), 0.0, 0.35)
-BONE_DARK = C((0.74, 0.68, 0.55), 0.0, 0.3)
+BONE = C((0.62, 0.46, 0.3), 0.0, 0.3)
+BONE_DARK = C((0.44, 0.31, 0.2), 0.0, 0.25)
+TOOTH = C((0.86, 0.78, 0.6), 0.0, 0.5)
 
 
 def museum():
@@ -114,79 +115,186 @@ def bone(b, a, c, r0, r1=None, segs=8):
     b.ball(tuple(c), ((r1 or r0) * 2.2,) * 3, BONE, segs=8, rings=6)
 
 
+def spine_curve(z):
+    """Height of the spine at z, mounted like a modern museum T. rex: head high on an S-curved neck, the back
+    level, the long tail held straight out behind and sloping gently to its tip."""
+    keys = [(-0.26, 0.315), (-0.22, 0.3), (-0.17, 0.265), (-0.1, 0.258), (0.0, 0.266), (0.06, 0.272),
+            (0.16, 0.262), (0.3, 0.242), (0.45, 0.218), (0.58, 0.198)]
+    for (z0, y0), (z1, y1) in zip(keys, keys[1:]):
+        if z <= z1:
+            t = (z - z0) / (z1 - z0)
+            t = t * t * (3 - 2 * t)
+            return y0 + (y1 - y0) * t
+    return keys[-1][1]
+
+
 def trex():
+    """
+    A T. rex skeleton in the modern mount (like the real 'Gus' or 'Sue'): body level, the tail straight out
+    behind, the head up on an S-curved neck, in fossil-brown bone on black steel posts over a black platform.
+    About 0.84 long and 0.32 tall, facing -Z.
+    """
     b = Builder()
-    S = 1.0
+    steel = C((0.08, 0.08, 0.09), 0.6, 0.45)
     b.chunk("Plinth")
-    b.box((0, 0.012, 0.02), (0.2, 0.024, 0.5), PLAIN, bevel=0.004)
-    b.box((0, 0.025, 0.02), (0.21, 0.004, 0.51), TRIM)
-    b.box((0.101, 0.012, 0.0), (0.004, 0.012, 0.09), GOLD)
+    b.box((0, 0.012, 0.13), (0.24, 0.024, 0.82), C((0.1, 0.1, 0.11), 0.2, 0.4), bevel=0.004)
+    b.box((0, 0.025, 0.13), (0.25, 0.004, 0.83), steel)
+    b.box((0.121, 0.013, -0.15), (0.004, 0.014, 0.1), GOLD)
     b.chunk("Skeleton")
-    # The spine: a curve from the skull (front, -Z) over the hips and down the tail, as a chain of vertebrae.
+    # The vertebral column, neck to tail tip: each vertebra a body with a spine on top (tall over the back and
+    # hips, shrinking down the tail) and, under the tail, the chevron bones hanging down.
     pts = []
-    for k in range(34):
-        t = k / 33
-        z = -0.17 + t * 0.5
-        y = 0.25 - 0.045 * math.sin(t * math.pi * 0.9) + 0.06 * math.exp(-((t - 0.25) / 0.13) ** 2) - 0.12 * max(0.0, t - 0.55) ** 1.4
-        pts.append((0.0, y, z))
-    for k in range(len(pts) - 1):
-        r = 0.009 * (1 - 0.65 * (k / len(pts)))
-        b.ball(pts[k], (r * 2.4, r * 2.0, r * 2.0), BONE, segs=8, rings=6)
-        if 6 <= k <= 22:
-            # Spines on top of the back vertebrae.
-            b.box((0, pts[k][1] + r * 1.8, pts[k][2]), (0.004, r * 2.5, 0.006), BONE_DARK)
-    for k in range(len(pts) - 1):
-        bone(b, pts[k], pts[k + 1], 0.004 * (1 - 0.6 * k / len(pts)))
-    # Ribs hanging from the back, curving round to the belly.
-    for k in range(7, 16):
-        z = pts[k][2]
-        y = pts[k][1]
-        size = 0.055 * math.sin((k - 6) / 10 * math.pi)
+    n = 44
+    for k in range(n):
+        z = -0.26 + k * 0.84 / (n - 1)
+        pts.append((0.0, spine_curve(z), z))
+    for k, p in enumerate(pts):
+        t = k / (n - 1)
+        r = 0.011 * (1.0 - 0.75 * max(0.0, t - 0.3) / 0.7) if t > 0.06 else 0.009
+        b.ball(p, (r * 1.8, r * 2.0, r * 1.7), BONE, segs=8, rings=6)
+        if k > 0:
+            bone(b, pts[k - 1], p, r * 0.5)
+        spine = 0.026 * (1 - abs(t - 0.32) / 0.32) if t < 0.64 else 0.012 * (1 - t) / 0.36
+        if spine > 0.004:
+            b.box((0, p[1] + r + spine / 2, p[2]), (0.004, spine, 0.008), BONE_DARK, r=rot(-12, 0, 0))
+        if t > 0.42 and k % 1 == 0:
+            ch = 0.022 * (1 - t) / 0.58
+            b.box((0, p[1] - r - ch / 2, p[2] + 0.002), (0.004, ch, 0.006), BONE_DARK, r=rot(20, 0, 0))
+
+    # The rib cage: deep, hanging well below the back, widest over the belly; then the belly ribs (gastralia)
+    # fanning across underneath.
+    for k in range(6, 18):
+        p = pts[k]
+        t = (k - 6) / 11
+        depth = 0.1 * math.sin(min(1.0, t * 1.15 + 0.12) * math.pi) + 0.02
+        width = 0.042 * math.sin(min(1.0, t * 1.1 + 0.15) * math.pi) + 0.012
         for sx in (-1, 1):
-            prev = None
-            for s in range(6):
-                a = math.pi * s / 5
-                p = (sx * math.sin(a) * size * 0.75, y - (1 - math.cos(a)) * size, z + s * 0.002)
-                if prev:
-                    bone(b, prev, p, 0.0025)
-                prev = p
-    # The skull, jaws and teeth.
+            prev = (sx * 0.008, p[1] - 0.004, p[2])
+            for s in range(1, 7):
+                a = math.pi * s / 7
+                q = (sx * math.sin(a) * width, p[1] - (1 - math.cos(a)) / 2 * depth, p[2] + s * 0.004)
+                bone(b, prev, q, 0.0022)
+                prev = q
+    belly = [spine_curve(z) for z in (-0.12, 0.0)]
+    for k in range(12):
+        z = -0.13 + k * 0.012
+        y = spine_curve(z) - 0.095 - 0.012 * math.sin(k / 11 * math.pi)
+        for sx in (-1, 1):
+            bone(b, (0.0, y - 0.004, z), (sx * 0.035, y + 0.012, z + 0.01), 0.0016)
+
+    # The pelvis: the long hip blade (ilium) over the legs, the pubis reaching down and forward to its big
+    # 'boot', and the ischium angling down behind.
+    hip_z = 0.04
+    hip_y = spine_curve(hip_z)
+    for sx in (-1, 1):
+        b.box((sx * 0.016, hip_y - 0.008, hip_z), (0.006, 0.045, 0.13), BONE, bevel=0.004)
+        bone(b, (sx * 0.014, hip_y - 0.03, hip_z - 0.01), (sx * 0.01, hip_y - 0.14, hip_z - 0.045), 0.006, 0.005)
+        bone(b, (sx * 0.014, hip_y - 0.03, hip_z + 0.02), (sx * 0.008, hip_y - 0.1, hip_z + 0.07), 0.005, 0.003)
+    b.box((0, hip_y - 0.148, hip_z - 0.05), (0.03, 0.016, 0.06), BONE, bevel=0.005)
+
+    # The skull: a tapering cranium and snout, taller than wide, with its openings (eye socket, the big antorbital
+    # window, the temporal hole behind the eye, nostrils) dark, brow horns, cheek flares, a knobbly nasal ridge,
+    # and rows of curved teeth; the lower jaw hangs open on its hinge in a roar.
     hz, hy = pts[0][2], pts[0][1]
     b.chunk("Skull")
-    b.box((0, hy + 0.012, hz - 0.045), (0.05, 0.048, 0.09), BONE, bevel=0.008)
-    b.box((0, hy + 0.016, hz - 0.1), (0.038, 0.03, 0.04), BONE, bevel=0.006)
+    # Built at the old size, then scaled up about the neck joint: a real T. rex skull is huge.
+    from mathutils import Matrix
+    body_offset = b.offset
+    pivot = Matrix.Translation((0, hy, hz))
+    b.offset = b.offset @ pivot @ Matrix.Scale(1.35, 4) @ pivot.inverted()
+    HOLE = C((0.16, 0.13, 0.1), 0.0, 0.1)
+    b.tube([(hz + 0.008, 0.016, hy + 0.022), (hz - 0.012, 0.021, hy + 0.02), (hz - 0.04, 0.019, hy + 0.019),
+            (hz - 0.075, 0.0145, hy + 0.016), (hz - 0.105, 0.011, hy + 0.013), (hz - 0.122, 0.006, hy + 0.011)],
+           BONE, segs=18, sy=1.3)
+    # Back of the skull: the crest over the neck and the flared squamosal corners.
+    b.ball((0, hy + 0.036, hz + 0.0), (0.024, 0.01, 0.018), BONE, segs=12, rings=8)
     for sx in (-1, 1):
-        b.ball((sx * 0.02, hy + 0.018, hz - 0.03), (0.006, 0.014, 0.016), BLACK, segs=8, rings=6)
-        b.ball((sx * 0.018, hy + 0.02, hz - 0.055), (0.004, 0.01, 0.012), BLACK, segs=6, rings=4)
-    jaw = rot(18, 0, 0)
-    b.box((0, hy - 0.02, hz - 0.055), (0.042, 0.014, 0.1), BONE, bevel=0.004, r=jaw)
-    for k in range(6):
+        b.ball((sx * 0.018, hy + 0.024, hz + 0.003), (0.01, 0.016, 0.013), BONE, segs=10, rings=8)
+        # Cheek (jugal) flares under the eye.
+        b.ball((sx * 0.019, hy + 0.006, hz - 0.016), (0.006, 0.009, 0.026), BONE, segs=10, rings=8)
+        # Brow horn (postorbital boss) over the eye, and a little lacrimal horn in front of it.
+        b.ball((sx * 0.014, hy + 0.04, hz - 0.024), (0.007, 0.006, 0.01), BONE_DARK, segs=10, rings=6)
+        b.ball((sx * 0.012, hy + 0.037, hz - 0.042), (0.005, 0.004, 0.007), BONE_DARK, segs=8, rings=6)
+        # The openings, set into the side of the skull.
+        b.ball((sx * 0.0195, hy + 0.027, hz - 0.027), (0.006, 0.019, 0.012), HOLE, segs=10, rings=8, r=rot(-15, 0, 0))   # eye socket
+        b.ball((sx * 0.0172, hy + 0.017, hz - 0.062), (0.006, 0.017, 0.03), HOLE, segs=12, rings=8, r=rot(8, 0, 0))     # antorbital window
+        b.ball((sx * 0.021, hy + 0.017, hz - 0.002), (0.006, 0.015, 0.011), HOLE, segs=10, rings=8)                     # temporal hole
+        b.ball((sx * 0.007, hy + 0.017, hz - 0.112), (0.005, 0.006, 0.01), HOLE, segs=8, rings=6)                       # nostril
+        # A ridge of bone between the windows (the struts that frame them).
+        b.box((sx * 0.018, hy + 0.021, hz - 0.042), (0.004, 0.026, 0.006), BONE, r=rot(10, 0, 0))
+    # Knobbly nasal ridge down the top of the snout.
+    for k in range(8):
+        z = hz - 0.045 - k * 0.0095
+        b.ball((0, hy + 0.031 - k * 0.0026, z), (0.008 - k * 0.0004, 0.0035, 0.008), BONE_DARK if k % 2 else BONE, segs=8, rings=6)
+
+    # Upper teeth: curved cones along the jaw line, biggest under the eye, smaller toward the tip and the back.
+    def tooth(x, y, z, length, down):
+        rake = 12 if down else -12
+        b.cyl((x, y, z), length * 0.42, length, TOOTH, segs=6, dia_top=length * 0.06, r=rot((180 + rake) if down else rake, 0, 0))
+    for k in range(10):
+        z = hz - 0.006 - k * 0.0115
+        size = 0.009 + 0.006 * math.sin(min(1.0, (k + 1) / 9) * math.pi)
         for sx in (-1, 1):
-            b.cyl((sx * 0.016, hy - 0.01, hz - 0.03 - k * 0.013), 0.005, 0.007, WHITE, segs=5, dia_top=0.001, r=rot(180, 0, 0))
-    # Legs: thigh, shin, foot and three toes each, mid-stride; and the famous tiny arms.
-    b.chunk("Legs")
-    hip_z, hip_y = pts[13][2], pts[13][1]
-    b.box((0, hip_y - 0.015, hip_z), (0.04, 0.03, 0.06), BONE, bevel=0.005)
-    for sx, phase in ((1, 1.0), (-1, -1.0)):
-        hip = (sx * 0.024, hip_y - 0.02, hip_z)
-        knee = (sx * 0.032, hip_y - 0.1, hip_z - 0.02 + phase * 0.04)
-        ankle = (sx * 0.028, 0.065, knee[2] + 0.04 - phase * 0.02)
-        foot = (sx * 0.028, 0.03, ankle[2] - 0.02)
-        bone(b, hip, knee, 0.01, 0.007)
-        bone(b, knee, ankle, 0.006, 0.004)
-        bone(b, ankle, foot, 0.004, 0.0035)
-        for t in (-1, 0, 1):
-            tip = (foot[0] + t * 0.012, 0.028, foot[2] - 0.025)
-            bone(b, foot, tip, 0.0028, 0.002)
-            b.cyl(tip, 0.004, 0.006, BONE_DARK, segs=5, dia_top=0.0005, r=rot(-90, 0, 0))
-    arm_z = pts[8][2]
+            w = 0.017 - k * 0.0009
+            tooth(sx * w, hy - 0.003, z, size, True)
+    # Premaxillary teeth across the very front.
+    for sx in (-0.004, 0.004):
+        tooth(sx, hy - 0.002, hz - 0.121, 0.009, True)
+
+    # The lower jaw, hinged at the back of the skull and swung open: two halves (deep at the back, slim at the chin)
+    # meeting at the front, each with a dark window and a row of teeth pointing up.
+    prev = b.push((0, hy - 0.004, hz + 0.004), 0)
+    b.offset = b.offset @ rot(-24, 0, 0)
     for sx in (-1, 1):
-        sh = (sx * 0.02, pts[8][1] - 0.035, arm_z)
-        el = (sx * 0.026, sh[1] - 0.018, arm_z - 0.012)
-        bone(b, sh, el, 0.003)
-        bone(b, el, (sx * 0.024, el[1] - 0.004, el[2] - 0.014), 0.0022)
-    # A support post under the belly, as in a museum mount.
-    b.cyl((0, 0.025, hip_z - 0.06), 0.006, hip_y - 0.09, C((0.25, 0.25, 0.28), 0.6, 0.5), segs=6)
+        half = b.push((sx * 0.0135, 0, 0), sx * 4.5)
+        b.tube([(0.002, 0.005, 0.001), (-0.03, 0.0062, -0.002), (-0.07, 0.0052, -0.003), (-0.112, 0.0038, -0.003), (-0.122, 0.002, -0.002)],
+               BONE, segs=10, sy=1.9)
+        b.ball((sx * 0.0045, 0.0, -0.02), (0.003, 0.009, 0.016), HOLE, segs=8, rings=6)
+        for k in range(9):
+            size = 0.008 + 0.005 * math.sin(min(1.0, (k + 1) / 8) * math.pi)
+            tooth(0, 0.008, -0.02 - k * 0.0108, size, False)
+        b.pop(half)
+    b.box((0, -0.003, -0.122), (0.012, 0.009, 0.008), BONE, bevel=0.002)
+    b.pop(prev)
+    b.offset = body_offset
+    # Legs: a massive thigh down and forward, the shin back, the long foot bones forward to three clawed toes,
+    # one leg striding ahead of the other. And the famous tiny two-fingered arms under the chest.
+    b.chunk("Legs")
+    for sx, stride in ((1, 1.0), (-1, -0.6)):
+        hip = (sx * 0.03, hip_y - 0.03, hip_z)
+        knee = (sx * 0.036, hip_y - 0.13, hip_z - 0.035 - stride * 0.03)
+        ankle = (sx * 0.034, 0.085, knee[2] + 0.06 - stride * 0.02)
+        foot = (sx * 0.034, 0.036, ankle[2] - 0.03)
+        b.ball(tuple((hip[i] * 0.4 + knee[i] * 0.6) for i in range(3)), (0.022, 0.07, 0.03), BONE, segs=10, rings=8,
+               r=rot(-18 - stride * 12, 0, 0))
+        bone(b, hip, knee, 0.012, 0.008)
+        bone(b, knee, ankle, 0.008, 0.005)
+        bone(b, (knee[0] + sx * 0.008, knee[1], knee[2] + 0.004), (ankle[0] + sx * 0.006, ankle[1] + 0.01, ankle[2]), 0.004, 0.003)
+        bone(b, ankle, foot, 0.005, 0.004)
+        for t in (-1, 0, 1):
+            mid = (foot[0] + t * 0.014, 0.03, foot[2] - 0.026)
+            tip = (foot[0] + t * 0.018, 0.028, foot[2] - 0.046)
+            bone(b, foot, mid, 0.0035, 0.003)
+            bone(b, mid, tip, 0.003, 0.0022)
+            b.cyl(tip, 0.006, 0.01, BONE_DARK, segs=6, dia_top=0.0008, r=rot(-100, 0, 0))
+        b.box((foot[0], 0.032, foot[2] + 0.012), (0.008, 0.006, 0.014), BONE_DARK)
+    sh_z = -0.13
+    for sx in (-1, 1):
+        sh = (sx * 0.026, spine_curve(sh_z) - 0.05, sh_z)
+        b.box((sx * 0.026, spine_curve(sh_z) - 0.03, sh_z + 0.01), (0.006, 0.05, 0.016), BONE, r=rot(25, 0, 0))
+        el = (sx * 0.03, sh[1] - 0.022, sh[2] - 0.01)
+        wr = (sx * 0.029, el[1] - 0.006, el[2] - 0.02)
+        bone(b, sh, el, 0.0035)
+        bone(b, el, wr, 0.0028)
+        for f in (-1, 1):
+            bone(b, wr, (wr[0] + f * 0.003, wr[1] - 0.006, wr[2] - 0.008), 0.0016)
+
+    # The mount: black steel posts up from the platform under the chest, the hips and the tail.
+    b.chunk("Mount")
+    for z in (-0.1, hip_z + 0.02, 0.36):
+        y = spine_curve(z) - (0.11 if z < 0 else 0.02)
+        b.cyl((0, 0.025, z), 0.007, y - 0.025, steel, segs=8)
+        b.box((0, y, z), (0.03, 0.006, 0.012), steel)
     return b
 
 

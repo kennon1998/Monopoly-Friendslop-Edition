@@ -34,6 +34,14 @@ namespace Monopoly.Game
             var template = Resources.Load<Material>("Materials/Road");
             if (template == null) return;
             road = new Material(template);
+            // Fresh, smooth black asphalt instead of the cracked photo: a generated fine-grain surface, with the
+            // template's normal map kept only as a faint texture.
+            var tarmac = AsphaltTexture();
+            extraTextures.Add(tarmac);
+            road.mainTexture = tarmac;
+            road.color = Color.white;
+            if (road.HasProperty("_BumpScale")) road.SetFloat("_BumpScale", 0.12f);
+            road.SetFloat("_Smoothness", 0.18f);
 
             var surface = new MeshData();
             var white = new MeshData();
@@ -99,6 +107,32 @@ namespace Monopoly.Game
                     Rect(white, c - 0.004f, c + 0.004f, a, a + dash);
                 }
             }
+        }
+
+        /// <summary>
+        /// Seamless, near-black asphalt: a dark charcoal base with fine grain, soft patches a shade lighter or darker,
+        /// and a sprinkle of pale aggregate specks.
+        /// </summary>
+        static Texture2D AsphaltTexture()
+        {
+            const int N = 256;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Asphalt" };
+            var px = new Color[N * N];
+            var rnd = new System.Random(77);
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float u = x / (float)N, v = y / (float)N;
+                float patch = Tile(u, v, 3f) * 0.6f + Tile(u, v, 9f) * 0.4f;
+                float grain = (float)rnd.NextDouble();
+                float g = 0.105f + 0.03f * patch + 0.025f * (grain - 0.5f);
+                if (grain > 0.985f) g += 0.09f;
+                else if (grain < 0.01f) g -= 0.03f;
+                px[y * N + x] = new Color(g, g, g * 1.04f);
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
         }
 
         GameObject Mesh(MeshData data, string name, Material material)

@@ -2,6 +2,17 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: A museum-grade T. rex, smooth black roads
+
+### Changed
+- **The T. rex is mounted like a real museum skeleton (after the T. rex 'Gus'):**
+  - Its back is level with the long tail held straight out behind, and the head sits high on an S-curved neck.
+  - The skull is big and detailed: dark eye sockets and skull openings, brow horns, cheek flares, a knobbly nasal ridge, nostrils, curved teeth graded along both jaws, and the lower jaw open in a roar.
+  - It has a deep ribcage with belly ribs, a pelvis with the pubic "boot", chevron bones under the tail, and tiny two-fingered arms.
+  - The bone is fossil brown, standing on black steel posts over a black platform.
+- **Roads are smooth, near-black asphalt.** A generated fine-grain surface replaces the cracked brown photo, and the bump map is turned right down, so the white and yellow markings stand out.
+- The museum is a touch smaller and set back, so the T. rex has the forecourt to itself.
+
 ## 2026-10-28: Jail cell on demand, the Grand Park, a dinosaur museum, a new station square
 
 ### Added
