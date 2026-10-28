@@ -87,6 +87,7 @@ namespace Monopoly.Game
             BuildMidtown();
             BuildHorizon();
             BuildBlimp();
+            DowntownWalkers();
 
             Mesh(worldPave, "World Paving", paveMat);
             // The lawn texture, a shade deeper so the open ground doesn't outshine the lots.
@@ -217,6 +218,25 @@ namespace Monopoly.Game
             }
         }
 
+        /// <summary>A few people walking round the sidewalks of downtown blocks, so the city's own streets are busy too.</summary>
+        void DowntownWalkers()
+        {
+            float h = TileW * Pad / 2f - 0.035f;
+            for (int i = 1; i < Cells - 1; i++)
+            for (int j = 1; j < Cells - 1; j++)
+            {
+                if ((i * 5 + j * 3) % 3 != 0 || (i == 4 && j == 4)) continue;
+                var c = Cell(i, j);
+                var path = new[] { new Vector3(c.x - h, WalkTop, c.z - h), new Vector3(c.x - h, WalkTop, c.z + h), new Vector3(c.x + h, WalkTop, c.z + h), new Vector3(c.x + h, WalkTop, c.z - h) };
+                if ((i + j) % 2 == 0) System.Array.Reverse(path);
+                for (int n = 0; n < 2; n++)
+                {
+                    var m = AddMover(Person(shirtMats[scenery.Next(shirtMats.Length)]), path, 0.06f + 0.03f * (float)scenery.NextDouble(), n * 0.5f + (float)scenery.NextDouble() * 0.2f);
+                    m.Bob = 1f;
+                }
+            }
+        }
+
         Transform Person(Material shirt)
         {
             var person = new GameObject("Person").transform;
@@ -252,10 +272,12 @@ namespace Monopoly.Game
                 world.Box(shirtMats[(int)(t + 9f) % shirtMats.Length], p + new Vector3(0f, 0.13f, -0.04f), new Vector3(0.34f, 0.02f, 0.3f), Quaternion.Euler(-12f, 0f, 0f));
             }
             AddWalkers2(new Vector3(-x, PromenadeY, -9.7f), new Vector3(x, PromenadeY, -9.7f), 30);
+            // People strolling along the water's edge.
+            AddWalkers2(new Vector3(-x, LandY - 0.02f, -Shore + 0.25f), new Vector3(x, LandY - 0.02f, -Shore + 0.25f), 24);
 
             // Beach: sand from the boardwalk down to the water, umbrellas and towels.
             worldSand.WorldQuad(-x, x, -Shore - 0.4f, -deckTo, LandY - 0.012f, 0.6f);
-            for (int n = 0; n < 34; n++)
+            for (int n = 0; n < 90; n++)
             {
                 var p = new Vector3(-x + 2f + (float)scenery.NextDouble() * (2f * x - 4f), LandY - 0.012f, -10.8f - (float)scenery.NextDouble() * 1.4f);
                 if (Mathf.Abs(p.x - 3.3f) < 0.6f) continue;
@@ -334,19 +356,19 @@ namespace Monopoly.Game
         {
             var steel = kit.Lit(new Color(0.92f, 0.92f, 0.95f), 0.4f, 0.5f);
             float hubY = radius + 0.25f;
-            // A-frame legs either side.
+            // A-frame legs in front of and behind the wheel, which faces the board (north).
             foreach (float s in new[] { -0.22f, 0.22f })
                 foreach (float lean in new[] { -1f, 1f })
                 {
-                    var bottom = foot + new Vector3(s, 0f, lean * radius * 0.45f);
-                    var top = foot + new Vector3(s, hubY, 0f);
+                    var bottom = foot + new Vector3(lean * radius * 0.45f, 0f, s);
+                    var top = foot + new Vector3(0f, hubY, s);
                     var mid = (bottom + top) / 2f;
                     world.Box(steel, mid, new Vector3(0.04f, (top - bottom).magnitude, 0.04f), Quaternion.FromToRotation(Vector3.up, top - bottom));
                 }
             var wheel = new GameObject("Ferris Wheel").transform;
             wheel.SetParent(root, false);
             wheel.position = foot + Vector3.up * hubY;
-            wheel.rotation = Quaternion.Euler(0f, 90f, 0f);
+            wheel.rotation = Quaternion.identity;
             var rim = kit.Lit(new Color(0.95f, 0.3f, 0.35f), 0.3f, 0.5f);
             const int spokes = 16;
             for (int n = 0; n < spokes; n++)
@@ -478,6 +500,18 @@ namespace Monopoly.Game
                 var p = new Vector3(-16f + (float)scenery.NextDouble() * 32f, LandY, 9.6f + (float)scenery.NextDouble() * 2.4f);
                 if (Mathf.Abs(p.x + 8f) < 0.9f || Mathf.Abs(p.z - 10.6f) < 0.25f) continue;
                 Tree(p, 0.45f + (float)scenery.NextDouble() * 0.25f, 0.6f);
+            }
+            // Groves of baked trees between the path and the river and along the far bank.
+            for (int g = 0; g < 26; g++)
+            {
+                var center = new Vector3(-30f + g * 2.4f + (float)scenery.NextDouble(), LandY, g % 2 == 0 ? 11.6f : 16.2f + (float)scenery.NextDouble() * 1.5f);
+                float riverZ = 13.5f + Mathf.Sin(center.x * 0.35f) * 1.2f + Mathf.Sin(center.x * 0.11f) * 0.8f;
+                for (int n = 0; n < 7; n++)
+                {
+                    var p = center + new Vector3((float)scenery.NextDouble() * 1.6f - 0.8f, 0f, (float)scenery.NextDouble() * 1.2f - 0.6f);
+                    if (Mathf.Abs(p.z - riverZ) < 1f || Mathf.Abs(p.z - 10.6f) < 0.3f || p.z < 9.4f) continue;
+                    FarTree(p, 0.5f + (float)scenery.NextDouble() * 0.45f);
+                }
             }
             for (int n = 0; n < 260; n++)
             {
@@ -664,7 +698,7 @@ namespace Monopoly.Game
             foreach (var (t, speed) in spinners)
                 if (t != null) t.Rotate(Vector3.forward, speed * dt, Space.Self);
             foreach (var cabin in cabins)
-                if (cabin != null) cabin.rotation = Quaternion.Euler(0f, 90f, 0f);
+                if (cabin != null) cabin.rotation = Quaternion.identity;
             if (blimp != null)
             {
                 float a = time * 0.025f;

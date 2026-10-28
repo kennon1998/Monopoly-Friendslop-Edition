@@ -35,7 +35,7 @@ namespace Monopoly.Game
             ("Waterfront", new Vector3(-4f, 2.2f, -15f), new Vector3(2f, 0f, -10f)),
             ("Rail yard", new Vector3(-15f, 2.6f, -6f), new Vector3(-10f, 0f, 2f)),
             ("Park and wheel", new Vector3(-6f, 2.4f, 15.5f), new Vector3(-1f, 1.2f, 10.5f)),
-            ("Boulevard", new Vector3(15f, 1.8f, 7f), new Vector3(9.5f, 0.2f, -2f)),
+            ("Boulevard", new Vector3(9.8f, 0.9f, 11f), new Vector3(9.8f, 0.2f, 0f)),
             ("Horizon", new Vector3(0f, 6f, 22f), new Vector3(0f, 1f, -10f)),
         };
 

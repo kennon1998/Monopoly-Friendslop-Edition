@@ -27,6 +27,7 @@ Every change to Monopoly: Friendslop Edition, newest first. Each entry is commit
 - **Ground level rebuilt.** The frontage between the board and the dice street is one raised concrete sidewalk (generated slabs, seamless across pieces) with a low stone balustrade on the board's edge and lamps and hydrants between the lots. Property lots stand on planted plinths with a pale stone coping and a band in the color group's color. Shops have forecourts with planters and a bench. The corner cells are cobbled plazas with a tree in a round planter.
 - **Downtown blocks** have street trees in tree pits, lamps, benches and news kiosks. The open cells are pocket parks of four kinds: a grove with a winding path, a garden square with an obelisk, a playground, and a pond park. The fountain parks have a ring path, flower beds and benches.
 - **Trees and palms sway** in the breeze.
+- **More life around the city.** People walk the downtown sidewalks and the water’s edge, the beach has more umbrellas and towels, and the riverside park has groves of trees along both banks. The Ferris wheel faces the board.
 - The main menu's "Test (hot seat)" and the new "Explore City" share one row.
 
 ### Fixed
