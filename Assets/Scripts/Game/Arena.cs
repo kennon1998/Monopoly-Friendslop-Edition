@@ -27,9 +27,13 @@ namespace Monopoly.Game
         readonly List<Mesh> meshes = new List<Mesh>();
         int players;
 
-        public Arena(ModelKit modelKit, Transform parent, int playerCount)
+        /// <summary>The city's Blender models (Colosseum.fbx), or null to build the colosseum from boxes.</summary>
+        readonly CityModels library;
+
+        public Arena(ModelKit modelKit, Transform parent, int playerCount, CityModels models)
         {
             kit = modelKit;
+            library = models;
             players = playerCount;
             root = new GameObject("Colosseum").transform;
             root.SetParent(parent, false);
@@ -57,6 +61,10 @@ namespace Monopoly.Game
             flags.Clear();
             for (int i = root.childCount - 1; i >= 0; i--) Object.Destroy(root.GetChild(i).gameObject);
             Dispose();
+            var holder = new GameObject("Colosseum (far)").transform;
+            holder.SetParent(root, false);
+            holder.position = Center;
+            if (library != null && library.Spawn("Colosseum", "ColosseumFar", holder) != null) return;
             var b = new Batcher();
             var marble = kit.Lit(new Color(0.95f, 0.93f, 0.88f), 0f, 0.35f);
             var shade = kit.Lit(new Color(0.82f, 0.79f, 0.73f), 0f, 0.25f);
@@ -109,13 +117,88 @@ namespace Monopoly.Game
             var terracotta = kit.Lit(new Color(0.72f, 0.36f, 0.22f), 0f, 0.3f);
             var c = Center;
 
+            // The architecture: the Blender model (Art/CityModels/Colosseum) or, without it, the same plan in boxes.
+            var holder = new GameObject("Architecture").transform;
+            holder.SetParent(root, false);
+            holder.position = c;
+            if (library == null || library.Spawn("Colosseum", "Colosseum", holder) == null)
+                Architecture(b, marble, shade, seat, gold, sand, terracotta);
+            // The lawn and its gold $ inlay, inside the sand ring.
+            b.Cylinder(lawn, c, FloorRadius * 1.45f, FloorY + 0.006f);
+            Mosaic(gold, c + Vector3.up * (FloorY + 0.007f));
+
+            // Pedestals: fluted columns with a base and a capital, one per player in a row on the north side.
+            for (int p = 0; p < players; p++)
+            {
+                var top = Pedestal(p, players);
+                var foot = new Vector3(top.x, FloorY, top.z);
+                b.Box(shade, foot + Vector3.up * 0.025f, new Vector3(0.36f, 0.05f, 0.36f));
+                b.Cylinder(marble, foot + Vector3.up * 0.05f, 0.26f, PedestalHeight - 0.1f);
+                for (int f = 0; f < 10; f++)
+                {
+                    var flute = Quaternion.Euler(0f, f * 36f, 0f) * Vector3.forward * 0.128f;
+                    b.Box(shade, foot + flute + Vector3.up * (PedestalHeight / 2f), new Vector3(0.02f, PedestalHeight - 0.12f, 0.012f), Quaternion.LookRotation(flute));
+                }
+                b.Box(marble, foot + Vector3.up * (PedestalHeight - 0.03f), new Vector3(0.38f, 0.06f, 0.38f));
+                b.Box(gold, foot + Vector3.up * (PedestalHeight - 0.005f), new Vector3(0.3f, 0.012f, 0.3f));
+            }
+
+            // Braziers on tall stands around the floor, with flames that flicker.
+            var bronze = kit.Lit(new Color(0.55f, 0.38f, 0.2f), 0.8f, 0.5f);
+            var fire = kit.Lit(new Color(1f, 0.55f, 0.12f), 0f, 0.9f);
+            var core = kit.Lit(new Color(1f, 0.9f, 0.4f), 0f, 0.9f);
+            for (int i = 0; i < 6; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 60f + 30f, 0f) * Vector3.forward;
+                var foot = c + dir * (FloorRadius - 0.12f) + Vector3.up * FloorY;
+                b.Cylinder(bronze, foot, 0.04f, 0.45f);
+                b.Cylinder(bronze, foot + Vector3.up * 0.45f, 0.18f, 0.06f);
+                var flame = new GameObject("Flame").transform;
+                flame.SetParent(root, false);
+                flame.position = foot + Vector3.up * 0.52f;
+                kit.Ball(flame, fire, Vector3.up * 0.04f, new Vector3(0.14f, 0.16f, 0.14f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                kit.Ball(flame, core, Vector3.up * 0.03f, new Vector3(0.08f, 0.1f, 0.08f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                flames.Add((flame, i * 1.7f));
+            }
+
+            // Flagpoles on top of the wall, pennants in the players' colors.
+            for (int i = 0; i < 12; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 30f + 15f, 0f) * Vector3.forward;
+                var foot = c + dir * (OuterRadius - 0.05f) + Vector3.up * WallTop;
+                b.Cylinder(marble, foot, 0.025f, 0.5f, false);
+                var pivot = new GameObject("Pennant").transform;
+                pivot.SetParent(root, false);
+                pivot.position = foot + Vector3.up * 0.47f;
+                pivot.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir));
+                var color = BoardView.PlayerColors[i % BoardView.PlayerColors.Length];
+                kit.Box(pivot, kit.Lit(color, 0f, 0.4f), new Vector3(0f, -0.05f, 0.11f), new Vector3(0.006f, 0.1f, 0.22f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                flags.Add((pivot, i * 0.9f, pivot.eulerAngles.y));
+            }
+
+            // A paved approach from the board's promenade up to the entrance, between rows of cypress-like trees.
+            var path = kit.Lit(new Color(0.9f, 0.87f, 0.8f), 0f, 0.2f);
+            b.Box(path, new Vector3(0f, -0.015f, (9.1f + c.z - OuterRadius - 0.6f) / 2f), new Vector3(1.1f, 0.03f, c.z - OuterRadius - 0.6f - 9.1f), castShadows: false);
+            var cypress = kit.Lit(new Color(0.16f, 0.38f, 0.22f), 0f, 0.15f);
+            for (float z = 10.2f; z < c.z - OuterRadius - 0.8f; z += 1.1f)
+                foreach (float x in new[] { -0.85f, 0.85f })
+                {
+                    b.Cylinder(kit.Lit(TreeKit.Bark, 0f, 0.1f), new Vector3(x, 0f, z), 0.04f, 0.15f, false);
+                    b.Ball(cypress, new Vector3(x, 0.45f, z), new Vector3(0.22f, 0.7f, 0.22f));
+                }
+
+            b.Bake(root, "Colosseum", meshes);
+        }
+
+        /// <summary>The colosseum in boxes, used when the Blender model is missing.</summary>
+        void Architecture(Batcher b, Material marble, Material shade, Material seat, Material gold, Material sand, Material terracotta)
+        {
+            var c = Center;
             // Stepped podium: three rounded steps up to the floor.
             for (int s = 0; s < 3; s++)
                 b.Cylinder(s % 2 == 0 ? marble : shade, c, (OuterRadius + 0.6f - s * 0.2f) * 2f, FloorY - s * 0.1f);
-            // Floor: a sand ring round a lawn with a gold $ inlaid.
+            // Floor: a sand ring.
             b.Cylinder(sand, c, FloorRadius * 2f, FloorY + 0.002f);
-            b.Cylinder(lawn, c, FloorRadius * 1.45f, FloorY + 0.006f);
-            Mosaic(gold, c + Vector3.up * (FloorY + 0.007f));
             // A low marble kerb round the floor.
             Ring(b, marble, FloorRadius + 0.05f, FloorY, 0.12f, 0.1f, 40);
 
@@ -176,68 +259,6 @@ namespace Monopoly.Game
             b.Box(marble, south + Vector3.up * 1.17f, new Vector3(1.05f, 0.1f, 0.3f));
             b.Add(Pediment(), marble, Matrix4x4.TRS(south + Vector3.up * 1.22f, Quaternion.identity, new Vector3(1.1f, 0.28f, 0.3f)));
             b.Box(gold, south + new Vector3(0f, 1.3f, -0.155f), new Vector3(0.12f, 0.12f, 0.01f));
-
-            // Pedestals: fluted columns with a base and a capital, one per player in a row on the north side.
-            for (int p = 0; p < players; p++)
-            {
-                var top = Pedestal(p, players);
-                var foot = new Vector3(top.x, FloorY, top.z);
-                b.Box(shade, foot + Vector3.up * 0.025f, new Vector3(0.36f, 0.05f, 0.36f));
-                b.Cylinder(marble, foot + Vector3.up * 0.05f, 0.26f, PedestalHeight - 0.1f);
-                for (int f = 0; f < 10; f++)
-                {
-                    var flute = Quaternion.Euler(0f, f * 36f, 0f) * Vector3.forward * 0.128f;
-                    b.Box(shade, foot + flute + Vector3.up * (PedestalHeight / 2f), new Vector3(0.02f, PedestalHeight - 0.12f, 0.012f), Quaternion.LookRotation(flute));
-                }
-                b.Box(marble, foot + Vector3.up * (PedestalHeight - 0.03f), new Vector3(0.38f, 0.06f, 0.38f));
-                b.Box(gold, foot + Vector3.up * (PedestalHeight - 0.005f), new Vector3(0.3f, 0.012f, 0.3f));
-            }
-
-            // Braziers on tall stands around the floor, with flames that flicker.
-            var bronze = kit.Lit(new Color(0.55f, 0.38f, 0.2f), 0.8f, 0.5f);
-            var fire = kit.Lit(new Color(1f, 0.55f, 0.12f), 0f, 0.9f);
-            var core = kit.Lit(new Color(1f, 0.9f, 0.4f), 0f, 0.9f);
-            for (int i = 0; i < 6; i++)
-            {
-                var dir = Quaternion.Euler(0f, i * 60f + 30f, 0f) * Vector3.forward;
-                var foot = c + dir * (FloorRadius - 0.12f) + Vector3.up * FloorY;
-                b.Cylinder(bronze, foot, 0.04f, 0.45f);
-                b.Cylinder(bronze, foot + Vector3.up * 0.45f, 0.18f, 0.06f);
-                var flame = new GameObject("Flame").transform;
-                flame.SetParent(root, false);
-                flame.position = foot + Vector3.up * 0.52f;
-                kit.Ball(flame, fire, Vector3.up * 0.04f, new Vector3(0.14f, 0.16f, 0.14f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                kit.Ball(flame, core, Vector3.up * 0.03f, new Vector3(0.08f, 0.1f, 0.08f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                flames.Add((flame, i * 1.7f));
-            }
-
-            // Flagpoles on top of the wall, pennants in the players' colors.
-            for (int i = 0; i < 12; i++)
-            {
-                var dir = Quaternion.Euler(0f, i * 30f + 15f, 0f) * Vector3.forward;
-                var foot = c + dir * (wallR - 0.05f) + Vector3.up * WallTop;
-                b.Cylinder(marble, foot, 0.025f, 0.5f, false);
-                var pivot = new GameObject("Pennant").transform;
-                pivot.SetParent(root, false);
-                pivot.position = foot + Vector3.up * 0.47f;
-                pivot.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir));
-                var color = BoardView.PlayerColors[i % BoardView.PlayerColors.Length];
-                kit.Box(pivot, kit.Lit(color, 0f, 0.4f), new Vector3(0f, -0.05f, 0.11f), new Vector3(0.006f, 0.1f, 0.22f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                flags.Add((pivot, i * 0.9f, pivot.eulerAngles.y));
-            }
-
-            // A paved approach from the board's promenade up to the entrance, between rows of cypress-like trees.
-            var path = kit.Lit(new Color(0.9f, 0.87f, 0.8f), 0f, 0.2f);
-            b.Box(path, new Vector3(0f, -0.015f, (9.1f + c.z - wallR - 0.6f) / 2f), new Vector3(1.1f, 0.03f, c.z - wallR - 0.6f - 9.1f), castShadows: false);
-            var cypress = kit.Lit(new Color(0.16f, 0.38f, 0.22f), 0f, 0.15f);
-            for (float z = 10.2f; z < c.z - wallR - 0.8f; z += 1.1f)
-                foreach (float x in new[] { -0.85f, 0.85f })
-                {
-                    b.Cylinder(kit.Lit(TreeKit.Bark, 0f, 0.1f), new Vector3(x, 0f, z), 0.04f, 0.15f, false);
-                    b.Ball(cypress, new Vector3(x, 0.45f, z), new Vector3(0.22f, 0.7f, 0.22f));
-                }
-
-            b.Bake(root, "Colosseum", meshes);
         }
 
         /// <summary>A ring of boxes round the arena's middle (radius r, from height y, thickness and height given).</summary>
@@ -268,7 +289,7 @@ namespace Monopoly.Game
             // Lying flat, reading the right way up from the south (where the camera watches).
             label.transform.SetPositionAndRotation(at + Vector3.up * 0.001f, Quaternion.Euler(90f, 0f, 0f));
             label.font = font;
-            label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            label.GetComponent<MeshRenderer>().sharedMaterial = kit.WorldText(font);
             label.text = "$";
             label.fontSize = 120;
             label.characterSize = 0.13f;

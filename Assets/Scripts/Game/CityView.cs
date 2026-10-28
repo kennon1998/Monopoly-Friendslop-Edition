@@ -68,6 +68,8 @@ namespace Monopoly.Game
         PropertyModels models;
         /// <summary>The Blender models (Art/CityModels); every builder below falls back to primitives without them.</summary>
         CityModels library;
+        /// <summary>The Blender model library, shared with the colosseum (<see cref="Arena"/>).</summary>
+        public CityModels Library => library;
         /// <summary>Towers built so far; the n-th tower uses the model Towers/Tower_n, sized for it.</summary>
         int towerCount;
         /// <summary>Roof height of each downtown cell's building (0 for parks and trees), for the swinger's anchors.</summary>

@@ -124,7 +124,7 @@ namespace Monopoly.Game
             label.transform.SetParent(card, false);
             label.transform.localPosition = new Vector3(0f, h * 0.45f, -0.021f);
             label.font = cardFont;
-            label.GetComponent<MeshRenderer>().sharedMaterial = cardFont.material;
+            label.GetComponent<MeshRenderer>().sharedMaterial = kit.WorldText(cardFont);
             label.text = steps.ToString();
             label.fontSize = 96;
             label.characterSize = 0.02f;

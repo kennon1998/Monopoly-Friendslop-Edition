@@ -61,11 +61,30 @@ namespace Monopoly.Game
         public Material Facade(Color color, float width, float height, Texture windows) =>
             Lit(color, 0f, 0.2f, windows, new Vector2(Mathf.Max(1f, Mathf.Round(width / 0.09f)), Mathf.Max(1f, Mathf.Round(height / 0.11f))));
 
+        Material worldText;
+
+        /// <summary>
+        /// The built-in font's material for 3D text (TextMesh) in the world. The font's own material draws on top of
+        /// everything (GUI depth test); this copy is hidden behind walls like any other object.
+        /// </summary>
+        public Material WorldText(Font font)
+        {
+            if (worldText != null) return worldText;
+            // Resources/Materials/WorldText (Monopoly/World Text shader); a real asset so the shader ships in builds.
+            var template = Resources.Load<Material>("Materials/WorldText");
+            worldText = template != null ? new Material(template) : new Material(font.material);
+            worldText.name = "World Text";
+            worldText.mainTexture = font.material.mainTexture;
+            materials[(Color.clear, -1f, -1f, font.material.mainTexture, Vector2.zero)] = worldText;
+            return worldText;
+        }
+
         /// <summary>Destroys every material this kit made; call when the board is torn down.</summary>
         public void Dispose()
         {
             foreach (var m in materials.Values) Object.Destroy(m);
             materials.Clear();
+            worldText = null;
         }
 
         /// <summary>A copy of an FBX part whose largest dimension is <paramref name="size"/>, or null if missing.</summary>

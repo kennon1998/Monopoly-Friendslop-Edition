@@ -8,6 +8,12 @@ Every change to Monopoly: Friendslop Edition, newest first. Each entry is commit
 - **The colosseum.** Turn order is rolled in a white marble Greek colosseum in the park north of the board (Monopoly Plus does it in a rooftop arena). It has a stepped podium, two storeys of columned arcades, three tiers of seats packed with cheering, waving citizens, flags in the players' colors, burning braziers, a lawn floor with a gold $ inlay, and a columned entrance facing the city down an avenue of cypresses. Each player's piece stands on a fluted pedestal and the dice are thrown into the middle of the floor.
 - **From the colosseum to GO.** Once the order is settled, the camera rises over the colosseum wall, sweeps south over the river and park, past the skyline and down to the pieces on GO. Space, Enter or a click still skips it.
 - Explore City has a Colosseum viewpoint, and shows the detailed colosseum.
+- **The colosseum is a Blender model** (`Resources/Art/CityModels/Colosseum.fbx`, built by `Tools~/Blender/city_colosseum.py`):
+  - It has a stepped stone podium, a sand floor with a marble kerb, and three tiers of seats with stairways.
+  - Two storeys of round arches stand between engaged columns, with a shadowed corridor behind them.
+  - Above them are an attic with windows and pilasters, a terracotta frieze, a stepped cornice, gold statues along the top, and a four-column temple front with fluted columns and a pediment over the entrance steps.
+  - A low-poly version (about 3k triangles against 56k) replaces it on the skyline once the game starts.
+- **3D text hides behind walls.** The colosseum's $ and the numbers on the landing cards use a new depth-tested text shader (`Resources/Materials/WorldText`). Unity's built-in text material drew on top of everything.
 
 ### Changed
 - **The colosseum steps aside once the game starts.** The detailed colosseum is swapped for a low-detail stand-in on the skyline and its crowd goes home (74 fewer renderers and 62 fewer people to draw). A game rejoined mid-way starts that way.

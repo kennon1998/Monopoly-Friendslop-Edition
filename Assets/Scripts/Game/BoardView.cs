@@ -138,7 +138,7 @@ namespace Monopoly.Game
             BuildBoard();
             city = gameObject.AddComponent<CityView>();
             city.Build(kit, D, root, () => Speed);
-            arena = new Arena(kit, root, S.Players.Count);
+            arena = new Arena(kit, root, S.Players.Count, city.Library);
             BuildTokens();
             BuildDice();
             BuildTokenIcons();
