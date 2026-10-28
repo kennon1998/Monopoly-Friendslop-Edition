@@ -2,6 +2,20 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: The city remodeled in Blender, a New York skyline downtown
+
+### Added
+- **Every city building is a real model built in Blender** (`Resources/Art/CityModels`, made by `Tools~/Blender/build_city.py`) with cornices, parapets, real pitched and hipped roofs with eaves, porches, columns, stoops, awnings, chimneys and rooftop gear, instead of stacked boxes. The game's wall and roof textures still cover them, so unowned buildings still fade and mortgaged ones still go gray.
+- **Downtown is a New York skyline.** The skyscrapers are about 45% taller and the tallest have signature forms: a tapering glass tower with a long spire, a stainless arched crown with a needle, Art Deco "wedding cake" towers with gold crowns or green copper pyramids, a gothic tower with turrets and a copper roof, a pencil-thin tower, a limestone slab with an observation deck, a slanted-roof tower on stilts and a marble clock campanile. Lower blocks are prewar buildings with shop awnings and wooden water tanks, brick lofts with fire escapes, and stone-based office towers with helipads.
+- **The center landmark is an Empire State style tower** with setbacks, a mooring mast and an antenna.
+- **The lots in front of the other tiles match their tile:** a columned bank with the treasure chest on its roof (Community Chest), an orange fortune parlor with a lit marquee and a giant question mark (Chance), a gray federal tax office with a seal and a flag (Income Tax), and a black and gold jeweler with a diamond ring on its roof (Luxury Tax).
+- **Every property building is remodeled at all six levels** in its own theme: the chrome diner with a ribbon window and pole sign, the row houses with stoops and bay windows, the pagoda with flared tile roofs on every tier, the barn with a braced door, cupola and silo, the colonial with dormers and a portico, the French Quarter townhouse with iron lace balconies and a mansard roof, the capitol with a colonnaded drum and copper dome, the Georgian manor with quoins and a hipped roof, the church with buttresses and a belfry, the music hall with its bulb marquee, the Art Deco tower, the stable with a paddock and horse, the racing garage with a race car, the black bundled-tube tower with twin antennas, the lighthouse with a gallery and lantern, the beach cottage with its porch and umbrella, the Victorian glasshouse and gazebo, the surf motel with walkways, palms and a pool, the textile mill with a glazed sawtooth roof and smokestack, the white mansion with a balustrade, the luxury tower with balconies and a roof garden, and the domed casino on its boardwalk.
+- **Stations, utilities and street life:** a brick station with arched windows, a clock tower, a platform canopy and a steam train on real track; the Electric Company with striped smokestacks, a transformer yard and a pylon; Water Works as a riveted water tower with a catwalk and a pump house; a three-tier fountain with paths, benches and lamps; three kinds of trees; sedans, taxis and vans.
+
+### Changed
+- The web-swinger anchors on each model's main roof, so his webs reach the taller skyline.
+- If a model file is missing, the city falls back to the previous building code.
+
 ## 2026-10-28: Every building wall and roof textured
 
 ### Added

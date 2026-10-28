@@ -24,18 +24,24 @@ namespace Monopoly.Game
 
         readonly ModelKit kit;
         readonly BuildingSkins skins;
+        readonly CityModels library;
 
         Transform holder;
         float W, D, H;
         bool faded, gray;
 
-        public PropertyModels(ModelKit modelKit, BuildingSkins buildingSkins)
+        public PropertyModels(ModelKit modelKit, BuildingSkins buildingSkins, CityModels cityModels)
         {
             kit = modelKit;
             skins = buildingSkins;
+            library = cityModels;
         }
 
-        /// <summary>Builds the property's building into <paramref name="parent"/> and returns the height of its highest point.</summary>
+        /// <summary>
+        /// Builds the property's building into <paramref name="parent"/> and returns the height of its highest point.
+        /// The Blender model for the level (Art/CityModels/PropertyNN, child L0 to L5) is used when present; the
+        /// buildings below are the stand-ins without it.
+        /// </summary>
         public float Build(Transform parent, int index, float width, int level, bool mortgaged)
         {
             holder = parent;
@@ -45,6 +51,9 @@ namespace Monopoly.Game
             H = level == 5 ? 1.7f : 0.32f + 0.24f * houses;
             faded = level < 0;
             gray = mortgaged;
+
+            var model = library.Spawn($"Property{index:00}", "L" + Mathf.Clamp(level, 0, 5), parent, Tone);
+            if (model != null) return CityModels.Top(model, parent);
 
             switch (index)
             {
