@@ -15,7 +15,7 @@ namespace Monopoly.Game
     /// with cars on the streets. The street between frontage and downtown stays clear for the dice.
     /// The layout is seeded, so the city looks the same every game.
     /// </summary>
-    public sealed class CityView : MonoBehaviour
+    public sealed partial class CityView : MonoBehaviour
     {
         const float Base = 0.04f;
         /// <summary>Grid cells per side; each is one tile wide, so city columns line up with tile columns.</summary>
@@ -66,15 +66,8 @@ namespace Monopoly.Game
         CityModels library;
         /// <summary>Towers built so far; the n-th tower uses the model Towers/Tower_n, sized for it.</summary>
         int towerCount;
-        Transform plane;
-        Renderer[] planeLights;
-        float planeAngle;
-        Transform swinger, web;
         /// <summary>Roof height of each downtown cell's building (0 for parks and trees), for the swinger's anchors.</summary>
         readonly float[,] roofs = new float[Cells, Cells];
-        /// <summary>The swing in progress: from the street beside cell <see cref="swingCell"/> toward the next one.</summary>
-        int swingCell = SwingFirst, swingDir = 1;
-        float swingT;
         Material asphalt, trunk, leaves, roof, beacon, metal, water, white, wood;
         /// <summary>Photo textures from Resources/Art/City (null when missing; the plain colors stand in).</summary>
         Texture2D asphaltTex, sidewalkTex, cobbleTex, grassTex;
@@ -117,139 +110,21 @@ namespace Monopoly.Game
             roof = kit.Lit(new Color(0.30f, 0.31f, 0.33f), 0f, 0.3f);
             beacon = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.8f);
             metal = kit.Lit(new Color(0.65f, 0.67f, 0.70f), 0.7f, 0.5f);
-            water = kit.Lit(new Color(0.35f, 0.62f, 0.85f), 0.2f, 0.7f);
+            water = library.Water;
             white = kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.4f);
             wood = kit.Lit(new Color(0.55f, 0.40f, 0.26f), 0f, 0.2f);
 
-            // Street level, flush with the tiles' inner edge; lots and sidewalks sit on top of it.
+            // Street level, flush with the tiles' inner edge; lots and sidewalks sit on top of it. The streets
+            // between them get the road surface and markings (BuildStreets) when the road material is there.
+            BuildStreets();
             Box(root, asphalt, new Vector3(0f, Base / 2f, 0f), new Vector3(Half * 2f, Base, Half * 2f));
             for (int side = 0; side < 4; side++)
                 for (int k = 1; k <= 9; k++) BuildFrontage(side * 10 + k, k);
             BuildDowntown();
             BuildCars();
-            BuildPlane();
+            BuildAirliner();
+            BuildHelicopter();
             BuildSwinger();
-        }
-
-        /// <summary>The swinger works the street between downtown rows 4 and 5, past the landmark, from column 2 to 6 and back.</summary>
-        const int SwingRowA = 4, SwingRowB = 5, SwingFirst = 2, SwingLast = 6;
-        const float SwingSeconds = 0.95f;
-        /// <summary>Height of the hand where one swing hands over to the next (between buildings).</summary>
-        const float SwingHandoff = 0.85f;
-
-        /// <summary>
-        /// A tiny red and blue stick figure (about 0.16 units tall) swinging down a street between the towers, a new web
-        /// on the taller roof beside each block. The figure's origin is the hand holding the web; the body hangs down local -Y.
-        /// </summary>
-        void BuildSwinger()
-        {
-            var red = kit.Lit(new Color(0.85f, 0.10f, 0.10f), 0f, 0.4f);
-            var blue = kit.Lit(new Color(0.12f, 0.25f, 0.70f), 0f, 0.4f);
-            swinger = new GameObject("Web Swinger").transform;
-            swinger.SetParent(root, false);
-            void Limb(Material m, Vector3 center, float length, float thickness, Vector3 euler)
-            {
-                var limb = kit.Primitive(PrimitiveType.Cylinder, m, swinger);
-                limb.transform.localPosition = center;
-                limb.transform.localRotation = Quaternion.Euler(euler);
-                limb.transform.localScale = new Vector3(thickness, length / 2f, thickness);
-            }
-            Limb(red, new Vector3(0f, -0.02f, 0f), 0.04f, 0.008f, Vector3.zero);
-            kit.Ball(swinger, red, new Vector3(0f, -0.052f, 0.01f), Vector3.one * 0.03f);
-            Limb(red, new Vector3(0f, -0.09f, 0f), 0.05f, 0.022f, Vector3.zero);
-            Limb(red, new Vector3(0.022f, -0.08f, 0.005f), 0.04f, 0.008f, new Vector3(0f, 0f, 55f));
-            Limb(blue, new Vector3(-0.009f, -0.135f, -0.012f), 0.05f, 0.009f, new Vector3(-25f, 0f, 0f));
-            Limb(blue, new Vector3(0.009f, -0.13f, 0.006f), 0.05f, 0.009f, new Vector3(15f, 0f, 0f));
-
-            web = kit.Primitive(PrimitiveType.Cylinder, kit.Lit(new Color(0.95f, 0.95f, 0.95f), 0f, 0.6f), root).transform;
-            web.name = "Web";
-        }
-
-        /// <summary>
-        /// One swing passes one block: it starts and ends over the cross streets on either side of the block at the
-        /// handoff height, hanging from the roof edge of the taller building beside the street, and dips lowest
-        /// alongside it like a pendulum. At the end of the route he turns and swings back.
-        /// </summary>
-        void Swing()
-        {
-            swingT += Time.deltaTime / SwingSeconds;
-            if (swingT >= 1f)
-            {
-                swingT -= 1f;
-                if (swingCell + swingDir < SwingFirst || swingCell + swingDir > SwingLast) swingDir = -swingDir;
-                else swingCell += swingDir;
-            }
-
-            float streetZ = Cell(0, SwingRowA).z + TileW / 2f;
-            bool rowBTaller = roofs[swingCell, SwingRowB] > roofs[swingCell, SwingRowA];
-            int row = rowBTaller ? SwingRowB : SwingRowA;
-            // The web sticks to the roof's edge on the street side.
-            var anchor = Cell(swingCell, row);
-            anchor.z += (rowBTaller ? -1f : 1f) * TileW * Pad * 0.3f;
-            anchor.y = Mathf.Max(roofs[swingCell, row], SwingHandoff + 0.5f);
-
-            // Across the block like a pendulum: slow at the ends, fastest at the bottom of the arc.
-            float half = TileW / 2f;
-            float dx = -Mathf.Cos(swingT * Mathf.PI) * half * swingDir;
-            float dz = streetZ - anchor.z;
-            float drop = anchor.y - SwingHandoff;
-            float radius2 = half * half + dz * dz + drop * drop;
-            float below = Mathf.Sqrt(Mathf.Max(0.01f, radius2 - dx * dx - dz * dz));
-            var hand = new Vector3(anchor.x + dx, anchor.y - below, streetZ);
-
-            var up = (anchor - hand).normalized;
-            var travel = new Vector3(swingDir, 0f, 0f);
-            swinger.SetPositionAndRotation(hand, Quaternion.LookRotation(Vector3.ProjectOnPlane(travel, up), up));
-            web.position = (anchor + hand) / 2f;
-            web.rotation = Quaternion.FromToRotation(Vector3.up, up);
-            web.localScale = new Vector3(0.006f, Vector3.Distance(anchor, hand) / 2f, 0.006f);
-        }
-
-        /// <summary>
-        /// A small airliner circling over the city at about twice the height of the tallest tower, about a quarter
-        /// as long as those towers are tall, with blinking red and green wingtip lights.
-        /// </summary>
-        void BuildPlane()
-        {
-            plane = new GameObject("Plane").transform;
-            plane.SetParent(root, false);
-            var body = kit.Lit(new Color(0.95f, 0.95f, 0.97f), 0.3f, 0.6f);
-            var stripe = kit.Lit(new Color(0.15f, 0.35f, 0.75f), 0.2f, 0.5f);
-            var fuselage = kit.Primitive(PrimitiveType.Cylinder, body, plane);
-            fuselage.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            fuselage.transform.localScale = new Vector3(0.065f, 0.25f, 0.065f);
-            kit.Ball(plane, body, new Vector3(0f, 0f, 0.25f), new Vector3(0.065f, 0.065f, 0.09f));
-            Box(plane, stripe, new Vector3(0f, 0.012f, 0.02f), new Vector3(0.067f, 0.012f, 0.42f));
-            Box(plane, body, new Vector3(0f, 0f, 0.02f), new Vector3(0.52f, 0.012f, 0.09f));
-            Box(plane, body, new Vector3(0f, 0.01f, -0.22f), new Vector3(0.18f, 0.01f, 0.05f));
-            Box(plane, stripe, new Vector3(0f, 0.055f, -0.22f), new Vector3(0.012f, 0.09f, 0.06f));
-            foreach (float x in new[] { -0.12f, 0.12f })
-            {
-                var engine = kit.Primitive(PrimitiveType.Cylinder, stripe, plane);
-                engine.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                engine.transform.localPosition = new Vector3(x, -0.025f, 0.04f);
-                engine.transform.localScale = new Vector3(0.03f, 0.035f, 0.03f);
-            }
-            planeLights = new[]
-            {
-                kit.Primitive(PrimitiveType.Sphere, kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.8f), plane).GetComponent<Renderer>(),
-                kit.Primitive(PrimitiveType.Sphere, kit.Lit(new Color(0.15f, 1f, 0.3f), 0f, 0.8f), plane).GetComponent<Renderer>(),
-            };
-            planeLights[0].transform.localPosition = new Vector3(-0.26f, 0f, 0.02f);
-            planeLights[1].transform.localPosition = new Vector3(0.26f, 0f, 0.02f);
-            foreach (var l in planeLights) l.transform.localScale = Vector3.one * 0.02f;
-        }
-
-        void FlyPlane()
-        {
-            const float radius = 6f, altitude = 4.6f, speed = 0.09f;
-            planeAngle += speed * Time.deltaTime;
-            var position = new Vector3(Mathf.Cos(planeAngle) * radius, altitude, Mathf.Sin(planeAngle) * radius);
-            var forward = new Vector3(-Mathf.Sin(planeAngle), 0f, Mathf.Cos(planeAngle));
-            // Banked into the turn.
-            plane.SetPositionAndRotation(position, Quaternion.LookRotation(forward) * Quaternion.Euler(0f, 0f, 14f));
-            bool on = Mathf.Repeat(Time.time, 1.2f) < 0.15f;
-            foreach (var l in planeLights) l.enabled = on;
         }
 
         // ---- layout ----
@@ -330,20 +205,15 @@ namespace Monopoly.Game
                 int level = d.Owner < 0 ? -1 : d.Buildings;
                 if (lot.Level == level && lot.Owner == d.Owner && lot.Mortgaged == d.Mortgaged) continue;
 
-                bool grew = level > lot.Level;
-                // Owned and now back with the Bank: the owner went bankrupt, so the building falls apart.
-                bool crumble = lot.Owner >= 0 && d.Owner < 0;
+                var change = Classify(lot, level, d.Owner, d.Mortgaged);
                 var old = lot.Building;
+                float oldTop = old != null ? Height(old) : 0f;
                 lot.Building = DeedBuilding(pair.Key, lot, level, d.Owner, d.Mortgaged);
                 lot.Level = level;
                 lot.Owner = d.Owner;
                 lot.Mortgaged = d.Mortgaged;
 
-                if (animate)
-                {
-                    if (old != null) StartCoroutine(crumble ? Crumble(old) : Sink(old));
-                    StartCoroutine(Rise(lot.Building.transform, old == null ? 0f : crumble ? 1.0f : 0.25f, grew));
-                }
+                if (animate) StartCoroutine(Transition(change, old, lot, oldTop));
                 else if (old != null) Destroy(old);
             }
         }
@@ -360,19 +230,19 @@ namespace Monopoly.Game
 
             if (owner >= 0) Box(holder, kit.Lit(BoardView.PlayerColors[owner], 0f, 0.4f), new Vector3(0f, 0.01f, 0f), new Vector3(w * 1.1f, 0.02f, w * 1.1f));
 
-            if (deed.Kind == SpaceType.Railroad) Station(holder, TileW * 0.75f);
+            float top;
+            if (deed.Kind == SpaceType.Railroad) top = Built(holder, () => Station(holder, TileW * 0.75f));
             else if (deed.Kind == SpaceType.Utility)
-            {
-                if (index == 12) PowerPlant(holder, TileW * 0.7f);
-                else WaterTower(holder, TileW * 0.6f);
-            }
+                top = Built(holder, () => { if (index == 12) PowerPlant(holder, TileW * 0.7f); else WaterTower(holder, TileW * 0.6f); });
             else
             {
                 // The property's own themed building: taller with each house, a tall landmark with a hotel.
-                float top = models.Build(holder, index, w, level, mortgaged);
+                top = models.Build(holder, index, w, level, mortgaged);
                 if (level == 5 && !mortgaged) Beacon(holder, new Vector3(0f, top + 0.04f, 0f), 0.05f);
             }
-            if (deed.Kind == SpaceType.Property && (level < 0 || mortgaged)) Sign(holder, w);
+            // For sale: a sign swinging on its arm. Mortgaged: a red banner across the front with a padlock.
+            if (deed.Kind == SpaceType.Property && level < 0) Sign(holder, w);
+            if (mortgaged) MortgageBanner(holder, deed.Kind == SpaceType.Property ? w : TileW * 0.6f, top);
             return holder.gameObject;
         }
 
@@ -395,9 +265,12 @@ namespace Monopoly.Game
             var model = library.Spawn("Towers", $"Tower_{towerCount++:00}", holder);
             if (model != null)
             {
-                if (withBeacon) Beacon(holder, new Vector3(0f, CityModels.Top(model, holder) + 0.03f, 0f), 0.05f);
+                float top = CityModels.Top(model, holder);
+                if (withBeacon) Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.05f);
+                skyline.Add((new Vector2(center.x, center.z), width / 2f, holder.position.y + top));
                 return holder.position.y + CityModels.Top(model, holder, "Shaft");
             }
+            skyline.Add((new Vector2(center.x, center.z), width / 2f, holder.position.y + height + 0.4f));
             TowerParts(holder, width, height, color, withBeacon, skin);
             return holder.position.y + (height > 1.3f ? height * 0.7f : height);
         }
@@ -428,15 +301,6 @@ namespace Monopoly.Game
             if (withBeacon) Beacon(holder, new Vector3(0f, y + 0.03f, 0f), 0.05f);
         }
 
-        /// <summary>A FOR SALE sign on a post at the front left of the lot, clear of porches and columns.</summary>
-        void Sign(Transform holder, float w)
-        {
-            float x = -w * 0.4f, z = -w * 0.52f;
-            Box(holder, wood, new Vector3(x, 0.08f, z), new Vector3(0.012f, 0.16f, 0.012f));
-            Box(holder, white, new Vector3(x, 0.17f, z - 0.01f), new Vector3(0.16f, 0.09f, 0.01f));
-            Box(holder, beacon, new Vector3(x, 0.17f, z - 0.016f), new Vector3(0.13f, 0.028f, 0.002f));
-        }
-
         /// <summary>The three-tier glass landmark in the center cell; returns the height of its second-tier roof edge.</summary>
         float Landmark(Vector3 center, float lot)
         {
@@ -446,9 +310,12 @@ namespace Monopoly.Game
             var model = library.Spawn("Specials", "Landmark", holder);
             if (model != null)
             {
-                Beacon(holder, new Vector3(0f, CityModels.Top(model, holder) + 0.03f, 0f), 0.06f);
+                float top = CityModels.Top(model, holder);
+                Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.06f);
+                skyline.Add((new Vector2(center.x, center.z), lot * 0.45f, holder.position.y + top));
                 return holder.position.y + CityModels.Top(model, holder, "Shaft");
             }
+            skyline.Add((new Vector2(center.x, center.z), lot * 0.45f, holder.position.y + 3.6f));
             var glass = new Color(0.55f, 0.72f, 0.90f);
             float w = lot * 0.9f, y = 0f;
             foreach (var (fraction, height) in new[] { (1f, 1.3f), (0.78f, 0.9f), (0.55f, 0.6f) })
@@ -516,8 +383,10 @@ namespace Monopoly.Game
             var park = new GameObject("Fountain").transform;
             park.SetParent(root, false);
             park.position = center + Vector3.up * (Base + 0.03f);
-            if (library.Spawn("Specials", "Fountain", park) != null)
+            var fountainModel = library.Spawn("Specials", "Fountain", park);
+            if (fountainModel != null)
             {
+                Spray(park, CityModels.Top(fountainModel, park, "Tiers") - 0.03f);
                 // The corner trees still draw from the seeded sequence, so the rest of the layout stays the same.
                 for (int n = 0; n < 4; n++)
                     Trees(center + new Vector3((n % 2 - 0.5f) * size * 0.75f, 0f, (n / 2 - 0.5f) * size * 0.75f), size * 0.18f, 1);
@@ -575,6 +444,9 @@ namespace Monopoly.Game
 
         // ---- life ----
 
+        /// <summary>The traffic, in order along both loops: sedans, a taxi, vans, a sports car, a pickup, a bus and a police car.</summary>
+        static readonly string[] CarModels = { "Car0", "Car1", "Car2", "Car3", "Car4", "Car5", "Car1", "Police", "Car0", "Car3" };
+
         void BuildCars()
         {
             var carColors = new[] { new Color(0.9f, 0.15f, 0.15f), new Color(0.95f, 0.8f, 0.1f), new Color(0.2f, 0.45f, 0.9f), Color.white, new Color(0.15f, 0.6f, 0.3f) };
@@ -591,7 +463,7 @@ namespace Monopoly.Game
                     var car = new GameObject("Car").transform;
                     car.SetParent(root, false);
                     var color = carColors[rng.Next(carColors.Length)];
-                    if (library.Spawn("Specials", "Car" + (cars.Count % 3), car, accent: color) == null)
+                    if (library.Spawn("Vehicles", CarModels[cars.Count % CarModels.Length], car, accent: color) == null)
                     {
                         var paint = kit.Lit(color, 0.3f, 0.7f);
                         Box(car, paint, new Vector3(0f, 0.02f, 0f), new Vector3(0.08f, 0.035f, 0.16f));
@@ -613,7 +485,7 @@ namespace Monopoly.Game
                 var from = car.Path[seg];
                 var to = car.Path[(seg + 1) % car.Path.Length];
                 float t = Mathf.InverseLerp(car.Cumulative[seg], car.Cumulative[seg + 1], car.Distance);
-                car.Body.position = Vector3.Lerp(from, to, t) + Vector3.up * (Base + 0.014f);
+                car.Body.position = Vector3.Lerp(from, to, t) + Vector3.up * (Base + 0.004f);
                 car.Body.rotation = Quaternion.LookRotation(to - from);
             }
             // Beacons on rebuilt or crumbled buildings are gone; drop them as they turn up.
@@ -623,8 +495,11 @@ namespace Monopoly.Game
                 if (renderer == null) beacons.RemoveAt(n);
                 else renderer.enabled = Mathf.Repeat(Time.time * 0.8f + phase, 1f) < 0.5f;
             }
-            if (plane != null) FlyPlane();
-            if (swinger != null) Swing();
+            library.AnimateWater(Time.time);
+            FlyAirliner();
+            FlyHelicopter();
+            Swing();
+            AnimateEffects();
         }
 
         // ---- animation ----
@@ -723,7 +598,18 @@ namespace Monopoly.Game
         /// <summary>Tar and gravel for a flat roof.</summary>
         Material FlatRoof(float width, float depth) => Roofing(RoofStyle.Gravel, new Color(0.55f, 0.55f, 0.57f), width, depth);
 
-        void OnDestroy() => skins?.Dispose();
+        void OnDestroy()
+        {
+            skins?.Dispose();
+            library?.Dispose();
+            if (road != null) Destroy(road);
+            foreach (var m in extraMaterials) Destroy(m);
+            foreach (var m in extraMeshes) Destroy(m);
+        }
+
+        /// <summary>Materials and meshes this city made outside the kit's cache, destroyed with it.</summary>
+        readonly List<Material> extraMaterials = new List<Material>();
+        readonly List<Mesh> extraMeshes = new List<Mesh>();
 
         /// <summary>
         /// A material from one of the Art/City photos, tiled so one copy covers <paramref name="tileSize"/> units of a

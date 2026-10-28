@@ -8,7 +8,8 @@ namespace Monopoly.Game
     /// <summary>
     /// The city's Blender models in Resources/Art/CityModels (built by Tools~/Blender/build_city.py): one FBX per
     /// property with a child per development level (L0 to L5), Towers (Tower_00..., one per <see cref="CityView"/>
-    /// tower in build order) and Specials (landmark, station, utilities, fountain, trees, cars).
+    /// tower in build order), Specials (landmark, station, utilities, fountain, trees) and Vehicles (cars, airliner,
+    /// helicopter and rotors, crane, the web-swinger's limbs).
     /// Each material is named by its role, <c>Kind_style_RRGGBB[_mMetal_sSmooth]</c>, and rebuilt here with the
     /// game's own textures (<see cref="BuildingSkins"/>) through the shared <see cref="ModelKit"/> cache, so a
     /// caller can tone the colors (faded when unowned, gray when mortgaged). The models' UVs are baked to the
@@ -22,10 +23,40 @@ namespace Monopoly.Game
         readonly BuildingSkins skins;
         readonly Dictionary<string, GameObject> files = new Dictionary<string, GameObject>();
 
+        /// <summary>
+        /// Every water surface in the city (pools, fountains, ponds) shares this material: Resources/Materials/Water
+        /// (ripple caustics and a ripple normal map), copied so <see cref="AnimateWater"/> can drift it.
+        /// </summary>
+        public readonly Material Water;
+
         public CityModels(ModelKit modelKit, BuildingSkins buildingSkins)
         {
             kit = modelKit;
             skins = buildingSkins;
+            var water = Resources.Load<Material>("Materials/Water");
+            Water = water != null ? new Material(water) : kit.Lit(new Color(0.35f, 0.62f, 0.85f), 0.2f, 0.9f);
+        }
+
+        /// <summary>Drifts the ripples and lets the surface swell a little; call every frame.</summary>
+        public void AnimateWater(float time)
+        {
+            Water.mainTextureOffset = new Vector2(time * 0.031f, time * 0.019f + Mathf.Sin(time * 0.6f) * 0.03f);
+            if (Water.HasProperty("_BumpScale")) Water.SetFloat("_BumpScale", 0.75f + Mathf.Sin(time * 1.3f) * 0.25f);
+        }
+
+        public void Dispose() => UnityEngine.Object.Destroy(Water);
+
+        /// <summary>The top centers of the helipads (chunks named Helipad) under <paramref name="root"/>.</summary>
+        public static List<Vector3> Helipads(Transform root)
+        {
+            var pads = new List<Vector3>();
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+                if (r.name.EndsWith("_Helipad"))
+                {
+                    var b = r.bounds;
+                    pads.Add(new Vector3(b.center.x, b.max.y, b.center.z));
+                }
+            return pads;
         }
 
         /// <summary>
@@ -102,6 +133,7 @@ namespace Monopoly.Game
                 case 'O': return Photo(skins.GlassOffice, color, 0.1f, 0.55f);
                 case 'T': return Photo(skins.TiledBands, color, 0f, 0.25f);
                 case 'E': return kit.Lit(color, 0f, 0.9f);
+                case 'A': return Water;
                 default: return kit.Lit(color, metallic, smoothness < 0f ? 0.3f : smoothness);
             }
         }

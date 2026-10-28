@@ -453,6 +453,8 @@ def penthouse(b, w, y, kind):
         water_tank(b, w * 0.18, y, w * 0.12, dia=min(0.09, w * 0.3), h=min(0.08, w * 0.26))
         ac_unit(b, -w * 0.22, y, -w * 0.2, 0.045)
     elif kind == "helipad":
+        # Its own chunk, so the helicopter can find the pad (CityModels.Helipads).
+        b.chunk("Helipad")
         s = w * 0.78
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -463,6 +465,7 @@ def penthouse(b, w, y, kind):
         for sx in (-1, 1):
             b.box((sx * s * 0.12, y + 0.053, 0), (s * 0.05, 0.002, s * 0.36), WHITE)
         b.box((0, y + 0.053, 0), (s * 0.24, 0.002, s * 0.05), WHITE)
+        b.chunk("Roof")
     else:
         pw = w * 0.5
         b.box((0, y + 0.04, w * 0.08), (pw, 0.08, pw * 0.8), P("metal", (0.78, 0.79, 0.8)))

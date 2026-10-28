@@ -317,39 +317,9 @@ def tree_model(kind):
     return b
 
 
-def car(kind):
-    """A small car 0.08 wide and 0.16 long driving toward +Z; the body is the caller's paint color."""
-    b = Builder()
-    tire = C((0.08, 0.08, 0.09), 0.0, 0.3)
-    window = C((0.15, 0.2, 0.26), 0.4, 0.9)
-    L, Wd = 0.16, 0.078
-    if kind == 2:
-        # A box van.
-        b.box((0, 0.042, -0.01), (Wd, 0.06, 0.13), PAINT, bevel=0.004)
-        b.box((0, 0.035, 0.06), (Wd, 0.045, 0.04), PAINT, bevel=0.004)
-        b.box((0, 0.05, 0.081), (Wd - 0.012, 0.018, 0.003), window)
-        b.box((0, 0.074, -0.01), (Wd * 0.9, 0.004, 0.12), WHITE)
-    else:
-        b.box((0, 0.025, 0), (Wd, 0.026, L), PAINT, bevel=0.005)
-        b.loft([(-Wd * 0.46, -L * 0.3), (Wd * 0.46, -L * 0.3), (Wd * 0.46, L * 0.18), (-Wd * 0.46, L * 0.18)],
-               [(-Wd * 0.4, -L * 0.22), (Wd * 0.4, -L * 0.22), (Wd * 0.4, L * 0.08), (-Wd * 0.4, L * 0.08)],
-               0.038, 0.062, window, cap=PAINT)
-        if kind == 1:
-            b.box((0, 0.068, -0.01), (0.03, 0.012, 0.016), C((0.95, 0.85, 0.2)))
-            b.box((0, 0.025, 0), (Wd + 0.002, 0.006, L * 0.6), C((0.1, 0.1, 0.1)))
-    for sx in (-1, 1):
-        for sz in (-0.05, 0.05):
-            b.cyl((sx * Wd * 0.48, 0.015, sz), 0.03, 0.012, tire, segs=10, r=rot(0, 0, 90))
-    for sx in (-1, 1):
-        b.box((sx * Wd * 0.32, 0.03, L / 2 + 0.001), (0.014, 0.008, 0.002), LAMP)
-        b.box((sx * Wd * 0.32, 0.03, -L / 2 - 0.001), (0.014, 0.008, 0.002), C((0.9, 0.1, 0.1)))
-    return b
-
-
 def build():
     groups = {"Landmark": landmark(), "Station": station(), "PowerPlant": power_plant(), "WaterTower": water_tower(),
               "Fountain": fountain()}
     for k in range(3):
         groups["Tree%d" % k] = tree_model(k)
-        groups["Car%d" % k] = car(k)
     return groups

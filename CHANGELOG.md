@@ -2,6 +2,17 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Living city: lot animations, water, roads, traffic, airliner, helicopter, web-swinger
+
+### Added
+- **Lot animations.** For sale: a FOR SALE board sways from a post arm. Bought or traded: the sign flies off and the building pops up in confetti in the owner's color. Houses and hotels: scaffolding and a tower crane go up, the building grows floor by floor in puffs of dust, then they come down (a hotel ends in fireworks). Selling a house lowers the building in dust. Mortgaged: the building goes gray and a red MORTGAGED banner unrolls with crossed chains and a swinging padlock. Lifting the mortgage: gold sparkles and a bounce.
+- **Animated water** on every water surface (fountains, pools): drifting ripple caustics with a moving normal map (`Resources/Materials/Water`). Fountains spray droplets into their basins.
+- **Roads use Road014C** (`road.jpg` + normal map, `Resources/Materials/Road`) laid along each street, with dashed white center lines, zebra crosswalks at every intersection and a double yellow line on the dice street.
+- **Detailed traffic:** sedans, a taxi, vans, a sports car, a pickup, a city bus and a police car (Blender, `Vehicles.fbx`).
+- **One detailed airliner** with cabin windows, engines, livery, steady red and green wingtip lights, strobes, a beacon and contrails, on a long banking loop above the skyline.
+- **A helicopter** that parks on the rooftop helipads, spins up, lifts off, flies to another pad above the towers and lands, on its own route inside the city.
+- **A detailed web-swinger:** a jointed figure that swings block by block around the streets ringing the center towers, shooting a web to the taller building beside each block, alternating hands, tucking and kicking, and flipping at each corner.
+
 ## 2026-10-28: The city remodeled in Blender, a New York skyline downtown
 
 ### Added

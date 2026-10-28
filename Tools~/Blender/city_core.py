@@ -18,6 +18,7 @@ textures and tints (so unowned buildings can still fade and mortgaged ones go gr
     T  tiled cladding photo (tiled_facade), 7 floors per copy, snapped to whole floors
     C  plain color; style "paint" is replaced by the caller's accent color (a car's paint)
     E  glowing color (lamps, signs)
+    A  water (CityModels' animated ripple material), one ripple copy per 0.3 units
 
 UVs are baked so every material can use a tiling of (1, 1) in Unity.
 """
@@ -37,6 +38,7 @@ KINDS = {
     "G": (1.3 / 32, 1.3 / 24, True, True, 32, 24),
     "O": (0.09, 0.11, True, True, 14, 8),
     "T": (0.77, 0.11, False, True, 1, 7),
+    "A": (0.3, 0.3, False, False, 1, 1),
 }
 
 # Rough colors of each texture, only so Blender's viewport preview reads like the game.
@@ -259,6 +261,41 @@ class Builder:
             if (f.calc_center_median() - center).dot(f.normal) < 0:
                 f.normal_flip()
         self._assign(set(faces), mat, top_mat=cap)
+        return faces
+
+    def tube(self, sections, mat, segs=16, sy=1.0):
+        """
+        A smooth body of revolution along Z through sections [(z, radius, y_center)], closed at both ends
+        (a fuselage, a boom). sy squashes it vertically.
+        """
+        bm = self.bm
+        rings = []
+        for z, r, yc in sections:
+            ring = []
+            for i in range(segs):
+                a = i / segs * math.tau
+                ring.append(bm.verts.new(self.offset @ Vector((math.cos(a) * r, yc + math.sin(a) * r * sy, z))))
+            rings.append(ring)
+        faces = []
+        for k in range(len(rings) - 1):
+            a, b2 = rings[k], rings[k + 1]
+            for i in range(segs):
+                j = (i + 1) % segs
+                faces.append(bm.faces.new((a[i], a[j], b2[j], b2[i])))
+        caps = [bm.faces.new(rings[0]), bm.faces.new(list(reversed(rings[-1])))]
+        bm.normal_update()
+        for k, (z, r, yc) in enumerate(sections[:-1]):
+            for i in range(segs):
+                f = faces[k * segs + i]
+                axis = self.offset @ Vector((0, (yc + sections[k + 1][2]) / 2, (z + sections[k + 1][0]) / 2))
+                if (f.calc_center_median() - axis).dot(f.normal) < 0:
+                    f.normal_flip()
+        for f, end in zip(caps, (0, -1)):
+            outward = self.offset.to_3x3() @ Vector((0, 0, -1 if sections[end][0] < sections[-1 - end][0] else 1))
+            if f.normal.dot(outward) < 0:
+                f.normal_flip()
+        self._assign(set(faces) | set(caps), mat)
+        self.current.smooth.update(faces)
         return faces
 
     def torus(self, center, radius, tube, mat, segs=24, tube_segs=8, r=None):

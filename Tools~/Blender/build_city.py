@@ -18,7 +18,7 @@ import city_core, city_parts, city_properties  # noqa: E402
 
 for _m in (city_core, city_parts, city_properties):
     importlib.reload(_m)
-for _name in ("city_towers", "city_specials"):
+for _name in ("city_towers", "city_specials", "city_vehicles"):
     if _name in sys.modules:
         importlib.reload(sys.modules[_name])
 
@@ -51,4 +51,11 @@ def export_all():
     export_properties()
     export_towers()
     export_specials()
+    export_vehicles()
     city_core.clear_scene()
+
+
+def export_vehicles():
+    import city_vehicles
+    importlib.reload(city_vehicles)
+    city_core.export("Vehicles", city_vehicles.build())
