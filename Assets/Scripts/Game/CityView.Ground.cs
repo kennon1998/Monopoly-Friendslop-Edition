@@ -54,7 +54,9 @@ namespace Monopoly.Game
             cobbleMat = cobbleTex != null ? kit.Lit(new Color(1.05f, 1.02f, 0.98f), 0f, 0.15f, cobbleTex) : kit.Lit(new Color(0.72f, 0.68f, 0.62f), 0f, 0.15f);
             pathMat = kit.Lit(new Color(0.86f, 0.80f, 0.68f), 0f, 0.08f);
             mulchMat = kit.Lit(new Color(0.36f, 0.25f, 0.17f), 0f, 0.05f);
-            sandMat = kit.Lit(new Color(0.93f, 0.85f, 0.64f), 0f, 0.05f);
+            var sand = SandTexture(false);
+            extraTextures.Add(sand);
+            sandMat = kit.Lit(Color.white, 0f, 0.05f, sand);
             curbMat = kit.Lit(new Color(0.80f, 0.79f, 0.76f), 0f, 0.2f);
             plinthMat = kit.Lit(new Color(0.74f, 0.69f, 0.62f), 0f, 0.15f);
             copingMat = kit.Lit(new Color(0.93f, 0.91f, 0.87f), 0f, 0.25f);
@@ -108,6 +110,7 @@ namespace Monopoly.Game
                     if (k > 0)
                     {
                         var between = start + along * (k * TileW) + inward * (0.07f * TileW);
+                        between.y = WalkTop;
                         Lamp(between);
                         if (k % 3 == 1) Hydrant(between + along * 0.1f);
                     }
@@ -157,8 +160,8 @@ namespace Monopoly.Game
             }
             // A shop's forecourt: planters either side of the door and a bench.
             foreach (float s in new[] { -1f, 1f })
-                Planter(edge + inward * (0.16f * TileW) + along * (s * 0.36f * TileW), decor.Next(3));
-            Bench(edge + inward * (0.12f * TileW) + along * (0.2f * TileW), along);
+                Planter(edge + inward * (0.16f * TileW) + along * (s * 0.36f * TileW) + Vector3.up * WalkTop, decor.Next(3));
+            Bench(edge + inward * (0.12f * TileW) + along * (0.2f * TileW) + Vector3.up * WalkTop, along);
         }
 
         /// <summary>A corner cell: cobbles out to the dice streets, a round planter with a tree on the inner corner.</summary>
@@ -359,7 +362,6 @@ namespace Monopoly.Game
 
         void Lamp(Vector3 p)
         {
-            p.y = Mathf.Max(p.y, WalkTop);
             ground.Cylinder(darkGreenMat, p, 0.012f, 0.13f, false);
             ground.Box(darkGreenMat, p + Vector3.up * 0.13f, new Vector3(0.02f, 0.006f, 0.02f), castShadows: false);
             ground.Ball(lampGlobeMat, p + Vector3.up * 0.143f, Vector3.one * 0.024f, false);
@@ -367,16 +369,16 @@ namespace Monopoly.Game
 
         void Hydrant(Vector3 p)
         {
-            p.y = Mathf.Max(p.y, WalkTop);
             ground.Cylinder(hydrantMat, p, 0.016f, 0.026f, false);
             ground.Ball(hydrantMat, p + Vector3.up * 0.027f, Vector3.one * 0.016f, false);
         }
 
         void Bench(Vector3 p, Vector3 along)
         {
-            p.y = Mathf.Max(p.y, WalkTop);
             float yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg + 90f;
             var r = Quaternion.Euler(0f, yaw, 0f);
+            // The backrest is on local +Z, so a sitter faces the other way.
+            benches.Add((p + Vector3.up * 0.0005f, yaw + 180f));
             ground.Box(woodMat, p + Vector3.up * 0.016f, new Vector3(0.07f, 0.005f, 0.022f), r, false);
             ground.Box(woodMat, p + r * new Vector3(0f, 0.03f, 0.011f), new Vector3(0.07f, 0.02f, 0.004f), r, false);
             foreach (float s in new[] { -0.03f, 0.03f })
@@ -385,7 +387,6 @@ namespace Monopoly.Game
 
         void Kiosk(Vector3 p)
         {
-            p.y = Mathf.Max(p.y, WalkTop);
             ground.Box(darkGreenMat, p + Vector3.up * 0.03f, new Vector3(0.06f, 0.06f, 0.045f));
             ground.Box(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), p + Vector3.up * 0.066f, new Vector3(0.075f, 0.012f, 0.06f));
         }
@@ -393,7 +394,6 @@ namespace Monopoly.Game
         /// <summary>A stone planter box with a shrub, a flowering bush or a little topiary ball.</summary>
         void Planter(Vector3 p, int kind)
         {
-            p.y = Mathf.Max(p.y, WalkTop);
             ground.Box(copingMat, p + Vector3.up * 0.017f, new Vector3(0.07f, 0.034f, 0.07f));
             var soil = p + Vector3.up * 0.034f;
             switch (kind)
@@ -440,23 +440,29 @@ namespace Monopoly.Game
             Mesh(sand, "Sandpit", sandMat);
         }
 
-        /// <summary>One of the Blender tree models (or a primitive one), swaying gently.</summary>
+        /// <summary>One of the <see cref="TreeKit"/> trees (picked and turned by its position), swaying gently.</summary>
         void Tree(Vector3 p, float size, float sway)
         {
-            int kind = Mathf.Abs(Mathf.RoundToInt(p.x * 37f + p.z * 53f)) % 3;
+            int kind = TreeKind(p);
             var tree = new GameObject("Tree").transform;
             tree.SetParent(root, false);
             tree.position = p;
             float yaw = (p.x * 131f + p.z * 71f) % 360f;
             tree.rotation = Quaternion.Euler(0f, yaw, 0f);
             tree.localScale = Vector3.one * (size / 0.2f);
-            if (library.Spawn("Specials", "Tree" + kind, tree) == null)
-            {
-                kit.Cylinder(tree, trunk, Vector3.zero, 0.025f, 0.08f);
-                kit.Ball(tree, leaves, Vector3.up * 0.13f, Vector3.one * 0.14f);
-            }
+            tree.gameObject.AddComponent<MeshFilter>().sharedMesh = TreeKit.Get(kind);
+            tree.gameObject.AddComponent<MeshRenderer>().sharedMaterials = TreeMaterials(kind);
             swaying.Add((tree, Phase(p), sway, yaw));
         }
+
+        /// <summary>Mostly broadleaves, about one in five a conifer, chosen from the position so the city looks the same each game.</summary>
+        static int TreeKind(Vector3 p)
+        {
+            int h = Mathf.Abs(Mathf.RoundToInt(p.x * 37f + p.z * 53f)) % 10;
+            return h < 8 ? h % 4 : 4 + h % 2;
+        }
+
+        Material[] TreeMaterials(int kind) => new[] { kit.Lit(TreeKit.Bark, 0f, 0.1f), kit.Lit(TreeKit.Leaves[kind], 0f, 0.15f) };
 
         /// <summary>A size from the decoration's own random sequence.</summary>
         float Range2(float min, float max) => min + (float)decor.NextDouble() * (max - min);
@@ -498,24 +504,70 @@ namespace Monopoly.Game
             return t;
         }
 
-        /// <summary>Stylized lawn: two greens in soft patches with darker flecks and faint mowing stripes.</summary>
+        /// <summary>
+        /// Stylized lawn, 512 px and seamless: three greens in drifting patches, sunnier yellow-green swathes, darker
+        /// clover clumps, fine blade grain, faint mowing stripes and a scatter of tiny white and yellow flowers.
+        /// </summary>
         static Texture2D GrassTexture()
         {
-            const int N = 256;
+            const int N = 512;
             var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = "Lawn" };
             var px = new Color[N * N];
-            var a = new Color(0.33f, 0.60f, 0.22f);
-            var b = new Color(0.47f, 0.72f, 0.27f);
+            var deep = new Color(0.25f, 0.52f, 0.20f);
+            var mid = new Color(0.36f, 0.64f, 0.25f);
+            var sunny = new Color(0.55f, 0.74f, 0.27f);
+            var clover = new Color(0.20f, 0.45f, 0.20f);
+            var rnd = new System.Random(5);
             for (int y = 0; y < N; y++)
             for (int x = 0; x < N; x++)
             {
-                // Tileable noise: sample on a torus by blending the four wrapped corners.
                 float u = x / (float)N, v = y / (float)N;
-                float n = Tile(u, v, 4f) * 0.65f + Tile(u, v, 16f) * 0.35f;
-                var c = Color.Lerp(a, b, Mathf.SmoothStep(0.2f, 0.8f, n));
-                float fleck = Tile(u, v, 64f);
-                if (fleck > 0.72f) c *= 0.86f;
-                c *= 0.97f + 0.03f * Mathf.Sign(Mathf.Sin(u * Mathf.PI * 8f));
+                float broad = Tile(u, v, 3f), patch = Tile(u, v, 9f), fine = Tile(u, v, 48f), grain = Tile(u, v, 160f);
+                var c = Color.Lerp(deep, mid, Mathf.SmoothStep(0.25f, 0.75f, broad));
+                c = Color.Lerp(c, sunny, Mathf.SmoothStep(0.62f, 0.85f, patch) * 0.7f);
+                if (Tile(u + 0.31f, v + 0.17f, 22f) > 0.68f) c = Color.Lerp(c, clover, 0.55f);
+                c *= 0.9f + 0.12f * fine + 0.06f * (grain - 0.5f);
+                c *= 0.985f + 0.015f * Mathf.Sign(Mathf.Sin(u * Mathf.PI * 8f));
+                px[y * N + x] = c;
+            }
+            // Tiny flowers: 3 px dots, white daisies and yellow buttercups.
+            for (int n = 0; n < 260; n++)
+            {
+                int cx = rnd.Next(N), cy = rnd.Next(N);
+                var petal = n % 3 == 0 ? new Color(1f, 0.86f, 0.25f) : new Color(0.97f, 0.97f, 0.93f);
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (dx == 0 || dy == 0) px[((cy + dy + N) % N) * N + (cx + dx + N) % N] = dx == 0 && dy == 0 ? new Color(1f, 0.8f, 0.2f) : petal;
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
+        /// <summary>
+        /// Seamless beach sand: warm grains with soft wind ripples and darker and lighter specks; the wet sand by the
+        /// water is darker and smoother.
+        /// </summary>
+        static Texture2D SandTexture(bool wet)
+        {
+            const int N = 256;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8, name = wet ? "Wet Sand" : "Sand" };
+            var px = new Color[N * N];
+            var dry = new Color(0.95f, 0.86f, 0.64f);
+            var damp = new Color(0.74f, 0.64f, 0.47f);
+            var rnd = new System.Random(wet ? 13 : 12);
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float u = x / (float)N, v = y / (float)N;
+                float warp = Tile(u, v, 4f) * 2f;
+                float ripple = Mathf.Sin((v * 6f + warp) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                var c = wet ? damp : dry;
+                c *= (wet ? 0.97f : 0.93f) + (wet ? 0.03f : 0.07f) * ripple;
+                c *= 0.94f + 0.08f * Tile(u, v, 24f);
+                float speck = (float)rnd.NextDouble();
+                if (speck > 0.985f) c *= 0.8f;
+                else if (speck < 0.012f) c = Color.Lerp(c, Color.white, 0.4f);
                 px[y * N + x] = c;
             }
             t.SetPixels(px);

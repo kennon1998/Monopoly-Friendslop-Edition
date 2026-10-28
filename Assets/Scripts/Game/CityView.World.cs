@@ -44,12 +44,18 @@ namespace Monopoly.Game
             public float Speed, Distance;
             public bool Loop = true;
             public float Bob;
+            /// <summary>Where it is and which way it faces this frame (citizens read these; they have no transform).</summary>
+            public Vector3 Position, Heading = Vector3.forward;
         }
         readonly List<Mover> movers = new List<Mover>();
         readonly List<(Transform t, float speed)> spinners = new List<(Transform, float)>();
         /// <summary>Ferris wheel cabins: (cabin, wheel hub) — they hang level as the wheel turns.</summary>
         readonly List<Transform> cabins = new List<Transform>();
         Transform blimp;
+        /// <summary>The sea's own copies of the water material (deep, mid, shallows), drifted with it.</summary>
+        Material seaMat, midWaterMat, shallowMat, foamMat;
+        Texture2D wetSandTexture;
+        readonly List<(Transform surf, float phase)> surfs = new List<(Transform, float)>();
 
         void BuildWorld()
         {
@@ -64,6 +70,12 @@ namespace Monopoly.Game
             worldGravel = new MeshData();
             worldWater = new MeshData();
             roofDarkMat = kit.Lit(new Color(0.36f, 0.37f, 0.40f), 0f, 0.2f);
+            seaMat = WaterTint(new Color(0.42f, 0.62f, 0.95f));
+            midWaterMat = WaterTint(new Color(0.55f, 0.85f, 1f));
+            shallowMat = WaterTint(new Color(0.72f, 1.05f, 1.02f));
+            foamMat = kit.Lit(new Color(0.86f, 0.94f, 0.97f), 0f, 0.6f);
+            wetSandTexture = SandTexture(true);
+            extraTextures.Add(wetSandTexture);
             brickWorldMat = skins.BrickPhoto != null ? kit.Lit(Color.white, 0f, 0.2f, skins.BrickPhoto) : kit.Lit(new Color(0.66f, 0.36f, 0.28f));
             windowMat = kit.Lit(new Color(0.55f, 0.66f, 0.78f), 0.1f, 0.7f);
             shirtMats = new[]
@@ -88,6 +100,7 @@ namespace Monopoly.Game
             BuildHorizon();
             BuildBlimp();
             DowntownWalkers();
+            PopulateCity();
 
             Mesh(worldPave, "World Paving", paveMat);
             // The lawn texture, a shade deeper so the open ground doesn't outshine the lots.
@@ -97,7 +110,7 @@ namespace Monopoly.Game
             Mesh(worldDeck, "Boardwalk", kit.Lit(new Color(0.62f, 0.45f, 0.30f), 0f, 0.2f));
             Mesh(worldGravel, "Ballast", kit.Lit(new Color(0.52f, 0.48f, 0.44f), 0f, 0.1f));
             Mesh(worldWater, "River", library.Water);
-            Mesh(worldSea, "Sea", library.Water);
+            Mesh(worldSea, "Sea", seaMat);
             world.Bake(root, "World", extraMeshes);
         }
 
@@ -212,9 +225,7 @@ namespace Monopoly.Game
             if (!clockwise) System.Array.Reverse(path);
             for (int c = 0; c < count; c++)
             {
-                var person = Person(shirtMats[scenery.Next(shirtMats.Length)]);
-                var m = AddMover(person, path, 0.12f + 0.06f * (float)scenery.NextDouble(), (c + (float)scenery.NextDouble() * 0.6f) / count);
-                m.Bob = 1f;
+                Walker(path, 0.12f + 0.06f * (float)scenery.NextDouble(), (c + (float)scenery.NextDouble() * 0.6f) / count);
             }
         }
 
@@ -231,21 +242,9 @@ namespace Monopoly.Game
                 if ((i + j) % 2 == 0) System.Array.Reverse(path);
                 for (int n = 0; n < 2; n++)
                 {
-                    var m = AddMover(Person(shirtMats[scenery.Next(shirtMats.Length)]), path, 0.06f + 0.03f * (float)scenery.NextDouble(), n * 0.5f + (float)scenery.NextDouble() * 0.2f);
-                    m.Bob = 1f;
+                    Walker(path, 0.06f + 0.03f * (float)scenery.NextDouble(), n * 0.5f + (float)scenery.NextDouble() * 0.2f);
                 }
             }
-        }
-
-        Transform Person(Material shirt)
-        {
-            var person = new GameObject("Person").transform;
-            person.SetParent(root, false);
-            var legs = kit.Lit(new Color(0.22f, 0.24f, 0.32f));
-            kit.Box(person, legs, new Vector3(0f, 0.012f, 0f), new Vector3(0.014f, 0.024f, 0.01f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            kit.Box(person, shirt, new Vector3(0f, 0.033f, 0f), new Vector3(0.018f, 0.02f, 0.012f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            kit.Ball(person, kit.Lit(new Color(0.93f, 0.76f, 0.62f)), new Vector3(0f, 0.05f, 0f), Vector3.one * 0.013f).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return person;
         }
 
         // ---- south: boardwalk, beach, sea, pier ----
@@ -272,23 +271,77 @@ namespace Monopoly.Game
                 world.Box(shirtMats[(int)(t + 9f) % shirtMats.Length], p + new Vector3(0f, 0.13f, -0.04f), new Vector3(0.34f, 0.02f, 0.3f), Quaternion.Euler(-12f, 0f, 0f));
             }
             AddWalkers2(new Vector3(-x, PromenadeY, -9.7f), new Vector3(x, PromenadeY, -9.7f), 30);
-            // People strolling along the water's edge.
-            AddWalkers2(new Vector3(-x, LandY - 0.02f, -Shore + 0.25f), new Vector3(x, LandY - 0.02f, -Shore + 0.25f), 24);
+            // Beach: sand from the boardwalk down to a winding shoreline, then wet sand, surf, and water that deepens
+            // from turquoise shallows to the blue of the open sea.
+            var deck = new List<Vector3>();
+            var shore = new List<Vector3>();
+            var wet = new List<Vector3>();
+            var shallow = new List<Vector3>();
+            var mid = new List<Vector3>();
+            for (float t = -x; t <= x + 0.01f; t += 0.4f)
+            {
+                float z = ShoreZ(t);
+                deck.Add(new Vector3(t, LandY - 0.012f, -deckTo));
+                shore.Add(new Vector3(t, LandY - 0.012f, z));
+                wet.Add(new Vector3(t, LandY - 0.016f, z - 0.35f));
+                shallow.Add(new Vector3(t, SeaY + 0.004f, z - 1.1f - Mathf.Sin(t * 0.37f) * 0.3f));
+                mid.Add(new Vector3(t, SeaY + 0.002f, z - 2.8f - Mathf.Sin(t * 0.21f + 1f) * 0.6f));
+            }
+            worldSand.Band(deck, shore, 0.6f);
+            var wetSand = new MeshData();
+            wetSand.Band(shore, wet, 0.6f);
+            Mesh(wetSand, "Wet Sand", kit.Lit(Color.white, 0f, 0.55f, wetSandTexture));
+            var shallows = new MeshData();
+            shallows.Band(Lowered(wet, SeaY + 0.004f), shallow, 0.9f);
+            Mesh(shallows, "Shallows", shallowMat);
+            var midWater = new MeshData();
+            midWater.Band(Lowered(shallow, SeaY + 0.002f), mid, 0.9f);
+            Mesh(midWater, "Mid Water", midWaterMat);
+            // Two lines of surf that wash in and out over the wet sand.
+            for (int n = 0; n < 2; n++)
+            {
+                var foam = new MeshData();
+                var line = new List<Vector3>();
+                // Broken into runs of foam with gaps, so it reads as surf rather than a painted line.
+                for (int i = 0; i < wet.Count; i++)
+                {
+                    var p = wet[i];
+                    line.Add(new Vector3(p.x, SeaY + 0.03f, p.z + 0.05f - n * 0.35f));
+                    if (line.Count >= 4 + (i * 7 + n * 3) % 6 || i == wet.Count - 1)
+                    {
+                        if (line.Count > 1) foam.Strip(line, n == 0 ? 0.035f : 0.025f);
+                        line.Clear();
+                        i += 1 + (i + n) % 2;
+                    }
+                }
+                var surf = Mesh(foam, "Surf", foamMat).transform;
+                surf.gameObject.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                surfs.Add((surf, n * 1.7f));
+            }
+            // People strolling along the water's edge, following the curve.
+            var stroll = new List<Vector3>();
+            foreach (var p in shore) stroll.Add(p + new Vector3(0f, -0.004f, -0.12f));
+            for (int c = 0; c < 26; c++)
+            {
+                var path = c % 2 == 0 ? stroll.ToArray() : Reversed(stroll);
+                Walker(path, 0.08f + 0.05f * (float)scenery.NextDouble(), (float)scenery.NextDouble());
+            }
 
-            // Beach: sand from the boardwalk down to the water, umbrellas and towels.
-            worldSand.WorldQuad(-x, x, -Shore - 0.4f, -deckTo, LandY - 0.012f, 0.6f);
             for (int n = 0; n < 90; n++)
             {
-                var p = new Vector3(-x + 2f + (float)scenery.NextDouble() * (2f * x - 4f), LandY - 0.012f, -10.8f - (float)scenery.NextDouble() * 1.4f);
-                if (Mathf.Abs(p.x - 3.3f) < 0.6f) continue;
+                float px = -x + 2f + (float)scenery.NextDouble() * (2f * x - 4f);
+                float room = -deckTo - 0.5f - (ShoreZ(px) + 0.5f);
+                var p = new Vector3(px, LandY - 0.012f, -deckTo - 0.5f - (float)scenery.NextDouble() * Mathf.Max(0f, room));
+                if (Mathf.Abs(p.x - 3.3f) < 0.6f || room < 0.1f) continue;
                 var umbrella = shirtMats[scenery.Next(shirtMats.Length)];
                 world.Cylinder(white, p, 0.008f, 0.12f, false);
                 world.Add(ConeMesh, umbrella, Matrix4x4.TRS(p + Vector3.up * 0.12f, Quaternion.identity, new Vector3(0.16f, 0.035f, 0.16f)));
-                world.Box(shirtMats[scenery.Next(shirtMats.Length)], p + new Vector3(0.08f, 0.002f, 0.02f), new Vector3(0.05f, 0.003f, 0.11f), (float)scenery.NextDouble() * 60f - 30f, false);
+                float towelYaw = (float)scenery.NextDouble() * 60f - 30f;
+                world.Box(shirtMats[scenery.Next(shirtMats.Length)], p + new Vector3(0.08f, 0.002f, 0.02f), new Vector3(0.05f, 0.003f, 0.11f), towelYaw, false);
+                towels.Add((p + new Vector3(0.08f, 0.0035f, 0.02f), towelYaw));
             }
-            // The sea out to the horizon, a strip of wet sand at its edge.
-            worldSand.WorldQuad(-x, x, -Shore - 0.4f, -Shore + 0.05f, LandY - 0.02f, 0.6f);
-            worldSea.WorldQuad(-400f, 400f, -400f, -Shore, SeaY, 0.9f);
+            // The open sea out to the horizon, under the shallows.
+            worldSea.WorldQuad(-400f, 400f, -400f, -deckTo, SeaY, 0.9f);
 
             // The pier with its Ferris wheel.
             const float pierX = 3.3f, pierTo = 19f;
@@ -327,11 +380,9 @@ namespace Monopoly.Game
         {
             for (int c = 0; c < count; c++)
             {
-                var person = Person(shirtMats[scenery.Next(shirtMats.Length)]);
                 var offset = Vector3.forward * ((float)scenery.NextDouble() * 0.4f - 0.2f);
                 var path = c % 2 == 0 ? new[] { a + offset, b + offset } : new[] { b + offset, a + offset };
-                var m = AddMover(person, path, 0.1f + 0.07f * (float)scenery.NextDouble(), (float)scenery.NextDouble());
-                m.Bob = 1f;
+                Walker(path, 0.1f + 0.07f * (float)scenery.NextDouble(), (float)scenery.NextDouble());
             }
         }
 
@@ -370,19 +421,17 @@ namespace Monopoly.Game
             wheel.position = foot + Vector3.up * hubY;
             wheel.rotation = Quaternion.identity;
             var rim = kit.Lit(new Color(0.95f, 0.3f, 0.35f), 0.3f, 0.5f);
+            // Spokes, rims and hub turn as one piece: baked into the wheel's own mesh (its local frame).
+            var frame = new Batcher();
             const int spokes = 16;
             for (int n = 0; n < spokes; n++)
             {
                 float a = n * 360f / spokes;
-                var spoke = kit.Box(wheel, steel, Vector3.zero, new Vector3(0.015f, radius * 2f, 0.015f));
-                spoke.transform.localRotation = Quaternion.Euler(0f, 0f, a);
+                frame.Box(steel, Vector3.zero, new Vector3(0.015f, radius * 2f, 0.015f), Quaternion.Euler(0f, 0f, a));
                 var dir = Quaternion.Euler(0f, 0f, a) * Vector3.up;
                 var next = Quaternion.Euler(0f, 0f, a + 360f / spokes) * Vector3.up;
                 foreach (float side in new[] { -0.15f, 0.15f })
-                {
-                    var seg = kit.Box(wheel, rim, (dir + next) / 2f * radius + Vector3.forward * side, new Vector3(0.03f, (next - dir).magnitude * radius, 0.03f));
-                    seg.transform.localRotation = Quaternion.FromToRotation(Vector3.up, next - dir);
-                }
+                    frame.Box(rim, (dir + next) / 2f * radius + Vector3.forward * side, new Vector3(0.03f, (next - dir).magnitude * radius, 0.03f), Quaternion.FromToRotation(Vector3.up, next - dir));
                 var cabinPivot = new GameObject("Cabin").transform;
                 cabinPivot.SetParent(wheel, false);
                 cabinPivot.localPosition = dir * radius;
@@ -390,7 +439,10 @@ namespace Monopoly.Game
                 kit.Box(cabinPivot, white, new Vector3(0f, -0.025f, 0f), new Vector3(0.16f, 0.02f, 0.22f));
                 cabins.Add(cabinPivot);
             }
-            kit.Cylinder(wheel, steel, new Vector3(0f, 0f, -0.25f), 0.1f, 0.5f).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            frame.Box(steel, Vector3.zero, new Vector3(0.1f, 0.1f, 0.5f));
+            frame.Bake(wheel, "Wheel", extraMeshes);
+            foreach (Transform t in wheel)
+                if (t.name.StartsWith("Wheel")) t.gameObject.isStatic = false;
             spinners.Add((wheel, 7f));
         }
 
@@ -581,7 +633,7 @@ namespace Monopoly.Game
         {
             // The land everywhere that isn't sea.
             var land = new MeshData();
-            land.WorldQuad(-400f, 400f, -Shore + 0.3f, 400f, LandY - 0.02f, 3f);
+            land.WorldQuad(-400f, 400f, -10.3f, 400f, LandY - 0.02f, 3f);
             Mesh(land, "Land", kit.Lit(new Color(0.37f, 0.52f, 0.31f), 0f, 0.05f));
             // A ring of towers (none out over the sea), hazier the further out.
             for (int n = 0; n < 150; n++)
@@ -614,41 +666,31 @@ namespace Monopoly.Game
             }
         }
 
-        /// <summary>A cheap distant tree: a trunk and one or two leaf balls, baked.</summary>
+        /// <summary>A distant tree: a <see cref="TreeKit"/> tree baked into the world meshes (it does not sway).</summary>
         void FarTree(Vector3 p, float h)
         {
-            world.Cylinder(trunk, p, h * 0.08f, h * 0.45f, false);
-            var leaf = (int)(p.x * 7f + p.z * 3f) % 2 == 0 ? shrubMat : hedgeMat;
-            world.Ball(leaf, p + Vector3.up * h * 0.7f, new Vector3(h * 0.6f, h * 0.55f, h * 0.6f), false);
+            int kind = TreeKind(p);
+            var mats = TreeMaterials(kind);
+            var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, (p.x * 131f + p.z * 71f) % 360f, 0f), Vector3.one * (h / 0.2f));
+            world.Add(TreeKit.Get(kind), mats[0], m, false, 0);
+            world.Add(TreeKit.Get(kind), mats[1], m, true, 1);
         }
 
         /// <summary>A palm: a leaning trunk in segments and a crown of drooping fronds that sways.</summary>
         void Palm(Vector3 p, float h)
         {
+            // One renderer: the shared TreeKit palm, leaning its own way.
             var palm = new GameObject("Palm").transform;
             palm.SetParent(root, false);
             palm.position = p;
-            var bark = kit.Lit(new Color(0.55f, 0.45f, 0.33f), 0f, 0.1f);
-            var frond = kit.Lit(new Color(0.22f, 0.55f, 0.2f), 0f, 0.2f);
-            float lean = 6f + (float)scenery.NextDouble() * 6f;
-            var top = Vector3.zero;
-            var dir = Quaternion.Euler(lean, (float)scenery.NextDouble() * 360f, 0f) * Vector3.up;
-            for (int n = 0; n < 5; n++)
-            {
-                var seg = kit.Cylinder(palm, bark, top, h * (0.065f - n * 0.006f), h * 0.2f);
-                seg.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
-                seg.transform.localPosition = top + dir * (h * 0.1f);
-                seg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                top += dir * (h * 0.2f);
-                dir = Quaternion.Euler(-3f, 0f, 0f) * dir;
-            }
-            for (int n = 0; n < 7; n++)
-            {
-                var f = kit.Box(palm, frond, Vector3.zero, new Vector3(h * 0.1f, h * 0.012f, h * 0.42f));
-                f.transform.localRotation = Quaternion.Euler(0f, n * 360f / 7f, 0f) * Quaternion.Euler(28f, 0f, 0f);
-                f.transform.localPosition = top + f.transform.localRotation * new Vector3(0f, 0f, h * 0.2f);
-            }
-            swaying.Add((palm, Phase(p), 1.4f, 0f));
+            float yaw = (float)scenery.NextDouble() * 360f;
+            float lean = (float)scenery.NextDouble() * 6f - 3f;
+            palm.rotation = Quaternion.Euler(0f, yaw, 0f);
+            palm.localScale = Vector3.one * h;
+            palm.gameObject.AddComponent<MeshFilter>().sharedMesh = TreeKit.Palm();
+            var r = palm.gameObject.AddComponent<MeshRenderer>();
+            r.sharedMaterials = new[] { kit.Lit(new Color(0.55f, 0.45f, 0.33f), 0f, 0.1f), kit.Lit(new Color(0.22f, 0.55f, 0.2f), 0f, 0.2f) };
+            swaying.Add((palm, Phase(p) + lean, 1.4f, yaw));
         }
 
         void WorldLamp(Vector3 p)
@@ -676,12 +718,47 @@ namespace Monopoly.Game
             }
         }
 
+        /// <summary>
+        /// The shoreline: mostly around <see cref="Shore"/>, with a sandy point to the east and a cove to the west,
+        /// so the water's edge never runs ruler straight.
+        /// </summary>
+        static float ShoreZ(float x) =>
+            -Shore + 0.45f * Mathf.Sin(x * 0.23f) + 0.3f * Mathf.Sin(x * 0.61f + 1.3f)
+            + 1.1f * Mathf.Exp(-Mathf.Pow((x + 12f) / 3.5f, 2f)) - 0.9f * Mathf.Exp(-Mathf.Pow((x - 9f) / 4f, 2f));
+
+        static List<Vector3> Lowered(List<Vector3> points, float y)
+        {
+            var copy = new List<Vector3>(points.Count);
+            foreach (var p in points) copy.Add(new Vector3(p.x, y, p.z));
+            return copy;
+        }
+
+        static Vector3[] Reversed(List<Vector3> points)
+        {
+            var copy = points.ToArray();
+            System.Array.Reverse(copy);
+            return copy;
+        }
+
+        /// <summary>A copy of the animated water in another tint (destroyed with the city, drifted with the original).</summary>
+        Material WaterTint(Color tint)
+        {
+            var m = new Material(library.Water) { color = tint };
+            extraMaterials.Add(m);
+            return m;
+        }
+
         void AnimateWorld()
         {
             float dt = Time.deltaTime, time = Time.time;
+            var drift = library.Water.mainTextureOffset;
+            seaMat.mainTextureOffset = drift;
+            midWaterMat.mainTextureOffset = drift;
+            shallowMat.mainTextureOffset = drift;
+            foreach (var (surf, phase) in surfs)
+                if (surf != null) surf.localPosition = new Vector3(0f, 0f, Mathf.Sin(time * 0.9f + phase) * 0.12f);
             foreach (var m in movers)
             {
-                if (m.T == null) continue;
                 float total = m.Cumulative[m.Loop ? m.Path.Length : m.Path.Length - 1];
                 m.Distance += m.Speed * dt;
                 if (m.Distance > total) m.Distance = m.Loop ? m.Distance % total : 0f;
@@ -693,7 +770,9 @@ namespace Monopoly.Game
                 float t = Mathf.InverseLerp(m.Cumulative[seg], m.Cumulative[seg + 1], m.Distance);
                 var p = Vector3.Lerp(from, to, t);
                 if (m.Bob > 0f) p.y += Mathf.Abs(Mathf.Sin((m.Distance * 40f) + m.Speed * 10f)) * 0.006f * m.Bob;
-                m.T.SetPositionAndRotation(p, Quaternion.LookRotation(to - from));
+                m.Position = p;
+                m.Heading = to - from;
+                if (m.T != null) m.T.SetPositionAndRotation(p, Quaternion.LookRotation(m.Heading));
             }
             foreach (var (t, speed) in spinners)
                 if (t != null) t.Rotate(Vector3.forward, speed * dt, Space.Self);

@@ -99,6 +99,18 @@ namespace Monopoly.Game
             if (kb.leftArrowKey.wasPressedThisFrame) GoTo(viewpoint - 1, false);
             if (kb.oKey.wasPressedThisFrame && !free) { orbit = !orbit; orbitAngle = 0f; }
             ReadDevelopment(kb);
+            if (kb.kKey.wasPressedThisFrame)
+            {
+                // The ride-along cameras use the board camera, which Explore City otherwise keeps switched off.
+                view.CycleFunCamera();
+                view.Director.enabled = view.FunCameraName != null;
+                if (view.FunCameraName == null)
+                {
+                    eye = cam.transform.position;
+                    look = eye + cam.transform.forward * 5f;
+                }
+            }
+            if (view.FunCameraName != null) return;
 
             if (free) FreeLook(kb);
             else Hold();
@@ -193,7 +205,7 @@ namespace Monopoly.Game
             BeginScaled();
             var r = new Rect(24f, RefHeight - 236f, 400f, 212f);
             Fill(r, new Color(0f, 0f, 0f, 0.55f), 12f);
-            string mode = free ? $"Free look  (speed {speed:0.0})" : $"Viewpoint: {Viewpoints[viewpoint].name}{(orbit ? "  (orbiting)" : "")}";
+            string mode = view.FunCameraName != null ? view.FunCameraName + "  (K: next)" : free ? $"Free look  (speed {speed:0.0})" : $"Viewpoint: {Viewpoints[viewpoint].name}{(orbit ? "  (orbiting)" : "")}";
             GUI.Label(new Rect(r.x + 16f, r.y + 10f, r.width - 32f, 26f), "Explore City", heading);
             GUI.Label(new Rect(r.x + 16f, r.y + 38f, r.width - 32f, 22f), mode, text);
             string lots = level < 0 ? "for sale" : level == 0 ? "owned" : level == 5 ? "hotels" : $"{level} house{(level > 1 ? "s" : "")}";
@@ -202,7 +214,7 @@ namespace Monopoly.Game
                 ? "Right mouse: look   WASD: move   Q/E: down/up\nShift: fast   Scroll: speed   F: viewpoints"
                 : "Left/Right: next view   O: orbit   F: free look";
             GUI.Label(new Rect(r.x + 16f, r.y + 90f, r.width - 32f, 44f), help, text);
-            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nM: mortgage   C: owner color\nH: hide this   Esc: back to menu", text);
+            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nM: mortgage   C: owner color   K: ride along\nH: hide this   Esc: back to menu", text);
         }
     }
 }

@@ -205,6 +205,25 @@ namespace Monopoly.Game
                 }
             }
 
+            /// <summary>
+            /// The band between two polylines of the same length, <paramref name="north"/> on the +Z side of
+            /// <paramref name="south"/> (a beach between the boardwalk and the shoreline).
+            /// </summary>
+            public void Band(List<Vector3> north, List<Vector3> south, float tile)
+            {
+                int s = vertices.Count;
+                for (int n = 0; n < north.Count; n++)
+                {
+                    Vertex(north[n], tile);
+                    Vertex(south[n], tile);
+                }
+                for (int n = 0; n < north.Count - 1; n++)
+                {
+                    int a = s + 2 * n, b = a + 2;
+                    triangles.AddRange(new[] { a, b, b + 1, a, b + 1, a + 1 });
+                }
+            }
+
             void Vertex(Vector3 p, float tile)
             {
                 vertices.Add(p);

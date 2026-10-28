@@ -89,7 +89,14 @@ namespace Monopoly.Game
                         FlingSign(old);
                         StartCoroutine(Sink(old));
                     }
-                    yield return Rise(t, 0.25f, true);
+                    if (change == Change.Sold)
+                    {
+                        // Like Monopoly Plus: a crate in the owner's color drops onto the lot and bursts open.
+                        t.localScale = new Vector3(1f, 0.001f, 1f);
+                        yield return CrateDrop(lot, owner);
+                        yield return Rise(t, 0f, true);
+                    }
+                    else yield return Rise(t, 0.25f, true);
                     Confetti(lot.Center + Vector3.up * (Base + top * 0.8f), owner, 36);
                     break;
                 case Change.Mortgaged:
@@ -322,6 +329,70 @@ namespace Monopoly.Game
             g.transform.position = position;
             g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bits.Add(new Bit { T = g.transform, Velocity = velocity, Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(200f, 720f) * (ball ? 0f : 1f), Scale = size, Life = life, Gravity = gravity, Grow = grow });
+        }
+
+        /// <summary>
+        /// A wooden shipping crate banded in the owner's color, stamped with a gold $, falls onto the lot, lands with
+        /// a squash and a puff of dust, then bursts: its planks fly off and the new building rises out of it.
+        /// </summary>
+        IEnumerator CrateDrop(Lot lot, Color owner)
+        {
+            float size = lot.Width * 0.85f;
+            var crate = new GameObject("Crate").transform;
+            crate.SetParent(root, false);
+            crate.rotation = Quaternion.LookRotation(lot.Inward, Vector3.up);
+            var plank = kit.Lit(new Color(0.66f, 0.47f, 0.28f), 0f, 0.2f);
+            var frame = kit.Lit(new Color(0.45f, 0.30f, 0.17f), 0f, 0.2f);
+            var band = kit.Lit(owner, 0.1f, 0.5f);
+            var gold = kit.Lit(new Color(1f, 0.82f, 0.25f), 0.7f, 0.7f);
+            kit.Box(crate, plank, new Vector3(0f, size / 2f, 0f), Vector3.one * size);
+            // Frame battens on every edge, a band in the owner's color round the middle, and a $ on the front.
+            for (int e = 0; e < 4; e++)
+            {
+                float x = (e % 2 == 0 ? -0.5f : 0.5f) * size, z = (e / 2 == 0 ? -0.5f : 0.5f) * size;
+                kit.Box(crate, frame, new Vector3(x, size / 2f, z), new Vector3(0.025f, size + 0.01f, 0.025f));
+            }
+            foreach (float y in new[] { 0.01f, size - 0.01f })
+            {
+                kit.Box(crate, frame, new Vector3(0f, y, -size / 2f), new Vector3(size, 0.025f, 0.025f));
+                kit.Box(crate, frame, new Vector3(0f, y, size / 2f), new Vector3(size, 0.025f, 0.025f));
+                kit.Box(crate, frame, new Vector3(-size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
+                kit.Box(crate, frame, new Vector3(size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
+            }
+            kit.Box(crate, band, new Vector3(0f, size / 2f, 0f), new Vector3(size + 0.012f, size * 0.16f, size + 0.012f));
+            kit.Box(crate, gold, new Vector3(0f, size * 0.5f, -size / 2f - 0.008f), new Vector3(size * 0.1f, size * 0.42f, 0.006f));
+            foreach (float y in new[] { 0.36f, 0.5f, 0.64f })
+                kit.Box(crate, gold, new Vector3((y - 0.5f) * size * -0.5f, size * y, -size / 2f - 0.009f), new Vector3(size * 0.26f, size * 0.07f, 0.006f));
+
+            var ground = lot.Center + Vector3.up * LotTop;
+            // The drop: falling from high above, a little spin as it comes.
+            for (float k = 0f; k < 1f; k += Step / 0.45f)
+            {
+                crate.position = ground + Vector3.up * (1.6f * (1f - k * k));
+                crate.rotation = Quaternion.LookRotation(lot.Inward, Vector3.up) * Quaternion.Euler(0f, (1f - k) * 25f, 0f);
+                yield return null;
+            }
+            crate.position = ground;
+            Dust(lot.Center, lot.Width, 10, 0.7f);
+            for (float k = 0f; k < 1f; k += Step / 0.22f)
+            {
+                float squash = Mathf.Sin(k * Mathf.PI) * 0.2f;
+                crate.localScale = new Vector3(1f + squash, 1f - squash, 1f + squash);
+                yield return null;
+            }
+            crate.localScale = Vector3.one;
+            for (float k = 0f; k < 1f; k += Step / 0.3f) yield return null;
+
+            // Burst: planks fly out in every direction and the crate is gone.
+            var center = ground + Vector3.up * size / 2f;
+            for (int i = 0; i < 10; i++)
+            {
+                var outward = Quaternion.Euler(0f, i * 36f, 0f) * Vector3.forward;
+                AddBit(i % 3 == 0 ? frame : plank, center + outward * size * 0.4f, new Vector3(size * 0.8f, size * 0.1f, 0.02f),
+                    outward * UnityEngine.Random.Range(0.6f, 1.1f) + Vector3.up * UnityEngine.Random.Range(0.6f, 1.1f), 1.1f, 3f, false);
+            }
+            Dust(lot.Center, lot.Width, 14, 0.9f);
+            Destroy(crate.gameObject);
         }
 
         static Vector3 Spread(float up, float out_) => new Vector3(UnityEngine.Random.Range(-out_, out_), up, UnityEngine.Random.Range(-out_, out_));

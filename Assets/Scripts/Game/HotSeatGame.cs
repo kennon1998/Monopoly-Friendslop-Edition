@@ -126,6 +126,7 @@ namespace Monopoly.Game
             if (kb != null && kb.spaceKey.wasPressedThisFrame && view.Busy) view.SkipAll();
             if (kb != null && kb.tabKey.wasPressedThisFrame && !view.Busy) view.ToggleOverview();
             if (kb != null && kb.lKey.wasPressedThisFrame) showLog = !showLog;
+            if (kb != null && kb.kKey.wasPressedThisFrame && !flyover) view.CycleFunCamera();
             if (!Buying) popDeed = -1;
             if (showProperties && confirmBankrupt >= 0 && kb != null && kb.escapeKey.wasPressedThisFrame) confirmBankrupt = -1;
             else if ((showProperties || Buying) && kb != null && !view.Busy && confirmBankrupt < 0)
@@ -278,6 +279,7 @@ namespace Monopoly.Game
                 bool paused = Paused;
                 bool banner = showProperties || Buying;
                 if (showLog && !banner) DrawLog();
+                DrawFunCameraLabel();
                 if (!paused) DrawPromptBar();
                 DrawPlayerCards();
                 DrawMoneyFlights();
@@ -1008,6 +1010,20 @@ namespace Monopoly.Game
         }
 
         // ---- side panels ----
+
+        /// <summary>While a ride-along camera is on: its name in a pill at the top, and that K moves on.</summary>
+        void DrawFunCameraLabel()
+        {
+            string name = view.FunCameraName;
+            if (name == null) return;
+            var style = Style(bold, 17, TextAnchor.MiddleLeft);
+            float width = style.CalcSize(new GUIContent(name)).x + 130f;
+            var r = new Rect(W / 2f - width / 2f, 18f, width, 36f);
+            Fill(r, new Color(0f, 0f, 0f, 0.5f), 18f);
+            GUI.Label(new Rect(r.x + 16f, r.y, width, r.height), name, style);
+            KeyPill(new Vector2(r.xMax - 92f, r.y + 7f), "K", Style(bold, 13));
+            GUI.Label(new Rect(r.xMax - 64f, r.y, 60f, r.height), "next", Style(bold, 15, TextAnchor.MiddleLeft, color: new Color(1f, 1f, 1f, 0.8f)));
+        }
 
         void DrawLog()
         {

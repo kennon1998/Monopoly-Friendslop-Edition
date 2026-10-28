@@ -119,6 +119,12 @@ namespace Monopoly.Game
                 foreach (float s in new[] { -1f, 1f })
                     b.Box(hedgeMat, new Vector3(s * (hx - 0.012f), 0.03f, (z0 + z1) / 2f + 0.05f), new Vector3(0.022f, 0.06f, (z1 - z0) * 0.7f));
             }
+            if (level == 5 && !mortgaged)
+            {
+                // Premiere-night searchlights at the front corners, sweeping the sky.
+                foreach (float s in new[] { -1f, 1f })
+                    Searchlight(holder, holder.TransformPoint(new Vector3(s * (hx - 0.05f), 0.03f, z0 + 0.05f)), 0.01f, new Vector3(0f, 1f, 0.45f), 3.2f, 0.45f);
+            }
             if (level == 5)
             {
                 // Hotel: a red carpet to the door and two flagpoles in the owner's color.

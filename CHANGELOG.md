@@ -2,6 +2,28 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Ride-along cameras, citizens, a souped-up jail, a real coastline, new trees, faster
+
+### Added
+- **Ride-along cameras (K).** Between turns, K steps through: behind the web-swinger as he swings through downtown, behind the helicopter, chasing a car round the downtown loop, and down from the blimp, then back to the board. A pill at the top names the camera. The game's own camera moves wait meanwhile and pick up when you leave. K works in Explore City too.
+- **Citizens.** Little low-poly people (legs, body, swinging arms, head, often hair) all over the city and world. They walk, jog and walk dogs; stand in groups chatting and gesturing; wave; sit on benches; sunbathe on towels; swim in the shallows; and jump about by the water. A crowd mills round the landmark in the center. They are drawn with GPU instancing (a handful of draw calls for all of them) and skipped far from the camera.
+- **The jail, souped up.** A tall barred cell over the In Jail square, a brick guard tower on the corner with a sweeping searchlight beam and flashing red and blue lights, two smaller towers, and chain-link fences with barbed wire.
+- **Crate drop on purchase (Monopoly Plus style).** A crate banded in the buyer's color, stamped with a gold $, falls onto the lot, lands in a puff of dust and bursts apart as the building rises out of it.
+- **Hotel searchlights.** Every hotel gets two premiere-night searchlights sweeping the sky.
+
+### Changed
+- **The coastline curves.** The beach winds with a sandy point and a cove, with darker wet sand at the edge, broken lines of surf washing in and out, and turquoise shallows deepening to blue sea.
+- **New trees.** Stylized broadleaves with lumpy multi-blob canopies in several shapes and greens, plus conifers, are used everywhere, including the distant woods. Each tree is one shared mesh. Palms are one mesh each too.
+- **Richer grass and sand.** The lawn texture has patchy greens, sunnier swathes, clover and tiny white and yellow flowers. Sand has wind ripples and grains.
+- **Landing cards show for everyone.** Online, other players see the roller's landing card as the dice land.
+- Street furniture on the frontage sits on the sidewalk instead of floating above it.
+
+### Performance
+- About 770 fewer renderers: palms and the Ferris wheel are single meshes, and distant trees are baked into the world mesh.
+- Shadows reach 30 units in 2 cascades (was 50 units in 4), so they are sharper on the board with far fewer shadow draws.
+- The background blur starts past the board's far corner, so the board and tile text are never softened.
+- In-game frame time went from 8.3 ms to 7.6 ms in the editor with all the new content added.
+
 ## 2026-10-28: The city in its own world: ground level, surroundings, flyover, landing cards, Explore City
 
 ### Added

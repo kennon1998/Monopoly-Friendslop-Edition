@@ -119,6 +119,7 @@ namespace Monopoly.Game
             // (it used to be a copy of the road at another scale, which showed beside the streets as a second pavement).
             Box(root, kit.Lit(new Color(0.2f, 0.2f, 0.21f), 0f, 0.1f), new Vector3(0f, Base / 2f - 0.001f, 0f), new Vector3(Half * 2f, Base - 0.002f, Half * 2f));
             BeginGround();
+            BeginPeople();
             BuildFrontageBand();
             for (int side = 0; side < 4; side++)
                 for (int k = 1; k <= 9; k++) BuildFrontage(side * 10 + k, k);
@@ -129,6 +130,7 @@ namespace Monopoly.Game
             BuildHelicopter();
             BuildSwinger();
             BuildWorld();
+            BuildJail();
         }
 
         // ---- layout ----
@@ -487,6 +489,8 @@ namespace Monopoly.Game
             library.AnimateWater(Time.time);
             SwayTrees();
             AnimateWorld();
+            DrawPeople();
+            AnimateJail();
             FlyAirliner();
             FlyHelicopter();
             Swing();

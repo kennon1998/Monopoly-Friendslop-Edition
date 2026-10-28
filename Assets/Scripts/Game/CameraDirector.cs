@@ -16,7 +16,7 @@ namespace Monopoly.Game
     /// </summary>
     public sealed class CameraDirector : MonoBehaviour
     {
-        enum Mode { Shot, Chase, Free, Cinematic }
+        enum Mode { Shot, Chase, Free, Cinematic, Follow }
 
         Camera cam;
         Mode mode;
@@ -29,6 +29,11 @@ namespace Monopoly.Game
 
         Vector3 eye, look, eyeVelocity, lookVelocity;
         float freeYaw, freePitch, freeDistance;
+
+        /// <summary>A ride-along camera (K in a game); board shots asked for meanwhile wait until it ends.</summary>
+        public delegate bool FollowTarget(out Vector3 eye, out Vector3 look);
+        FollowTarget follow;
+        Mode resumeMode = Mode.Shot;
 
         Vector3[] pathEyes, pathLooks;
         float pathTime, pathDuration;
@@ -88,6 +93,7 @@ namespace Monopoly.Game
             pathTime = 0f;
             pathDuration = duration;
             pathDone = done;
+            follow = null;
             mode = Mode.Cinematic;
         }
 
@@ -117,7 +123,8 @@ namespace Monopoly.Game
         /// <summary>A fixed or tracking shot. The functions are read every frame, so they can follow moving things.</summary>
         public void Shot(Func<Vector3> eyeAt, Func<Vector3> lookAt, float eyeTime = 0.6f, float lookTime = 0.4f)
         {
-            mode = Mode.Shot;
+            if (follow != null) resumeMode = Mode.Shot;
+            else mode = Mode.Shot;
             shotEye = eyeAt;
             shotLook = lookAt;
             eyeSmooth = eyeTime;
@@ -151,9 +158,25 @@ namespace Monopoly.Game
         /// <summary>Trails behind a walking token, swinging around corners as its heading turns.</summary>
         public void Chase(Transform target, Vector3 initialHeading)
         {
-            mode = Mode.Chase;
+            if (follow != null) resumeMode = Mode.Chase;
+            else mode = Mode.Chase;
             chased = target;
             heading = headingTarget = initialHeading.normalized;
+        }
+
+        /// <summary>Rides along with something in the city until <see cref="EndFollow"/>; game shots resume after.</summary>
+        public void Follow(FollowTarget target)
+        {
+            if (follow == null) resumeMode = mode == Mode.Chase ? Mode.Chase : Mode.Shot;
+            follow = target;
+            mode = Mode.Follow;
+        }
+
+        public void EndFollow()
+        {
+            if (follow == null) return;
+            follow = null;
+            mode = resumeMode;
         }
 
         /// <summary>Current direction of travel for the chase camera.</summary>
@@ -186,7 +209,7 @@ namespace Monopoly.Game
                 }
                 return;
             }
-            ReadInput();
+            if (mode != Mode.Follow) ReadInput();
 
             Vector3 targetEye, targetLook;
             float eyeTime = eyeSmooth, lookTime = lookSmooth;
@@ -202,6 +225,11 @@ namespace Monopoly.Game
                     targetLook = p + heading * 1.2f;
                     eyeTime = 0.3f;
                     lookTime = 0.18f;
+                    break;
+                case Mode.Follow when follow != null:
+                    if (!follow(out targetEye, out targetLook)) { targetEye = eye; targetLook = look; }
+                    eyeTime = 0.12f;
+                    lookTime = 0.08f;
                     break;
                 case Mode.Free:
                     targetLook = look;
@@ -226,9 +254,15 @@ namespace Monopoly.Game
         void Focus()
         {
             if (depth == null) return;
+            // Only the world beyond the board softens: the blur starts past the far corner of the board, so tile
+            // text and the city stay sharp however close the shot is (a close dice shot used to blur the board).
             float d = Vector3.Distance(eye, look);
-            depth.gaussianStart.Override(d * 1.35f);
-            depth.gaussianEnd.Override(d * 4.5f);
+            float half = BoardLayout.BoardSize / 2f, far = 0f;
+            foreach (var corner in new[] { new Vector3(half, 0f, half), new Vector3(-half, 0f, half), new Vector3(half, 0f, -half), new Vector3(-half, 0f, -half) })
+                far = Mathf.Max(far, Vector3.Distance(eye, corner));
+            float start = Mathf.Max(d * 1.35f, far + 1f);
+            depth.gaussianStart.Override(start);
+            depth.gaussianEnd.Override(start + Mathf.Max(20f, d * 3f));
         }
 
         void ReadInput()

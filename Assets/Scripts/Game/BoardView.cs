@@ -243,6 +243,27 @@ namespace Monopoly.Game
             director.Cinematic(eyes, looks, 11f, done);
         }
 
+        int funCamera;
+
+        /// <summary>The ride-along camera on now (K cycles them), or null when the board camera is in charge.</summary>
+        public string FunCameraName => funCamera > 0 ? CityView.FunCameraNames[funCamera - 1] : null;
+
+        /// <summary>
+        /// K: steps through the ride-along cameras (web-swinger, helicopter, car, blimp) and back to the board. The
+        /// game's own shots wait meanwhile and pick up again when it ends.
+        /// </summary>
+        public void CycleFunCamera()
+        {
+            funCamera = (funCamera + 1) % (CityView.FunCameraNames.Length + 1);
+            if (funCamera == 0)
+            {
+                director.EndFollow();
+                return;
+            }
+            int index = funCamera - 1;
+            director.Follow((out Vector3 eye, out Vector3 look) => city.FunCamera(index, out eye, out look));
+        }
+
         /// <summary>Cuts the flyover short; its callback still runs.</summary>
         public void SkipFlyover() => director.SkipCinematic();
 

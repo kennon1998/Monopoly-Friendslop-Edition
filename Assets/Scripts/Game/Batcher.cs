@@ -34,10 +34,10 @@ namespace Monopoly.Game
 
         public Batcher() => EnsureMeshes();
 
-        public void Add(Mesh mesh, Material material, Matrix4x4 matrix, bool castShadows = true)
+        public void Add(Mesh mesh, Material material, Matrix4x4 matrix, bool castShadows = true, int subMesh = 0)
         {
             if (!parts.TryGetValue(material, out var list)) parts[material] = list = new List<CombineInstance>();
-            list.Add(new CombineInstance { mesh = mesh, transform = matrix });
+            list.Add(new CombineInstance { mesh = mesh, transform = matrix, subMeshIndex = subMesh });
             // A material casts shadows if any of its parts asks to.
             shadows[material] = shadows.TryGetValue(material, out bool s) ? s || castShadows : castShadows;
         }

@@ -49,6 +49,8 @@ namespace Monopoly.Game
         /// <summary>The dice have landed: keep only the card for the tile the piece is about to walk to.</summary>
         void NarrowReach(int player)
         {
+            // Someone else's roll (online): their cards come up as the dice land, so everyone sees where they go.
+            if (reachPlayer != player) RaiseReach(player);
             if (reachPlayer != player) return;
             int target = -1;
             foreach (var q in queue)
