@@ -15,6 +15,8 @@ namespace Monopoly.Game
     {
         static readonly JsonSerializerSettings ReplaceLists = new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace };
         string netProblem;
+        /// <summary>This screen got back into a game already under way, so it skips the turn order rolls and intro.</summary>
+        bool rejoined;
 
         /// <summary>Called by the main menu when the lobby's host starts the game.</summary>
         public void BeginOnline(NetSession session, NetSession.StartInfo info)
@@ -22,6 +24,7 @@ namespace Monopoly.Game
             net = session;
             localPlayer = info.Seats.TryGetValue(session.LocalClientId, out int seat) ? seat : -1;
             manageFor = Mathf.Max(0, localPlayer);
+            rejoined = info.Rejoin;
             net.ErrorReceived += Toast;
             net.Disconnected += message => netProblem = message;
 
@@ -47,7 +50,8 @@ namespace Monopoly.Game
             rollCharge = 0f;
             BeginFlow();
             // Rejoining a game already under way skips the turn order intro.
-            if (S.TurnNumber > 1) introActive = false;
+            // (TurnNumber only counts up when the first turn ends, so a rejoin during it needs the flag.)
+            if (S.TurnNumber > 1 || rejoined) introActive = false;
         }
 
         /// <summary>Is this seat's player currently connected? Always true in hot seat.</summary>

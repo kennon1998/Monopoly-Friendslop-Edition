@@ -2,6 +2,14 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-29: Rejoin fixes
+
+### Fixed
+- **Rejoining right after a crash or dropped connection now gets you your own seat back.** The host takes up to 30 seconds to notice a lost connection. Until then it still counted your seat as taken, so a fast rejoin either got turned away or was put in the seat of someone else who was offline. Then you played as the wrong person and screens disagreed about who everyone was waiting for. Now your private rejoin key always wins: the host lets the old, dead connection go and puts you back in your seat.
+- **Rejoining during the very first turn no longer restarts the turn order rolls on your screen.** Before, you were sent back to the colosseum to "roll for turn order" while everyone else was already playing, waiting on whoever's throw came next.
+- When the old connection finally timed out after a rejoin, the host could free the session slot the rejoined player was now using. That no longer happens.
+- A repeated start message can no longer open a second copy of the game on one screen.
+
 ## 2026-10-28: Better Doorman colors, and a Cat piece
 
 ### Changed

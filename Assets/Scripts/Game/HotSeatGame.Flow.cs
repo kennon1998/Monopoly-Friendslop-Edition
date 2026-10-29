@@ -86,7 +86,7 @@ namespace Monopoly.Game
             orderStep = 0;
             orderThrown = false;
             // Like Monopoly Plus, the order is rolled away from the board, here in the colosseum.
-            if (orderRolls.Count > 0 && S.TurnNumber <= 1) view.EnterArena();
+            if (orderRolls.Count > 0 && S.TurnNumber <= 1 && !rejoined) view.EnterArena();
             else view.RetireArena();
             orderAutoAt = Time.time + 1f;
             shownCash = S.Players.Select(p => (float)p.Cash).ToArray();

@@ -51,6 +51,8 @@ namespace Monopoly.Game
             public Dictionary<ulong, int> Seats = new Dictionary<ulong, int>();
             /// <summary>The host's house rule choices from the lobby (all off = official rules).</summary>
             public HouseRules HouseRules = new HouseRules();
+            /// <summary>True when sent to a player getting back into a game already under way (no turn order intro).</summary>
+            public bool Rejoin;
         }
 
         /// <summary>What the host sends the other players whenever the lobby changes.</summary>
@@ -276,6 +278,8 @@ namespace Monopoly.Game
         {
             if (!authIds.TryGetValue(client, out string playerId) || session == null) return;
             authIds.Remove(client);
+            // The same person may already be back on a new connection (the old one timed out after they rejoined).
+            if (authIds.ContainsValue(playerId)) return;
             try
             {
                 await session.AsHost().RemovePlayerAsync(playerId);
@@ -312,22 +316,34 @@ namespace Monopoly.Game
                 nm.DisconnectClient(sender);
                 return;
             }
+            // A connection that dropped without the host noticing yet still holds the seat: let it go.
+            foreach (ulong stale in Info.Seats.Where(s => s.Value == seat).Select(s => s.Key).ToList())
+            {
+                Info.Seats.Remove(stale);
+                if (nm.ConnectedClientsIds.Contains(stale)) nm.DisconnectClient(stale);
+            }
             Info.Seats[sender] = seat;
             SeatConnected[seat] = true;
+            Info.Rejoin = true;
             Send(MsgStart, JsonConvert.SerializeObject(Info), new[] { sender });
+            Info.Rejoin = false;
             SendKey(sender, seat);
             Send(MsgPause, JsonConvert.SerializeObject(new PauseState { Paused = Paused, By = PausedBy }), new[] { sender });
             PlayerRejoined?.Invoke(sender);
             BroadcastPresence();
         }
 
-        /// <summary>An offline seat for a returning player: by rejoin key, then by name, then the only empty seat.</summary>
+        /// <summary>
+        /// The seat for a returning player: their rejoin key's seat (even while the host still thinks their old
+        /// connection is alive, which lasts a while after a crash), then an offline seat with their name, then the only offline seat.
+        /// </summary>
         int FindRejoinSeat(Hello hello)
         {
-            var empty = Enumerable.Range(0, SeatConnected.Length).Where(s => !SeatConnected[s] && s != SeatOf(nm.LocalClientId)).ToList();
+            int hostSeat = SeatOf(nm.LocalClientId);
             if (!string.IsNullOrEmpty(hello.Key))
-                foreach (int s in empty)
-                    if (seatKeys[s] == hello.Key) return s;
+                for (int s = 0; s < seatKeys.Length; s++)
+                    if (s != hostSeat && seatKeys[s] == hello.Key) return s;
+            var empty = Enumerable.Range(0, SeatConnected.Length).Where(s => !SeatConnected[s] && s != hostSeat).ToList();
             foreach (int s in empty)
                 if (string.Equals(Info.Names[s], (hello.Name ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) return s;
             return empty.Count == 1 ? empty[0] : -1;
@@ -440,7 +456,8 @@ namespace Monopoly.Game
 
         void OnStart(string json)
         {
-            if (IsHost) return;
+            // A second start (a repeated hello) would put a second game on this screen.
+            if (IsHost || Started) return;
             Started = true;
             Info = JsonConvert.DeserializeObject<StartInfo>(json);
             SeatConnected ??= Enumerable.Repeat(true, Info.Names.Count).ToArray();
