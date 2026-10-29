@@ -2,6 +2,18 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Deadlock playing pieces
+
+### Added
+- **Three new pieces: Billy, The Doorman and Viscous**, made from the STL figures in the desktop `models` folder. You can pick them alongside the 8 pewter tokens.
+  - Unlike the pewter tokens, they are painted, as a first guess at their in-game colors:
+    - Billy: pink mohawk, black leather jacket, jeans, white high-tops, a wooden spiked bat and a gunmetal SMG.
+    - The Doorman: red bellhop jacket and cap, white gloves, dark trousers and black shoes.
+    - Viscous: green goo head, tan suit, brown gloves, knee pads and boots, and a metal goo gun.
+  - The Doorman's display base was removed, so he balances on his toe. His separate keyring and pistol part isn't used.
+  - The models were made by `Tools~/Blender/tokens_deadlock.py`, run in Blender: each figure is decimated to token size and colored region by region.
+- **Pick any piece in Test mode:** on the setup screen, click a player's piece name to cycle to the next free one.
+
 ## 2026-10-28: App icon
 
 ### Added

@@ -19,8 +19,8 @@ namespace Monopoly.Game
     {
         const float ChargeTime = 0.75f;
         /// <summary>The classic pewter pieces; <see cref="TokenStudio.Make"/> builds them in this order.</summary>
-        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Race Car", "Scottie Dog", "Battleship", "Boot" };
-        public const int TokenCount = 8;
+        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Race Car", "Scottie Dog", "Battleship", "Boot", "Billy", "The Doorman", "Viscous" };
+        public const int TokenCount = 11;
         public static string TokenName(int token) => token >= 0 && token < TokenNames.Length ? TokenNames[token] : "Token";
         /// <summary>Columns of the owned-property grid on each player card, in board order.</summary>
         static readonly string[] GridGroups = { "Brown", "LightBlue", "Pink", "Orange", "Red", "Yellow", "Green", "DarkBlue", "Railroad", "Utility" };
@@ -33,6 +33,8 @@ namespace Monopoly.Game
 
         int playerCount = 4;
         readonly string[] names = { "Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Player 6" };
+        /// <summary>Each seat's piece on the setup screen (click the name to cycle through the free ones).</summary>
+        readonly int[] seatTokens = { 0, 1, 2, 3, 4, 5 };
 
         /// <summary>Online session, or null for the hot-seat test.</summary>
         NetSession net;
@@ -172,7 +174,22 @@ namespace Monopoly.Game
                 .Select((n, i) => string.IsNullOrWhiteSpace(n) ? "Player " + (i + 1) : n.Trim()).ToList();
             var rng = new SystemRandom();
             engine = GameEngine.NewGame(data, list, rng, rng, houseRules);
+            for (int i = 0; i < playerCount; i++) engine.State.Players[i].Token = seatTokens[i];
             StartBoard();
+        }
+
+        /// <summary>Gives a seat the next piece that no other seat holds.</summary>
+        void NextSeatToken(int seat)
+        {
+            for (int step = 1; step < TokenCount; step++)
+            {
+                int t = (seatTokens[seat] + step) % TokenCount;
+                if (System.Array.IndexOf(seatTokens, t) < 0)
+                {
+                    seatTokens[seat] = t;
+                    return;
+                }
+            }
         }
 
         /// <summary>After a game: the hot-seat test goes back to its setup screen, an online game back to the main menu.</summary>
@@ -371,7 +388,8 @@ namespace Monopoly.Game
                 GUILayout.Space(8f);
                 names[i] = GUILayout.TextField(names[i], 16, field, GUILayout.Width(240f), GUILayout.Height(30f));
                 GUILayout.Space(10f);
-                GUILayout.Label(TokenNames[i], small);
+                int seat = i;
+                if (GUILayout.Button(TokenNames[seatTokens[i]] + "  >", small)) Do(() => NextSeatToken(seat));
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(14f);
