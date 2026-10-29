@@ -15,7 +15,7 @@ namespace Monopoly.Game
         public const string DiceShake = "dice_shake", DiceThrow = "dice_throw", DiceBounce = "dice_bounce";
         public const string TokenStep = "token_step", TokenLand = "token_land";
         public const string Cash = "cash", CardDraw = "card_draw", Buy = "buy", Build = "build", Sell = "sell";
-        public const string JailCage = "jail_cage", Click = "ui_click", Doubles = "doubles", CityAmbience = "city_ambience";
+        public const string JailCage = "jail_cage", JailSiren = "jail_siren", Click = "ui_click", Doubles = "doubles", CityAmbience = "city_ambience";
 
         static Sfx instance;
         static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();

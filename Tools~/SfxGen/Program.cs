@@ -83,3 +83,22 @@ Write("token_step", Normalize(LowPass(Knock(0.07f, new[] { 820f, 1500f }, new[] 
 // Token land: the piece settling, a soft low thud with a tiny tap on top.
 var land = Knock(0.16f, new[] { 190f, 380f, 900f }, new[] { 0.8f, 0.35f, 0.12f }, 0.035f, 0.18f, 0.003f);
 Write("token_land", Normalize(LowPass(land, 3000f), 0.42f));
+
+// Jail siren: a police wail, two rising and falling sweeps of a bright buzzy tone, with a touch of speaker grit.
+var siren = new float[(int)(2.4f * Rate)];
+float sirenPhase = 0;
+for (int i = 0; i < siren.Length; i++)
+{
+    float t = i / (float)Rate;
+    float sweep = 0.5f - 0.5f * MathF.Cos(2 * MathF.PI * t / 1.2f);
+    float f = 620f + 760f * sweep;
+    sirenPhase += 2 * MathF.PI * f / Rate;
+    float v = MathF.Sin(sirenPhase) + 0.45f * MathF.Sin(2 * sirenPhase) + 0.25f * MathF.Sin(3 * sirenPhase) + 0.12f * MathF.Sin(5 * sirenPhase);
+    float env = MathF.Min(1f, t / 0.08f) * MathF.Min(1f, (2.4f - t) / 0.35f);
+    siren[i] = MathF.Tanh(v * 1.4f) * env + 0.02f * Noise() * env;
+}
+Write("jail_siren", Normalize(LowPass(siren, 5500f), 0.55f));
+
+// Jail cage: the big cell landing, a heavy metal clang with a ringing, slightly out-of-tune tail.
+var clang = Knock(1.3f, new[] { 180f, 412f, 655f, 1127f, 1790f }, new[] { 0.9f, 0.6f, 0.45f, 0.3f, 0.18f }, 0.32f, 0.5f, 0.01f);
+Write("jail_cage", Normalize(LowPass(clang, 6500f), 0.6f));

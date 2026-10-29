@@ -2,6 +2,13 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Police siren when you're sent to jail
+
+### Added
+- **A police siren wails when a player is sent to jail,** whether they landed on Go To Jail, drew a Go to Jail card or rolled three doubles in a row. While it plays, the red and blue lights on the guard towers flash about three times faster.
+- **The jail cell lands with a heavy metal clang.** The game already tried to play this sound, but the file was missing, so it used to be silent.
+- Both sounds are made by `Tools~/SfxGen` (`jail_siren.wav`, `jail_cage.wav`), like the dice and token sounds.
+
 ## 2026-10-28: One big jail cell, with inmates
 
 ### Changed

@@ -213,6 +213,11 @@ namespace Monopoly.Game
         /// </summary>
         public void SetJailOccupied(bool occupied) => jailOccupied = occupied;
 
+        float alarmUntil;
+
+        /// <summary>Someone is being sent to jail: the towers' red and blue lights flash fast while the siren wails.</summary>
+        public void SoundAlarm() => alarmUntil = Time.time + 2.4f;
+
         void AnimateCell()
         {
             if (jailCell == null) return;
@@ -243,7 +248,7 @@ namespace Monopoly.Game
                 if (searchlights[n] == null) { searchlights.RemoveAt(n); continue; }
                 searchlights[n].rotation = Quaternion.Euler(0f, t * 35f + n * 120f, 0f);
             }
-            bool redOn = Mathf.Repeat(t * 2.5f, 1f) < 0.5f;
+            bool redOn = Mathf.Repeat(t * (t < alarmUntil ? 7f : 2.5f), 1f) < 0.5f;
             foreach (var (light, group) in sirens)
                 if (light != null) light.enabled = (group == 0) == redOn;
         }

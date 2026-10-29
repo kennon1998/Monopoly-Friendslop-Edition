@@ -405,6 +405,8 @@ namespace Monopoly.Game
                     break;
                 case EventType.SentToJail:
                     ClearReach(false);
+                    Sfx.Play(Sfx.JailSiren, 0.8f, 0f);
+                    city.SoundAlarm();
                     director.Tile(D.Rules.JailIndex);
                     shownPos[e.Player] = D.Rules.JailIndex;
                     yield return Hop(tokens[e.Player], Spot(e.Player, D.Rules.JailIndex, true), 0.7f, 1.4f);
