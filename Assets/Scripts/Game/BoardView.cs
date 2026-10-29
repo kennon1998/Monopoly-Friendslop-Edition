@@ -53,8 +53,8 @@ namespace Monopoly.Game
         readonly Dictionary<int, int> shownBuildings = new Dictionary<int, int>();
         readonly Dictionary<int, GameObject> ownerStrips = new Dictionary<int, GameObject>();
         readonly Dictionary<int, GameObject> plates = new Dictionary<int, GameObject>();
-        /// <summary>The cage over each jailed player's token.</summary>
-        readonly Dictionary<int, Transform> cages = new Dictionary<int, Transform>();
+        /// <summary>The players shown locked in the jail cell.</summary>
+        readonly HashSet<int> jailed = new HashSet<int>();
 
         readonly Queue<GameEvent> queue = new Queue<GameEvent>();
         Coroutine runner;
@@ -727,7 +727,7 @@ namespace Monopoly.Game
         /// <summary>
         /// Knocks over any standing piece a die touches (a tumbling die reaches out to its corners, about 0.87 of its
         /// size from the center), tipping it the way the die was moving, and advances the falls already under way.
-        /// Jailed pieces are safe in their cages.
+        /// Jailed pieces are safe behind the cell bars.
         /// </summary>
         void KnockTokens(List<Knock> knocked, Vector3[] previous)
         {
@@ -741,7 +741,7 @@ namespace Monopoly.Game
                 for (int i = 0; i < tokens.Length; i++)
                 {
                     var token = tokens[i];
-                    if (!token.gameObject.activeSelf || cages.ContainsKey(i) || knocked.Exists(k => k.Token == token)) continue;
+                    if (!token.gameObject.activeSelf || jailed.Contains(i) || knocked.Exists(k => k.Token == token)) continue;
                     var offset = token.position - die;
                     offset.y = 0f;
                     if (offset.magnitude > reach + 0.14f || die.y - reach > token.position.y + TokenSize) continue;
@@ -793,87 +793,29 @@ namespace Monopoly.Game
                 tokens[i].gameObject.SetActive(!p.Bankrupt);
                 tokens[i].SetPositionAndRotation(Spot(i, p.Position, p.InJail), Quaternion.identity);
 
-                bool caged = p.InJail && !p.Bankrupt;
-                cages.TryGetValue(i, out var cage);
-                if (caged && cage == null) cages[i] = MakeCage(Spot(i, D.Rules.JailIndex, true));
-                else if (!caged && cage != null)
-                {
-                    Destroy(cage.gameObject);
-                    cages.Remove(i);
-                }
-                else if (caged)
-                {
-                    cage.position = Spot(i, D.Rules.JailIndex, true);
-                    cage.localScale = Vector3.one;
-                }
+                if (p.InJail && !p.Bankrupt) jailed.Add(i);
+                else jailed.Remove(i);
             }
-            city.SetJailOccupied(cages.Count > 0);
+            city.SetJailOccupied(jailed.Count > 0);
             RefreshDeeds(false);
         }
 
         // ---- jail ----
 
-        /// <summary>A barred cage that fits over a token in the jail cell: posts, bars, frame, top plate and a padlock.</summary>
-        Transform MakeCage(Vector3 at)
-        {
-            const float size = 0.44f, height = 0.7f;
-            var iron = kit.Lit(new Color(0.22f, 0.22f, 0.25f), 0.8f, 0.5f);
-            var cage = new GameObject("Jail Cage").transform;
-            cage.SetParent(root, false);
-            cage.SetPositionAndRotation(at, Quaternion.identity);
-
-            void Bar(Vector3 basePosition, float diameter) => kit.Cylinder(cage, iron, basePosition, diameter, height);
-            float half = size / 2f;
-            for (int side = 0; side < 4; side++)
-            {
-                var along = Quaternion.Euler(0f, side * 90f, 0f) * Vector3.right;
-                var outward = Quaternion.Euler(0f, side * 90f, 0f) * Vector3.back;
-                Bar(outward * half + along * half, 0.03f);
-                for (int n = 1; n <= 3; n++) Bar(outward * half + along * (half - n * size / 4f), 0.014f);
-                foreach (float y in new[] { 0.012f, height * 0.5f })
-                {
-                    var rail = kit.Primitive(PrimitiveType.Cube, iron, cage);
-                    rail.transform.localPosition = outward * half + Vector3.up * y;
-                    rail.transform.localScale = side % 2 == 0 ? new Vector3(size, 0.02f, 0.02f) : new Vector3(0.02f, 0.02f, size);
-                }
-            }
-            var plate = kit.Primitive(PrimitiveType.Cube, iron, cage);
-            plate.transform.localPosition = Vector3.up * height;
-            plate.transform.localScale = new Vector3(size + 0.04f, 0.035f, size + 0.04f);
-            var padlock = kit.Primitive(PrimitiveType.Cube, kit.Lit(new Color(0.95f, 0.78f, 0.30f), 0.8f, 0.6f), cage);
-            padlock.transform.localPosition = new Vector3(0f, height * 0.35f, -half - 0.02f);
-            padlock.transform.localScale = new Vector3(0.06f, 0.07f, 0.025f);
-            return cage;
-        }
-
-        /// <summary>The cage falls from above onto the jailed token and lands with a bounce.</summary>
+        /// <summary>The player joins the jail: the big cell drops over the In Jail square (if it isn't down already).</summary>
         IEnumerator DropCage(int player)
         {
-            if (cages.TryGetValue(player, out var existing) && existing != null) Destroy(existing.gameObject);
-            var target = Spot(player, D.Rules.JailIndex, true);
-            var cage = MakeCage(target + Vector3.up * 3f);
-            cages[player] = cage;
-            yield return Animate(0.45f, t => cage.position = target + Vector3.up * (3f * (1f - t * t)));
-            yield return Animate(0.25f, t =>
-            {
-                float squash = Mathf.Sin(t * Mathf.PI) * 0.18f;
-                cage.localScale = new Vector3(1f + squash, 1f - squash, 1f + squash);
-                cage.position = target + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.06f);
-            });
-            cage.localScale = Vector3.one;
-            cage.position = target;
+            jailed.Add(player);
+            city.SetJailOccupied(true);
+            yield return Wait(0.6f);
         }
 
-        /// <summary>The cage lifts off and vanishes before the token steps out.</summary>
+        /// <summary>The player leaves the jail; the cell lifts away once nobody is left inside.</summary>
         IEnumerator LiftCage(int player)
         {
-            if (!cages.TryGetValue(player, out var cage) || cage == null) yield break;
-            var from = cage.position;
-            yield return Animate(0.4f, t => cage.position = from + Vector3.up * (2.5f * t * t));
-            // Removed only now, so a skip mid-lift lets SyncAll clean it up.
-            cages.Remove(player);
-            Destroy(cage.gameObject);
-            city.SetJailOccupied(cages.Count > 0);
+            if (!jailed.Remove(player)) yield break;
+            city.SetJailOccupied(jailed.Count > 0);
+            if (jailed.Count == 0) yield return Wait(0.35f);
         }
 
         void RefreshDeeds(bool animate)

@@ -26,6 +26,9 @@ namespace Monopoly.Game
             public bool Dog;
             /// <summary>A spectator in the colosseum, sent home once the turn order is settled.</summary>
             public bool Spectator;
+            /// <summary>An inmate in the jail cell, only drawn while the cell is down; wears the jail's own colors.</summary>
+            public bool Inmate;
+            public Material ShirtMat, SkinMat;
         }
 
         /// <summary>The colosseum empties once the game starts: its spectators are dropped (fewer people to draw).</summary>
@@ -72,7 +75,17 @@ namespace Monopoly.Game
             peopleSkin = new[] { Instanced(new Color(0.96f, 0.80f, 0.66f)), Instanced(new Color(0.78f, 0.58f, 0.42f)), Instanced(new Color(0.52f, 0.36f, 0.25f)) };
             peopleHair = new[] { Instanced(new Color(0.15f, 0.1f, 0.07f)), Instanced(new Color(0.45f, 0.28f, 0.14f)), Instanced(new Color(0.9f, 0.78f, 0.45f)), Instanced(new Color(0.6f, 0.6f, 0.62f)) };
             dogMat = Instanced(new Color(0.62f, 0.44f, 0.28f));
+            inmateShirt = Instanced(new Color(1f, 0.45f, 0.05f));
+            // Tan through to black.
+            inmateSkin = new[]
+            {
+                Instanced(new Color(0.80f, 0.60f, 0.42f)), Instanced(new Color(0.64f, 0.44f, 0.29f)), Instanced(new Color(0.47f, 0.31f, 0.20f)),
+                Instanced(new Color(0.32f, 0.21f, 0.14f)), Instanced(new Color(0.18f, 0.12f, 0.08f)),
+            };
         }
+
+        Material inmateShirt;
+        Material[] inmateSkin;
 
         Citizen NewCitizen(Activity kind, Vector3 at, float yaw, float scale = 1f)
         {
@@ -189,6 +202,7 @@ namespace Monopoly.Game
             for (int n = 0; n < citizens.Count; n++)
             {
                 var c = citizens[n];
+                if (c.Inmate && cellDrop < 0.9f) continue;
                 if (c.Path != null) c.Position = c.Path.Position;
                 if ((c.Position - eye).sqrMagnitude > DrawDistance * DrawDistance) continue;
                 // Walkers face along their path; only the ones being drawn need it worked out.
@@ -300,8 +314,8 @@ namespace Monopoly.Game
             var body = bodyPitch != 0f ? root * Matrix4x4.Rotate(Quaternion.Euler(bodyPitch, 0f, 0f)) : root;
             // The batches for this citizen's colors, looked up once (in the order the parts first add to them).
             var pants = Batch(cubeMesh, peoplePants[c.Pants]);
-            var shirt = Batch(cubeMesh, peopleShirts[c.Shirt]);
-            var skin = Batch(ballMesh, peopleSkin[c.Skin]);
+            var shirt = Batch(cubeMesh, c.ShirtMat != null ? c.ShirtMat : peopleShirts[c.Shirt]);
+            var skin = Batch(ballMesh, c.SkinMat != null ? c.SkinMat : peopleSkin[c.Skin]);
             Leg(root, -1f, legSwing - legsForward, pants);
             Leg(root, 1f, -legSwing - legsForward, pants);
             shirt.Add(body * TorsoPart);

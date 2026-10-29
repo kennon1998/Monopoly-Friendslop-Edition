@@ -2,6 +2,14 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: One big jail cell, with inmates
+
+### Changed
+- **No more cage inside a cage.** Going to jail no longer drops a small cage over your piece. Only the big barred cell comes down over the In Jail square, and it lifts away when the last player leaves.
+
+### Added
+- **Inmates in the jail cell.** Six small people in orange shirts, with skin tones from tan to black, are inside the cell whenever it's down. They stand along its walls, clear of the pieces: two talking, one on his own, one waving, one pacing up and down and one doing jumping jacks.
+
 ## 2026-10-28: Esc menu with your own settings
 
 ### Changed
