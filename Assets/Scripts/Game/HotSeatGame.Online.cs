@@ -30,7 +30,7 @@ namespace Monopoly.Game
                 net.ActionReceived += OnNetAction;
                 net.PlayerRejoined += client => { if (engine != null) net.SendStateTo(client, S); };
                 var rng = new SystemRandom();
-                engine = GameEngine.NewGame(data, info.Names, rng, rng, houseRules);
+                engine = GameEngine.NewGame(data, info.Names, rng, rng, info.HouseRules ?? houseRules);
                 for (int i = 0; i < info.Tokens.Count; i++) S.Players[i].Token = info.Tokens[i];
                 StartBoard();
                 net.BroadcastUpdate(S, new List<GameEvent>(), withLog: true);

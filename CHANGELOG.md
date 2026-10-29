@@ -2,6 +2,13 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Pick the rules in the online lobby
+
+### Added
+- **The online lobby now has a Rules box.** The host picks **Official rules** (the standard US rulebook) or **House rules**, which shows the same eight toggles as the Test setup screen: Free Parking jackpot, double salary on GO, no auctions, no buying on lap one, no rent while in jail, build unevenly, Luxury Tax $75 and auctions starting at $1. Before, online games always used the official rules.
+- Everyone else in the lobby sees the host's choices live, greyed out. The game starts with exactly those rules.
+- The host's last choice is remembered for the next lobby they open.
+
 ## 2026-10-28: Truly random dice
 
 ### Changed

@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Monopoly.Core;
+using Newtonsoft.Json;
 using UnityEngine;
 using static Monopoly.Game.Gui;
 
@@ -26,6 +28,9 @@ namespace Monopoly.Game
         CityExplorer explorer;
         string playerName, joinCode = "", status, error;
         bool busy;
+        /// <summary>Host: the lobby's rules choice is "House rules" (the toggles show) rather than official rules.</summary>
+        bool houseMode;
+        const string HouseRulesKey = "lobby.houseRules";
         float W, H;
         GUIStyle label, title, small, buttonText, field, center;
 
@@ -61,7 +66,35 @@ namespace Monopoly.Game
         void Host()
         {
             SaveName();
-            Connect("Creating your lobby...", session => session.HostAsync(playerName));
+            Connect("Creating your lobby...", async session =>
+            {
+                await session.HostAsync(playerName);
+                // The host's last choice of rules carries over to the next lobby.
+                var saved = SavedHouseRules();
+                houseMode = AnyOn(saved);
+                session.SetHouseRules(saved);
+            });
+        }
+
+        static HouseRules SavedHouseRules()
+        {
+            try
+            {
+                return JsonConvert.DeserializeObject<HouseRules>(PlayerPrefs.GetString(HouseRulesKey, "")) ?? new HouseRules();
+            }
+            catch (JsonException)
+            {
+                return new HouseRules();
+            }
+        }
+
+        static bool AnyOn(HouseRules rules) => HotSeatGame.RuleToggles.Any(t => t.get(rules));
+
+        /// <summary>Host: applies a rules change to the lobby and remembers it for next time.</summary>
+        void SetLobbyRules(HouseRules rules)
+        {
+            net.SetHouseRules(rules);
+            PlayerPrefs.SetString(HouseRulesKey, JsonConvert.SerializeObject(rules));
         }
 
         void Join()
@@ -235,7 +268,7 @@ namespace Monopoly.Game
         void DrawLobby()
         {
             if (net == null) { page = Page.Play; return; }
-            var r = Panel(720f, 640f, net.IsHost ? "Your Lobby" : "Lobby");
+            var r = Panel(720f, 780f, net.IsHost ? "Your Lobby" : "Lobby");
 
             var codeBox = new Rect(r.x + 30f, r.y + 62f, r.width - 60f, 70f);
             Fill(codeBox, new Color(0f, 0f, 0f, 0.3f), 10f);
@@ -246,7 +279,7 @@ namespace Monopoly.Game
             ulong me = net.LocalClientId;
             for (int seat = 0; seat < NetSession.MaxPlayers; seat++)
             {
-                var row = new Rect(r.x + 30f, r.y + 148f + seat * 62f, r.width - 60f, 54f);
+                var row = new Rect(r.x + 30f, r.y + 144f + seat * 58f, r.width - 60f, 52f);
                 Fill(row, new Color(0f, 0f, 0f, 0.2f), 10f);
                 if (seat >= net.Players.Count)
                 {
@@ -282,6 +315,8 @@ namespace Monopoly.Game
                 }
             }
 
+            DrawLobbyRules(new Rect(r.x + 30f, r.y + 500f, r.width - 60f, 200f));
+
             var bottom = new Rect(r.x + 30f, r.yMax - 66f, r.width - 60f, 50f);
             if (BigButton(new Rect(bottom.x, bottom.y, 160f, bottom.height), "Leave", Red)) LeaveLobby();
             if (net.IsHost)
@@ -293,6 +328,51 @@ namespace Monopoly.Game
                 if (!ready) GUI.Label(new Rect(bottom.x + 170f, bottom.y, bottom.width - 440f, bottom.height), "Need at least 2 players", Style(small, align: TextAnchor.MiddleCenter));
             }
             else GUI.Label(new Rect(bottom.x + 170f, bottom.y, bottom.width - 170f, bottom.height), "Waiting for the host to start the game...", center);
+        }
+
+        /// <summary>
+        /// Official rules or House rules, with the house rule toggles under House rules. Only the host can change them;
+        /// everyone else sees the host's choices.
+        /// </summary>
+        void DrawLobbyRules(Rect r)
+        {
+            Fill(r, new Color(0f, 0f, 0f, 0.2f), 10f);
+            var rules = net.HouseRules;
+            bool house = net.IsHost ? houseMode : AnyOn(rules);
+            GUI.Label(new Rect(r.x + 20f, r.y + 8f, 120f, 36f), "RULES", Style(label, font: FontStyle.Bold));
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && net.IsHost;
+            var official = new Rect(r.x + 140f, r.y + 8f, 200f, 36f);
+            var houseButton = new Rect(official.xMax + 10f, r.y + 8f, 200f, 36f);
+            if (GUI.Toggle(official, !house, "Official rules", "button") && house)
+            {
+                houseMode = false;
+                SetLobbyRules(new HouseRules());
+            }
+            if (GUI.Toggle(houseButton, house, "House rules", "button") && !house) houseMode = true;
+
+            var body = new Rect(r.x + 20f, r.y + 54f, r.width - 40f, r.height - 62f);
+            if (!house)
+                GUI.Label(body, "The standard US rulebook: unbought properties go to auction, no money on Free Parking, " +
+                                "build evenly, $100 Luxury Tax.",
+                    Style(small, 16, TextAnchor.MiddleCenter, wrap: true));
+            else
+            {
+                var toggles = HotSeatGame.RuleToggles;
+                float w = (body.width - 10f) / 2f;
+                for (int i = 0; i < toggles.Length; i++)
+                {
+                    var cell = new Rect(body.x + (i % 2) * (w + 10f), body.y + (i / 2) * 34f, w, 30f);
+                    bool on = toggles[i].get(rules);
+                    if (GUI.Toggle(cell, on, (on ? "ON    " : "OFF   ") + toggles[i].label, "button") != on)
+                    {
+                        var changed = rules.Clone();
+                        toggles[i].set(changed, !on);
+                        SetLobbyRules(changed);
+                    }
+                }
+            }
+            GUI.enabled = wasEnabled;
         }
 
         // ---- token pictures ----

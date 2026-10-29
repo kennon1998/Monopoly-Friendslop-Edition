@@ -18,7 +18,8 @@ namespace Monopoly.Game
 
         HouseRules houseRules;
 
-        static readonly (string label, Func<HouseRules, bool> get, Action<HouseRules, bool> set)[] RuleToggles =
+        /// <summary>Every house rule with its setup-screen label; the online lobby shows the same list.</summary>
+        internal static readonly (string label, Func<HouseRules, bool> get, Action<HouseRules, bool> set)[] RuleToggles =
         {
             ("Free Parking jackpot", h => h.FreeParkingPot, (h, v) => h.FreeParkingPot = v),
             ("Double salary on GO", h => h.DoubleGoOnLanding, (h, v) => h.DoubleGoOnLanding = v),

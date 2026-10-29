@@ -49,6 +49,15 @@ namespace Monopoly.Game
             public List<string> Names = new List<string>();
             public List<int> Tokens = new List<int>();
             public Dictionary<ulong, int> Seats = new Dictionary<ulong, int>();
+            /// <summary>The host's house rule choices from the lobby (all off = official rules).</summary>
+            public HouseRules HouseRules = new HouseRules();
+        }
+
+        /// <summary>What the host sends the other players whenever the lobby changes.</summary>
+        sealed class LobbyState
+        {
+            public List<LobbyPlayer> Players = new List<LobbyPlayer>();
+            public HouseRules HouseRules = new HouseRules();
         }
 
         sealed class Hello
@@ -100,6 +109,8 @@ namespace Monopoly.Game
         static readonly JsonSerializerSettings WithoutLog = new JsonSerializerSettings { ContractResolver = new SkipLog() };
 
         public readonly List<LobbyPlayer> Players = new List<LobbyPlayer>();
+        /// <summary>The rules the game will be played with; the host picks them in the lobby, everyone else sees them.</summary>
+        public HouseRules HouseRules { get; private set; } = new HouseRules();
         public string JoinCode { get; private set; }
         public bool IsHost { get; private set; }
         public bool Started { get; private set; }
@@ -350,11 +361,21 @@ namespace Monopoly.Game
         void OnLobby(string json)
         {
             if (IsHost) return;
+            var lobby = JsonConvert.DeserializeObject<LobbyState>(json);
             Players.Clear();
-            Players.AddRange(JsonConvert.DeserializeObject<List<LobbyPlayer>>(json));
+            Players.AddRange(lobby.Players);
+            HouseRules = lobby.HouseRules ?? new HouseRules();
         }
 
-        void BroadcastLobby() => SendToRemotes(MsgLobby, JsonConvert.SerializeObject(Players));
+        void BroadcastLobby() => SendToRemotes(MsgLobby, JsonConvert.SerializeObject(new LobbyState { Players = Players, HouseRules = HouseRules }));
+
+        /// <summary>Host only, before the start: changes the house rules and shows them to everyone in the lobby.</summary>
+        public void SetHouseRules(HouseRules rules)
+        {
+            if (!IsHost || Started) return;
+            HouseRules = rules.Clone();
+            BroadcastLobby();
+        }
 
         void OnKey(string json)
         {
@@ -398,7 +419,7 @@ namespace Monopoly.Game
         {
             if (!IsHost || Started || Players.Count < 2) return false;
             Started = true;
-            Info = new StartInfo();
+            Info = new StartInfo { HouseRules = HouseRules.Clone() };
             seatKeys = new string[Players.Count];
             SeatConnected = new bool[Players.Count];
             for (int i = 0; i < Players.Count; i++)
