@@ -2,6 +2,15 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Deadlock pieces in their real colors
+
+### Changed
+- **Billy, The Doorman and Viscous are repainted to match the reference images** in the desktop `models` folder:
+  - Billy: a brown goat head with curled horns and a pale face, a charcoal leather jacket over a yellow top, dark brown trousers, cream socks, brown lace-up boots, a reddish wooden bat and an orange SMG.
+  - The Doorman: a maroon jacket and cap, ginger hair, white gloves, dark brown trousers and shoes.
+  - Viscous: glossy green goo all over, with a black collar, black gloves and boots, and a silver goo gun.
+- The painting script can now paint a region only where it faces a given direction (such as Billy's own front) and only up to a given depth. This stops the gun color spreading onto Billy's legs.
+
 ## 2026-10-28: Deadlock playing pieces
 
 ### Added

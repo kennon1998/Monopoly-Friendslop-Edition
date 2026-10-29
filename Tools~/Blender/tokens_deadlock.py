@@ -3,8 +3,8 @@ The Deadlock playing pieces (Billy, The Doorman, Viscous) from the user's STL fi
 
 STLs have no color, so each figure is painted by region: rules in front-view pixel coordinates (an 800 px square
 orthographic view from -Y framing the figure's original bounds, px to the right, py down) pick a color per face;
-the first rule that matches wins. Rules marked front only paint faces seen from the front (nothing between them and
-the camera), so a gun held across the body doesn't paint the chest behind it.
+the first rule that matches wins. A rule can paint only faces seen from one direction (nothing between them and that
+side), so a gun held across the body does not paint the chest behind it.
 
 Each figure is decimated to token size, turned to face Unity -Z (the picture camera), and exported as
 Assets/Resources/Art/Tokens/<Name>.fbx with materials named Tok_RRGGBB_mMM_sSS (metallic, smoothness in percent),
@@ -25,66 +25,93 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Asse
 SKIN = (0.93, 0.76, 0.62, 0.0, 0.35)
 
 
-def rect(x0, x1, y0, y1):
-    return lambda px, py: x0 <= px <= x1 and y0 <= py <= y1
+def rect(x0, x1, y0, y1, z0=-1e9, z1=1e9):
+    """Front-view box; z0..z1 limits depth (pixels from the front view, smaller is nearer that camera)."""
+    return lambda px, py, pz: x0 <= px <= x1 and y0 <= py <= y1 and z0 <= pz <= z1
 
 
 def circle(cx, cy, r):
-    return lambda px, py: (px - cx) ** 2 + (py - cy) ** 2 <= r * r
+    return lambda px, py, pz: (px - cx) ** 2 + (py - cy) ** 2 <= r * r
 
 
 def below(y):
-    return lambda px, py: py >= y
+    return lambda px, py, pz: py >= y
 
 
 def above(y):
-    return lambda px, py: py <= y
+    return lambda px, py, pz: py <= y
 
 
-# Each rule: (test, color, front only)
+# Colors from the reference images in Desktop/models (the official Gray World figures and in-game shots).
+GOAT = (0.30, 0.18, 0.11, 0.0, 0.35)
+HORN = (0.42, 0.27, 0.16, 0.0, 0.45)
+MUZZLE = (0.86, 0.80, 0.70, 0.0, 0.3)
+LEATHER = (0.24, 0.23, 0.25, 0.0, 0.45)
+SHIRT = (0.95, 0.70, 0.12, 0.0, 0.3)
+DARK_PANTS = (0.17, 0.12, 0.10, 0.0, 0.3)
+SOCKS = (0.86, 0.79, 0.66, 0.0, 0.25)
+BROWN_BOOTS = (0.40, 0.23, 0.13, 0.0, 0.4)
+WOOD = (0.52, 0.25, 0.12, 0.0, 0.35)
+RUST_ORANGE = (0.78, 0.32, 0.12, 0.3, 0.45)
+GLOVE_BLACK = (0.10, 0.09, 0.10, 0.0, 0.35)
+MAROON = (0.50, 0.08, 0.10, 0.0, 0.45)
+GINGER = (0.82, 0.38, 0.16, 0.0, 0.4)
+WHITE_GLOVE = (0.95, 0.94, 0.90, 0.0, 0.3)
+TROUSERS = (0.18, 0.10, 0.09, 0.0, 0.35)
+SHOES = (0.12, 0.08, 0.07, 0.1, 0.7)
+GOO = (0.10, 0.62, 0.14, 0.0, 0.92)
+GOO_HEAD = (0.16, 0.70, 0.20, 0.0, 0.92)
+BLACK = (0.07, 0.07, 0.08, 0.2, 0.5)
+STEEL = (0.62, 0.63, 0.66, 0.8, 0.6)
+
+FRONT = Vector((0, -1, 0))   # the view the pixel rules are drawn on
+PLUS_X = Vector((1, 0, 0))   # Billy's own front (he faces +X in the STL)
+
+# Each rule: (test, color, seen from): False paints everything in the region; a direction (FRONT, PLUS_X) paints
+# only faces turned that way with nothing in front of them; color None removes the faces.
 FIGURES = {
     "Billy": dict(
         files=["bILLY-Deadlock.stl"], faces=12000, turn=90.0,
-        default=(0.13, 0.12, 0.13, 0.0, 0.45),  # black leather jacket
+        default=LEATHER,  # charcoal leather jacket
         rules=[
-            (below(705), (0.92, 0.92, 0.90, 0.0, 0.3), False),           # high-top sneakers
-            (below(655), (0.08, 0.08, 0.09, 0.2, 0.4), False),           # boot straps
-            (above(125), (0.92, 0.16, 0.55, 0.0, 0.4), False),           # mohawk
-            (rect(0, 336, 220, 335), (0.55, 0.37, 0.21, 0.0, 0.3), False),  # spiked bat over the shoulder
-            (rect(495, 585, 140, 195), (0.55, 0.37, 0.21, 0.0, 0.3), False),
-            (rect(495, 552, 180, 248), SKIN, False),                      # hand on the bat
-            (rect(468, 545, 108, 238), SKIN, True),                       # face
-            (rect(440, 590, 425, 635), (0.20, 0.21, 0.23, 0.7, 0.5), True),  # SMG
-            (rect(392, 482, 378, 472), SKIN, True),                      # forearm, sleeves rolled up
-            (below(392), (0.24, 0.31, 0.50, 0.0, 0.25), False),           # jeans
+            (below(705), BROWN_BOOTS, False),                    # lace-up boots
+            (below(655), SOCKS, False),                          # cream socks over the boots
+            (above(125), HORN, False),                           # curled horns
+            (rect(0, 336, 220, 335), WOOD, False),               # spiked bat over the shoulder
+            (rect(495, 585, 140, 195), WOOD, False),
+            (rect(495, 552, 180, 248), GLOVE_BLACK, False),      # gloved hand on the bat
+            (rect(468, 545, 108, 238), MUZZLE, PLUS_X),          # pale goat face
+            (rect(380, 548, 90, 238), GOAT, False),              # goat head
+            (rect(468, 590, 425, 635, z1=256), RUST_ORANGE, FRONT),  # orange SMG, nearer than the leg
+            (rect(440, 485, 425, 470, z1=256), GLOVE_BLACK, FRONT),      # gloved hand on the gun
+            (rect(470, 535, 238, 395), SHIRT, PLUS_X),           # yellow top under the open jacket
+            (below(392), DARK_PANTS, False),                     # dark trousers
         ]),
     "Doorman": dict(
         files=["doorman/obj_1_THE_DOORMAN_V2.stl_B_A.stl"], faces=20000, turn=45.0, cut_below=17.0,
-        default=(0.60, 0.08, 0.10, 0.0, 0.4),  # red bellhop jacket
+        default=MAROON,  # maroon bellhop jacket
         rules=[
-            (rect(500, 570, 320, 428), (0.06, 0.06, 0.07, 0.1, 0.7), False),  # shoes
-            (rect(390, 452, 515, 625), (0.06, 0.06, 0.07, 0.1, 0.7), False),
-            (below(545), None, False),                                       # rubble plinth: dropped
-            (rect(592, 645, 78, 116), (0.60, 0.08, 0.10, 0.0, 0.4), False),   # pillbox cap
-            (rect(596, 650, 112, 172), SKIN, True),                           # face
-            (rect(696, 740, 100, 178), (0.95, 0.95, 0.93, 0.0, 0.3), False),  # white gloves
-            (rect(452, 502, 66, 118), (0.95, 0.95, 0.93, 0.0, 0.3), False),
-            (below(255), (0.10, 0.10, 0.15, 0.0, 0.35), False),               # dark trousers
+            (rect(500, 570, 320, 428), SHOES, False),            # shoes
+            (rect(390, 452, 515, 625), SHOES, False),
+            (below(545), None, False),                           # rubble plinth: dropped
+            (rect(592, 645, 78, 116), MAROON, False),            # pillbox cap
+            (rect(592, 618, 100, 150), GINGER, Vector((-1, 0, 0))),           # ginger hair at the back of the head
+            (rect(596, 650, 112, 172), SKIN, FRONT),             # face
+            (rect(696, 740, 100, 178), WHITE_GLOVE, False),      # white gloves
+            (rect(452, 502, 66, 118), WHITE_GLOVE, False),
+            (below(255), TROUSERS, False),                       # dark brown trousers
         ]),
     "Viscous": dict(
         files=["viscous/obj_1_quant_1.stl"], faces=14000, turn=180.0,
-        default=(0.78, 0.70, 0.55, 0.0, 0.3),  # tan suit
+        default=GOO,  # all green goo
         rules=[
-            (circle(408, 108, 104), (0.38, 0.92, 0.26, 0.0, 0.85), False),     # goo head
-            (circle(400, 180, 30), (0.38, 0.92, 0.26, 0.0, 0.85), False),     # goo ball at the collar
-            (rect(300, 510, 175, 215), (0.36, 0.37, 0.40, 0.6, 0.5), False),   # collar ring
-            (rect(212, 312, 205, 312), (0.36, 0.23, 0.13, 0.0, 0.3), True),  # gloves
-            (rect(318, 422, 300, 398), (0.36, 0.23, 0.13, 0.0, 0.3), True),
-            (rect(318, 392, 155, 335), (0.45, 0.47, 0.50, 0.7, 0.5), True),   # goo gun
-            (rect(222, 478, 222, 290), (0.45, 0.47, 0.50, 0.7, 0.5), True),
-            (rect(220, 278, 522, 628), (0.36, 0.23, 0.13, 0.0, 0.3), True),  # knee pads
-            (rect(456, 545, 506, 618), (0.36, 0.23, 0.13, 0.0, 0.3), True),
-            (below(722), (0.30, 0.20, 0.12, 0.0, 0.3), False),                # boots
+            (circle(408, 108, 104), GOO_HEAD, False),            # goo head
+            (lambda px, py, pz: py > 165 and circle(408, 108, 114)(px, py, pz), BLACK, False),  # black collar under the head
+            (rect(212, 312, 205, 312), BLACK, FRONT),            # black gloves
+            (rect(318, 422, 300, 398), BLACK, FRONT),
+            (rect(318, 392, 155, 335), STEEL, FRONT),            # silver goo gun
+            (rect(222, 478, 222, 290), STEEL, FRONT),
+            (below(722), BLACK, False),                          # black boots
         ]),
 }
 
@@ -131,17 +158,17 @@ def build(name, spec):
     for c in colors:
         if material(c).name not in [m.name for m in o.data.materials]: o.data.materials.append(material(c))
     names = [m.name for m in o.data.materials]
-    toward = Vector((0, -1, 0))
     dropped = []
     for f in bm.faces:
         p = f.calc_center_median()
         px = 400 + (p.x - center.x) * 800 / size
         py = 400 - (p.z - center.z) * 800 / size
+        pz = 400 + (p.y - center.y) * 800 / size
         pick = spec["default"]
-        for test, color, front in spec["rules"]:
-            if not test(px, py): continue
-            if front:
-                if f.normal.y > 0.3: continue
+        for test, color, toward in spec["rules"]:
+            if not test(px, py, pz): continue
+            if toward:
+                if f.normal.dot(toward) < -0.3: continue
                 hit, _, _, _ = tree.ray_cast(p + toward * (size * 0.002), toward)
                 if hit is not None: continue
             pick = color
