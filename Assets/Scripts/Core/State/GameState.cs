@@ -78,6 +78,8 @@ namespace Monopoly.Core
         public int GetCash;
         public List<int> GetDeeds = new List<int>();
         public List<string> GetJailCards = new List<string>();
+        /// <summary>When proposing: the id of an offer made to you that this one answers (it is withdrawn); 0 for a fresh offer.</summary>
+        public int CounterOf;
     }
 
     /// <summary>A mortgaged deed just received from another player: lift now or pay the 10% fee.</summary>

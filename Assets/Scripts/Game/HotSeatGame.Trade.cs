@@ -19,8 +19,10 @@ namespace Monopoly.Game
             var from = S.Player(tradeFrom);
             var r = new Rect(W / 2f - 470f, 58f, 940f, 600f);
             tradeHover = null;
+            // The offer being countered may have been withdrawn meanwhile: this becomes a fresh offer.
+            if (counterOf > 0 && !S.Trades.Any(t => t.Id == counterOf)) counterOf = 0;
 
-            DialogFrame(r, -1, "Trade", 50f, 26);
+            DialogFrame(r, -1, counterOf > 0 ? "Counter-offer" : "Trade", 50f, 26);
 
             // Partner picker: one button per other player, with their token.
             float px = r.x + 24f;
@@ -35,7 +37,7 @@ namespace Monopoly.Game
                 GUI.Label(new Rect(b.x + 46f, b.y, b.width - 50f, b.height), other.Name,
                     Style(bold, align: TextAnchor.MiddleLeft, color: tradeTo == id ? new Color(0.15f, 0.12f, 0.05f) : Color.white));
                 if (GUI.Button(b, GUIContent.none, GUIStyle.none) && tradeTo != id)
-                    Do(() => { tradeTo = id; getDeeds.Clear(); getCash = 0; getJailCard = false; });
+                    Do(() => { tradeTo = id; counterOf = 0; getDeeds.Clear(); getCash = 0; getJailCard = false; });
                 px += 158f;
             }
 
@@ -63,7 +65,7 @@ namespace Monopoly.Game
             if (BigButton(cancel, ActionRed, "Cancel (Esc)")) Do(() => showTrade = false);
             var propose = new Rect(r.xMax - 324f, r.yMax - 70f, 300f, 54f);
             GUI.enabled = !empty && !view.Busy;
-            if (BigButton(propose, ActionGreen, $"Propose to {to.Name}"))
+            if (BigButton(propose, ActionGreen, counterOf > 0 ? $"Send counter to {to.Name}" : $"Propose to {to.Name}"))
             {
                 var offer = new TradeOffer
                 {
@@ -74,6 +76,7 @@ namespace Monopoly.Game
                     GetCash = getCash,
                     GetDeeds = getDeeds.ToList(),
                     GetJailCards = getJailCard ? to.JailCards.Take(1).ToList() : new List<string>(),
+                    CounterOf = counterOf,
                 };
                 int fromId = tradeFrom;
                 Do(() =>
@@ -83,7 +86,9 @@ namespace Monopoly.Game
             }
             GUI.enabled = !view.Busy;
             GUI.Label(new Rect(cancel.xMax + 10f, cancel.y, propose.x - cancel.xMax - 20f, cancel.height),
-                empty ? "Click properties and add cash to build a deal" : "The other player accepts or rejects it on the right",
+                empty ? "Click properties and add cash to build a deal"
+                    : counterOf > 0 ? $"Sending this replaces {to.Name}'s offer"
+                    : "The other player accepts, counters or rejects it on the right",
                 Style(small, align: TextAnchor.MiddleCenter, wrap: true));
 
             if (tradeHover != null)
@@ -177,6 +182,17 @@ namespace Monopoly.Game
             if (hover) GlassRim(r, 8f, 3f);
             Gradient(r, Color.Lerp(c, Color.white, hover ? 0.3f : 0.18f), Color.Lerp(c, Color.black, 0.2f), 8f);
             ShadowLabel(r, text, Style(dialogTitle, 20), 0.35f);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
+        /// <summary>A <see cref="BigButton"/> sized for the offer cards.</summary>
+        bool SmallButton(Rect r, Color color, string text)
+        {
+            var c = GUI.enabled ? color : Color.Lerp(color, new Color(0.35f, 0.35f, 0.35f), 0.75f);
+            bool hover = GUI.enabled && r.Contains(Event.current.mousePosition);
+            if (hover) GlassRim(r, 6f, 2f);
+            Gradient(r, Color.Lerp(c, Color.white, hover ? 0.3f : 0.18f), Color.Lerp(c, Color.black, 0.2f), 6f);
+            ShadowLabel(r, text, Style(dialogTitle, 15), 0.35f);
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
     }

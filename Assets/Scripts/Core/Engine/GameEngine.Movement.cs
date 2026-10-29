@@ -66,6 +66,14 @@ namespace Monopoly.Core
             p.JailTurns++;
             if (p.JailTurns >= Rules.MaxJailTurns)
             {
+                if (p.JailCards.Count > 0)
+                {
+                    // Third failure with a Get Out of Jail Free card in hand: the card is used instead of the fine.
+                    SpendJailCard(p);
+                    ReleaseFromJail(p, "used a Get Out of Jail Free card");
+                    MoveBy(p, total, null);
+                    return;
+                }
                 // Third failure: must pay the fine, then move by this roll (ProcessQueue moves once the fine is paid).
                 Charge(p.Id, null, Rules.JailFine, "Jail fine", toPot: true);
                 State.PendingJailMove = total;
@@ -97,11 +105,16 @@ namespace Monopoly.Core
             if (State.Phase != TurnPhase.PreRoll) throw new RuleException("Use the card before rolling.");
             if (p.JailCards.Count == 0) throw new RuleException("You have no Get Out of Jail Free card.");
 
+            SpendJailCard(p);
+            ReleaseFromJail(p, "used a Get Out of Jail Free card");
+        }
+
+        void SpendJailCard(PlayerState p)
+        {
             string card = p.JailCards[0];
             p.JailCards.RemoveAt(0);
             ReturnCardToDeck(card);
-            Emit(new GameEvent { Type = EventType.JailCardUsed, Player = pid, CardId = card, Text = $"{p.Name} used a Get Out of Jail Free card" });
-            ReleaseFromJail(p, "used a Get Out of Jail Free card");
+            Emit(new GameEvent { Type = EventType.JailCardUsed, Player = p.Id, CardId = card, Text = $"{p.Name} used a Get Out of Jail Free card" });
         }
 
         void ReleaseFromJail(PlayerState p, string how)

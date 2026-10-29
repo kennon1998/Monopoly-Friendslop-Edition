@@ -136,6 +136,21 @@ namespace Monopoly.Core.Tests
         }
 
         [Test]
+        public void ThirdFailedJailRollUsesAHeldCardInsteadOfTheFine()
+        {
+            var g = new TestGame();
+            g.P(0).InJail = true;
+            g.P(0).Position = 10;
+            g.P(0).JailTurns = 2;
+            g.P(0).JailCards.Add("C9");
+            g.Roll(0, 1, 2);
+            Assert.IsFalse(g.P(0).InJail);
+            Assert.AreEqual(13, g.P(0).Position);
+            Assert.AreEqual(1500, g.P(0).Cash);
+            Assert.IsEmpty(g.P(0).JailCards);
+        }
+
+        [Test]
         public void PayingTheFineThenDoublesGrantsAnotherRoll()
         {
             var g = new TestGame();

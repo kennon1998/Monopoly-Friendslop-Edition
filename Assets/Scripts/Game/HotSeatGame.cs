@@ -76,6 +76,8 @@ namespace Monopoly.Game
         int lastLogCount;
 
         int tradeFrom, tradeTo = -1;
+        /// <summary>The id of the offer the trade window is answering with a counter-offer; 0 for a fresh trade.</summary>
+        int counterOf;
         readonly HashSet<int> giveDeeds = new HashSet<int>(), getDeeds = new HashSet<int>();
         int giveCash, getCash;
         bool giveJailCard, getJailCard;
@@ -716,6 +718,10 @@ namespace Monopoly.Game
                     float half = (row.width - 10f) / 2f;
                     if (p.JailTurns < data.Rules.MaxJailTurns - 1 && GUI.Button(new Rect(row.x, row.y, half, row.height), $"Pay {Money(data.Rules.JailFine)} fine", button))
                         Do(() => Act(pid, GameAction.Of(ActionType.PayJailFine)));
+                    else if (p.JailTurns >= data.Rules.MaxJailTurns - 1)
+                        GUI.Label(new Rect(row.x, row.y, half, row.height),
+                            p.JailCards.Count > 0 ? "Last try: miss and your card is used" : $"Last try: miss and pay {Money(data.Rules.JailFine)}",
+                            Style(small, align: TextAnchor.MiddleCenter, wrap: true));
                     if (p.JailCards.Count > 0 && GUI.Button(new Rect(row.x + half + 10f, row.y, half, row.height), "Use jail-free card", button))
                         Do(() => Act(pid, GameAction.Of(ActionType.UseJailCard)));
                 }
@@ -1065,26 +1071,79 @@ namespace Monopoly.Game
             if (S.Trades.Count == 0) return;
             float y = showLog ? 244f : 12f;
             GUI.enabled = !view.Busy;
-            foreach (var t in S.Trades)
+            foreach (var t in S.Trades.ToList())
             {
                 var from = S.Player(t.From);
                 var to = S.Player(t.To);
-                var r = new Rect(W - 342f, y, 330f, 150f);
-                Fill(r, PanelBody, 8f);
-                GUI.Label(new Rect(r.x + 10f, r.y + 6f, r.width - 20f, 24f), $"{from.Name} offers {to.Name}", bold);
-                GUI.Label(new Rect(r.x + 10f, r.y + 32f, r.width - 20f, 34f), $"Gives: {Describe(t.GiveCash, t.GiveDeeds, t.GiveJailCards.Count)}", small);
-                GUI.Label(new Rect(r.x + 10f, r.y + 66f, r.width - 20f, 34f), $"Wants: {Describe(t.GetCash, t.GetDeeds, t.GetJailCards.Count)}", small);
+                float giveH = OfferSideHeight(t.GiveCash, t.GiveDeeds, t.GiveJailCards.Count);
+                float getH = OfferSideHeight(t.GetCash, t.GetDeeds, t.GetJailCards.Count);
+                var r = new Rect(W - 342f, y, 330f, 44f + giveH + getH + 52f);
+                GlassRim(r, 8f, 2f);
+                Gradient(r, PanelBody, Color.Lerp(PanelBody, Color.black, 0.35f), 8f);
+
+                // Header: both tokens with an arrow between them.
+                Fill(new Rect(r.x, r.y, r.width, 40f), new Color(0f, 0f, 0f, 0.3f), 8f);
+                TokenIcon(new Rect(r.x + 4f, r.y + 2f, 36f, 36f), t.From);
+                TokenIcon(new Rect(r.xMax - 40f, r.y + 2f, 36f, 36f), t.To);
+                GUI.Label(new Rect(r.x + 42f, r.y, r.width - 84f, 40f), $"{from.Name}  >  {to.Name}", Style(bold, 16, TextAnchor.MiddleCenter));
+
+                float sy = r.y + 44f;
+                OfferSide(new Rect(r.x + 10f, sy, r.width - 20f, giveH), $"{from.Name} gives", t.GiveCash, t.GiveDeeds, t.GiveJailCards.Count);
+                OfferSide(new Rect(r.x + 10f, sy + giveH, r.width - 20f, getH), $"{to.Name} gives", t.GetCash, t.GetDeeds, t.GetJailCards.Count);
+
+                // Buttons for whoever may act on this offer (both, in hot seat).
+                var acts = new List<(string text, Color color, System.Action act)>();
+                var offer = t;
                 int id = t.Id, toId = t.To, fromId = t.From;
-                float bw = (r.width - 40f) / 3f;
-                GUI.enabled = !view.Busy && Mine(toId);
-                if (GUI.Button(new Rect(r.x + 10f, r.yMax - 42f, bw, 34f), "Accept", button)) Do(() => Act(toId, GameAction.OnTrade(ActionType.AcceptTrade, id)));
-                if (GUI.Button(new Rect(r.x + 20f + bw, r.yMax - 42f, bw, 34f), "Reject", button)) Do(() => Act(toId, GameAction.OnTrade(ActionType.RejectTrade, id)));
-                GUI.enabled = !view.Busy && Mine(fromId);
-                if (GUI.Button(new Rect(r.x + 30f + 2f * bw, r.yMax - 42f, bw, 34f), "Cancel", button)) Do(() => Act(fromId, GameAction.OnTrade(ActionType.CancelTrade, id)));
-                y += 158f;
-                GUI.enabled = !view.Busy;
+                if (Mine(toId))
+                {
+                    acts.Add(("Accept", ActionGreen, () => Act(toId, GameAction.OnTrade(ActionType.AcceptTrade, id))));
+                    acts.Add(("Counter", new Color(0.78f, 0.55f, 0.08f), () => OpenCounter(offer)));
+                    acts.Add(("Reject", ActionRed, () => Act(toId, GameAction.OnTrade(ActionType.RejectTrade, id))));
+                }
+                if (Mine(fromId)) acts.Add(("Withdraw", new Color(0.35f, 0.35f, 0.38f), () => Act(fromId, GameAction.OnTrade(ActionType.CancelTrade, id))));
+                if (acts.Count == 0)
+                    GUI.Label(new Rect(r.x, r.yMax - 44f, r.width, 36f), $"Waiting for {to.Name}...", Style(small, align: TextAnchor.MiddleCenter));
+                float bw = (r.width - 20f - 6f * (acts.Count - 1)) / Mathf.Max(1, acts.Count);
+                for (int i = 0; i < acts.Count; i++)
+                {
+                    var a = acts[i];
+                    if (SmallButton(new Rect(r.x + 10f + i * (bw + 6f), r.yMax - 44f, bw, 36f), a.color, a.text)) Do(a.act);
+                }
+                y = r.yMax + 8f;
             }
             GUI.enabled = true;
+        }
+
+        const float OfferRow = 20f;
+
+        float OfferSideHeight(int cash, ICollection<int> deeds, int jailCards) =>
+            24f + OfferRow * Mathf.Max(1, (cash > 0 ? 1 : 0) + deeds.Count + jailCards) + 4f;
+
+        /// <summary>One side of a pending offer: a caption, then the cash, each deed with its color chip, and any jail cards.</summary>
+        void OfferSide(Rect r, string caption, int cash, IEnumerable<int> deeds, int jailCards)
+        {
+            GUI.Label(new Rect(r.x, r.y, r.width, 22f), caption, Style(bold, 14, TextAnchor.MiddleLeft, color: new Color(1f, 1f, 1f, 0.75f)));
+            float y = r.y + 24f;
+            var row = Style(small, align: TextAnchor.MiddleLeft);
+            if (cash > 0)
+            {
+                GUI.Label(new Rect(r.x + 8f, y, r.width - 8f, OfferRow), Money(cash), Style(money, 17, TextAnchor.MiddleLeft, color: Gold));
+                y += OfferRow;
+            }
+            foreach (int index in deeds)
+            {
+                var deed = data.Deed(index);
+                Fill(new Rect(r.x + 8f, y + 4f, 14f, 12f), DeedColor(deed), 2f);
+                GUI.Label(new Rect(r.x + 28f, y, r.width - 28f, OfferRow), deed.Name + (S.Deed(index).Mortgaged ? " (mortgaged)" : ""), row);
+                y += OfferRow;
+            }
+            for (int i = 0; i < jailCards; i++)
+            {
+                GUI.Label(new Rect(r.x + 8f, y, r.width - 8f, OfferRow), "Get Out of Jail Free card", row);
+                y += OfferRow;
+            }
+            if (y == r.y + 24f) GUI.Label(new Rect(r.x + 8f, y, r.width - 8f, OfferRow), "nothing", row);
         }
 
         /// <summary>One side of a deal in words: "$100, Boardwalk, jail-free card", or "nothing".</summary>
@@ -1160,10 +1219,25 @@ namespace Monopoly.Game
             showProperties = false;
             tradeFrom = player;
             tradeTo = -1;
+            counterOf = 0;
             giveDeeds.Clear();
             getDeeds.Clear();
             giveCash = getCash = 0;
             giveJailCard = getJailCard = false;
+        }
+
+        /// <summary>Opens the trade window as the receiver of <paramref name="t"/>, filled with that offer from their side, to adjust and send back.</summary>
+        void OpenCounter(TradeOffer t)
+        {
+            OpenTrade(t.To);
+            tradeTo = t.From;
+            counterOf = t.Id;
+            giveDeeds.UnionWith(t.GetDeeds);
+            getDeeds.UnionWith(t.GiveDeeds);
+            giveCash = t.GetCash;
+            getCash = t.GiveCash;
+            giveJailCard = t.GetJailCards.Count > 0;
+            getJailCard = t.GiveJailCards.Count > 0;
         }
 
         /// <summary>

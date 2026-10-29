@@ -167,6 +167,19 @@ namespace Monopoly.Core.Tests
         }
 
         [Test]
+        public void CounterOfferReplacesTheOriginal()
+        {
+            var g = new TestGame(3);
+            g.Ok(0, new GameAction { Type = ActionType.ProposeTrade, Trade = new TradeOffer { To = 1, GiveCash = 50 } });
+            int original = g.State.Trades[0].Id;
+            g.Rejected(2, new GameAction { Type = ActionType.ProposeTrade, Trade = new TradeOffer { To = 0, GetCash = 10, CounterOf = original } });
+            g.Ok(1, new GameAction { Type = ActionType.ProposeTrade, Trade = new TradeOffer { To = 0, GetCash = 100, CounterOf = original } });
+            Assert.AreEqual(1, g.State.Trades.Count);
+            Assert.AreEqual(1, g.State.Trades[0].From);
+            Assert.AreEqual(100, g.State.Trades[0].GetCash);
+        }
+
+        [Test]
         public void JailCardsCanBeTraded()
         {
             var g = new TestGame();

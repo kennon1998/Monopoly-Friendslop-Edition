@@ -276,6 +276,14 @@ namespace Monopoly.Core
                 GetJailCards = offer.GetJailCards?.Distinct().ToList() ?? new List<string>(),
             };
             ValidateTrade(t);
+            if (offer.CounterOf > 0)
+            {
+                // A counter-offer replaces the offer it answers.
+                var answered = State.Trades.FirstOrDefault(x => x.Id == offer.CounterOf) ?? throw new RuleException("That trade no longer exists.");
+                if (answered.To != pid || answered.From != t.To) throw new RuleException("You can only counter an offer made to you.");
+                State.Trades.Remove(answered);
+                Emit(new GameEvent { Type = EventType.TradeRejected, Player = pid, Other = answered.From, Amount = answered.Id, Text = $"{Name(pid)} counters {Name(answered.From)}'s trade" });
+            }
             State.NextTradeId++;
             State.Trades.Add(t);
             Emit(new GameEvent { Type = EventType.TradeProposed, Player = pid, Other = t.To, Amount = t.Id, Text = $"{Name(pid)} proposes a trade to {Name(t.To)}" });

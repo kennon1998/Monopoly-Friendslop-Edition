@@ -2,6 +2,17 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Jail-free card on the last try, counter-offers
+
+### Fixed
+- **A Get Out of Jail Free card now saves you the $50 on your third turn in jail.** Before, if you missed doubles on your last try, the game took the fine even when you held a card. Now the card is used instead, and you move by your roll. The jail dialog tells you this on your last try ("Last try: miss and your card is used").
+
+### Added
+- **Counter-offers.** A trade offered to you now has Accept, Counter and Reject. Counter opens the trade screen with the offer already filled in from your side. Change what you like and press "Send counter": your offer replaces theirs. The proposer's button is now called Withdraw.
+
+### Changed
+- **Clearer trade offers.** Each offer card shows both players' pieces, then what each side gives as a list: the cash in gold, each property with its color chip (and "mortgaged" if it is), and any jail-free card. The buttons are colored: green Accept, gold Counter, red Reject. Players who can't act on an offer see "Waiting for ...".
+
 ## 2026-10-28: Deadlock pieces in their real colors
 
 ### Changed
