@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Truly random dice
+
+### Changed
+- **Every dice roll (turn order and every turn) and every card shuffle now comes from the operating system's cryptographic random generator** instead of a generator seeded from the clock. Rolls are evenly spread across 1 to 6 and can't be predicted or repeated by starting a game at the same moment. Tests still use a fixed seed (`SystemRandom(seed)`) so they stay repeatable.
+
 ## 2026-10-28: Police siren when you're sent to jail
 
 ### Added
