@@ -8,7 +8,7 @@ namespace Monopoly.Game
     /// Builds the classic pewter playing pieces and renders pictures of them for the interface: models are lined up in
     /// a studio well away from the board and a small orthographic camera renders them once into a texture, one square
     /// slot each. Top Hat, Thimble, Iron and Wheelbarrow come from the FBX; the Race Car, Scottie Dog, Battleship and
-    /// Boot are modeled here from primitives. Billy, The Doorman and Viscous are painted figures from Resources/Art/Tokens.
+    /// Boot are modeled here from primitives. Billy, The Doorman, Viscous and the Cat are painted figures from Resources/Art/Tokens.
     /// Mr. Monopoly is the dialogs' presenter, not a piece.
     /// Used by the board (player cards, dialogs) and the lobby (token picker).
     /// </summary>
@@ -56,10 +56,11 @@ namespace Monopoly.Game
             return model;
         }
 
-        // ---- the painted Deadlock figures (Tools~/Blender/tokens_deadlock.py), after the modeled pieces ----
+        // ---- the painted figures after the modeled pieces: the Deadlock ones (Tools~/Blender/tokens_deadlock.py) and
+        // the Cat (Tools~/Blender/tokens_cat.py) ----
 
         /// <summary>Models in Resources/Art/Tokens, in token order after the Boot.</summary>
-        static readonly string[] Figures = { "Billy", "Doorman", "Viscous" };
+        static readonly string[] Figures = { "Billy", "Doorman", "Viscous", "Cat" };
 
         /// <summary>
         /// A painted figure, fitted to <paramref name="size"/>. Its materials are named Tok_RRGGBB_mMM_sSS (metallic and

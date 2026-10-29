@@ -54,11 +54,12 @@ BROWN_BOOTS = (0.40, 0.23, 0.13, 0.0, 0.4)
 WOOD = (0.52, 0.25, 0.12, 0.0, 0.35)
 RUST_ORANGE = (0.78, 0.32, 0.12, 0.3, 0.45)
 GLOVE_BLACK = (0.10, 0.09, 0.10, 0.0, 0.35)
-MAROON = (0.50, 0.08, 0.10, 0.0, 0.45)
-GINGER = (0.82, 0.38, 0.16, 0.0, 0.4)
-WHITE_GLOVE = (0.95, 0.94, 0.90, 0.0, 0.3)
-TROUSERS = (0.18, 0.10, 0.09, 0.0, 0.35)
-SHOES = (0.12, 0.08, 0.07, 0.1, 0.7)
+CRIMSON = (0.52, 0.10, 0.12, 0.0, 0.5)
+GOLD = (0.83, 0.62, 0.26, 0.8, 0.65)
+GINGER = (0.85, 0.40, 0.17, 0.0, 0.4)
+WHITE_GLOVE = (0.94, 0.92, 0.87, 0.0, 0.3)
+TROUSERS = (0.20, 0.12, 0.10, 0.0, 0.35)
+SHOES = (0.07, 0.05, 0.05, 0.1, 0.75)
 GOO = (0.10, 0.62, 0.14, 0.0, 0.92)
 GOO_HEAD = (0.16, 0.70, 0.20, 0.0, 0.92)
 BLACK = (0.07, 0.07, 0.08, 0.2, 0.5)
@@ -66,6 +67,7 @@ STEEL = (0.62, 0.63, 0.66, 0.8, 0.6)
 
 FRONT = Vector((0, -1, 0))   # the view the pixel rules are drawn on
 PLUS_X = Vector((1, 0, 0))   # Billy's own front (he faces +X in the STL)
+BACK = Vector((0, 1, 0))     # away from the front view
 
 # Each rule: (test, color, seen from): False paints everything in the region; a direction (FRONT, PLUS_X) paints
 # only faces turned that way with nothing in front of them; color None removes the faces.
@@ -88,18 +90,23 @@ FIGURES = {
             (below(392), DARK_PANTS, False),                     # dark trousers
         ]),
     "Doorman": dict(
-        files=["doorman/obj_1_THE_DOORMAN_V2.stl_B_A.stl"], faces=20000, turn=45.0, cut_below=17.0,
-        default=MAROON,  # maroon bellhop jacket
+        files=["doorman/obj_1_THE_DOORMAN_V2.stl_B_A.stl"], faces=30000, turn=45.0,
+        # Rubble plinth: everything under the knees except the standing shoe (small sculpted faces in its box).
+        drop=lambda px, py, pz, area: py > 495 and not (395 <= px <= 490 and 335 <= pz <= 412 and py <= 620 and area < 16),
+        default=CRIMSON,  # crimson bellhop jacket
         rules=[
-            (rect(500, 570, 320, 428), SHOES, False),            # shoes
-            (rect(390, 452, 515, 625), SHOES, False),
-            (below(545), None, False),                           # rubble plinth: dropped
-            (rect(592, 645, 78, 116), MAROON, False),            # pillbox cap
-            (rect(592, 618, 100, 150), GINGER, Vector((-1, 0, 0))),           # ginger hair at the back of the head
-            (rect(596, 650, 112, 172), SKIN, FRONT),             # face
-            (rect(696, 740, 100, 178), WHITE_GLOVE, False),      # white gloves
-            (rect(452, 502, 66, 118), WHITE_GLOVE, False),
-            (below(255), TROUSERS, False),                       # dark brown trousers
+            (rect(395, 490, 505, 625), SHOES, False),            # standing shoe
+            (rect(495, 565, 328, 432, 190, 265), SHOES, False),  # raised shoe
+            (rect(570, 645, 80, 108, 60, 150), CRIMSON, False),  # pillbox cap crown
+            (rect(570, 645, 108, 118, 60, 150), GOLD, False),    # gold cap band
+            (rect(570, 645, 112, 160, 110, 150), GINGER, BACK),  # ginger hair at the back of the head
+            (rect(582, 598, 112, 145, 60, 135), GINGER, False),  # and swept over the side under the cap
+            (rect(570, 645, 118, 170, 60, 128), SKIN, False),    # face and ears
+            (rect(690, 745, 78, 160), WHITE_GLOVE, False),       # raised white glove
+            (rect(400, 462, 120, 172, 240, 300), WHITE_GLOVE, False),  # fist at the end of the back arm
+            # ring of brass keys hanging from the hip, a strip running down and back
+            (lambda px, py, pz: 252 <= py <= 325 and abs((pz - 280) - (py - 255) * 0.67) < 11, GOLD, PLUS_X),
+            (lambda px, py, pz: py > 250 and px < 680, TROUSERS, False),  # dark brown trousers
         ]),
     "Viscous": dict(
         files=["viscous/obj_1_quant_1.stl"], faces=14000, turn=180.0,
@@ -139,6 +146,38 @@ def build(name, spec):
     bpy.context.view_layer.objects.active = o
     mn, mx = bounds(o)
     center, size = (mn + mx) / 2, max(mx - mn)
+
+    # A display base fused to the figure: removed at full detail, where its big flat faces are easy to tell from the
+    # sculpt, so the decimation that follows can't smear it into shards around the feet. Tested per face centre in
+    # front-view pixels plus its area in square pixels.
+    if "drop" in spec:
+        k = 800 / size
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        doomed = []
+        for f in bm.faces:
+            p = f.calc_center_median()
+            if spec["drop"](400 + (p.x - center.x) * k, 400 - (p.z - center.z) * k, 400 + (p.y - center.y) * k, f.calc_area() * k * k):
+                doomed.append(f)
+        bmesh.ops.delete(bm, geom=doomed, context="FACES")
+        # Bits of the base left inside the kept area come loose once it's gone: keep only the figure's own piece.
+        bm.faces.ensure_lookup_table()
+        seen, best = set(), []
+        for f in bm.faces:
+            if f.index in seen: continue
+            comp, stack = [], [f]
+            seen.add(f.index)
+            while stack:
+                g = stack.pop(); comp.append(g)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h.index not in seen: seen.add(h.index); stack.append(h)
+            if len(comp) > len(best): best = comp
+        keep = set(f.index for f in best)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
+        # Close the openings where the base joined, so the decimation doesn't tear them into strands.
+        bmesh.ops.holes_fill(bm, edges=bm.edges, sides=0)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.to_mesh(o.data); bm.free()
 
     # Decimate before cutting: collapsing an opened mesh tears it.
     dec = o.modifiers.new("dec", "DECIMATE")

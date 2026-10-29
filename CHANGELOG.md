@@ -2,6 +2,15 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Better Doorman colors, and a Cat piece
+
+### Changed
+- **The Doorman is repainted to match his Gray World figure.** A deeper crimson bellhop jacket and cap, a gold band round the cap, ginger hair at the back and sides, his face in skin tone, white gloves on both hands, dark brown trousers, black shoes and his ring of brass keys on the hip in gold. Before, his face was mostly red, a white patch sat on his elbow, and his shoes were the same brown as his trousers.
+- **His feet are clean.** The rubble plinth he runs on used to be cut off after the model was simplified, which left spiky shards round his standing foot and broke his ankle apart. It's now removed from the full-detail model first, and the openings are closed, so the shoe and ankle come through whole. He's also more detailed now: 30,000 faces, up from 20,000.
+
+### Added
+- **A Cat piece:** a low-poly orange tabby with a white chest and paws, green eyes and a striped tail, made from the LowPolyCat model. Pick it on the Test setup screen or with the arrows in the online lobby. There are 12 pieces now.
+
 ## 2026-10-28: Pick the rules in the online lobby
 
 ### Added

@@ -19,8 +19,8 @@ namespace Monopoly.Game
     {
         const float ChargeTime = 0.75f;
         /// <summary>The classic pewter pieces; <see cref="TokenStudio.Make"/> builds them in this order.</summary>
-        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Race Car", "Scottie Dog", "Battleship", "Boot", "Billy", "The Doorman", "Viscous" };
-        public const int TokenCount = 11;
+        static readonly string[] TokenNames = { "Top Hat", "Thimble", "Iron", "Wheelbarrow", "Race Car", "Scottie Dog", "Battleship", "Boot", "Billy", "The Doorman", "Viscous", "Cat" };
+        public const int TokenCount = 12;
         public static string TokenName(int token) => token >= 0 && token < TokenNames.Length ? TokenNames[token] : "Token";
         /// <summary>Columns of the owned-property grid on each player card, in board order.</summary>
         static readonly string[] GridGroups = { "Brown", "LightBlue", "Pink", "Orange", "Red", "Yellow", "Green", "DarkBlue", "Railroad", "Utility" };
