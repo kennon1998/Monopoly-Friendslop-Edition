@@ -70,7 +70,7 @@ namespace Monopoly.Game
         /// <summary>The city flyover between the turn order rolls and the Turn Order list.</summary>
         bool flyover;
         int OrderRoller => orderRolls[orderStep].Player;
-        bool CanRollForOrder => RollingForOrder && !orderThrown && view != null && !view.Busy && !Paused && Mine(OrderRoller);
+        bool CanRollForOrder => RollingForOrder && !orderThrown && view != null && !view.Busy && !MenuUp && Mine(OrderRoller);
         /// <summary>The current roller already rolled once: a tie, rolling again.</summary>
         bool OrderReroll => RollingForOrder && orderRolls.Take(orderStep).Any(e => e.Player == OrderRoller);
 

@@ -98,7 +98,7 @@ namespace Monopoly.Game
                         && S.Auction == null && S.Debts.Count == 0 && S.MortgageTransfers.Count == 0
                         && !showProperties && !showTrade && Mine(S.CurrentPlayer);
 
-        bool CanRoll => Settled && !introActive && !Paused
+        bool CanRoll => Settled && !introActive && !MenuUp
                         && (S.Phase == TurnPhase.PreRoll || (S.Phase == TurnPhase.PostRoll && S.CanRollAgain));
 
         void Update()
@@ -107,12 +107,12 @@ namespace Monopoly.Game
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame && confirmBankrupt >= 0 && !showProperties) confirmBankrupt = -1;
-            else if (kb != null && kb.escapeKey.wasPressedThisFrame && !showProperties && !showTrade && engine != null) TogglePause();
+            else if (kb != null && kb.escapeKey.wasPressedThisFrame && !showProperties && !showTrade && engine != null) OnEscape();
             // Enter presses a dialog's first button, like the confirm button on a controller (the intro uses it itself).
             if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) && !introActive) confirmKey = true;
             UpdatePause();
             UpdateFlow();
-            if (kb != null && !view.Busy && !Paused && !introActive && netProblem == null && S.Phase != TurnPhase.GameOver)
+            if (kb != null && !view.Busy && !MenuUp && !introActive && netProblem == null && S.Phase != TurnPhase.GameOver)
             {
                 int me = localPlayer >= 0 ? localPlayer : S.CurrentPlayer;
                 if (kb.pKey.wasPressedThisFrame)
@@ -295,7 +295,7 @@ namespace Monopoly.Game
             else
             {
                 // Property management and the purchase card have a tip banner across the top, so the log and toolbar step aside.
-                bool paused = Paused;
+                bool paused = MenuUp;
                 bool banner = showProperties || Buying;
                 if (showLog && !banner) DrawLog();
                 DrawFunCameraLabel();
@@ -656,8 +656,8 @@ namespace Monopoly.Game
             Prompt(x, bar, "T", "Trade", free && !S.Player(me).Bankrupt, () => OpenTrade(me));
 
             float right = W - 18f;
-            right -= PromptWidth("Esc", "Pause");
-            Prompt(right, bar, "Esc", "Pause", true, TogglePause);
+            right -= PromptWidth("Esc", "Menu");
+            Prompt(right, bar, "Esc", "Menu", true, ToggleMenu);
             right -= PromptWidth("L", "Log");
             Prompt(right, bar, "L", "Log", true, () => showLog = !showLog);
             right -= PromptWidth("Tab", "Board Map");

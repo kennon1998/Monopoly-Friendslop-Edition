@@ -2,6 +2,13 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-10-28: Esc menu with your own settings
+
+### Changed
+- **Esc now opens your own menu instead of pausing the whole game.** The game keeps going for everyone else while you're in it. The bottom bar's "Esc Pause" is now "Esc Menu".
+- **The menu has "Pause for everyone".** It freezes the game for all players, the same as the old pause. Everyone then sees the menu with who paused, and anyone can press "Resume for everyone" or Esc.
+- **All the sound and graphics settings are in the menu,** so each player can change them during a game: resolution, fullscreen, VSync, frame rate cap, graphics quality, master / music / effects volume and animation speed. They're saved on each player's own computer.
+
 ## 2026-10-28: Jail-free card on the last try, counter-offers
 
 ### Fixed
