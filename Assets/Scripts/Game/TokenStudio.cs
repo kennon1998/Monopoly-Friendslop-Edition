@@ -8,7 +8,7 @@ namespace Monopoly.Game
     /// Builds the classic pewter playing pieces and renders pictures of them for the interface: models are lined up in
     /// a studio well away from the board and a small orthographic camera renders them once into a texture, one square
     /// slot each. Top Hat, Thimble, Iron and Wheelbarrow come from the FBX; the Race Car, Scottie Dog, Battleship and
-    /// Boot are modeled here from primitives. Billy, The Doorman, Viscous and the Cat are painted figures from Resources/Art/Tokens.
+    /// Boot are modeled here from primitives. Billy, The Doorman, Viscous and the Cat are figures from Resources/Art/Tokens, also cast in pewter.
     /// Mr. Monopoly is the dialogs' presenter, not a piece.
     /// Used by the board (player cards, dialogs) and the lobby (token picker).
     /// </summary>
@@ -44,7 +44,7 @@ namespace Monopoly.Game
                     case 3: model = ModelKit.Fit(Boot(kit, pewter), size); break;
                     default:
                         int figure = token - Parts.Length - 4;
-                        if (figure < Figures.Length) model = Figure(kit, Figures[figure], size);
+                        if (figure < Figures.Length) model = Figure(kit, Figures[figure], size, pewter);
                         break;
                 }
             }
@@ -63,31 +63,20 @@ namespace Monopoly.Game
         static readonly string[] Figures = { "Billy", "Doorman", "Viscous", "Cat" };
 
         /// <summary>
-        /// A painted figure, fitted to <paramref name="size"/>. Its materials are named Tok_RRGGBB_mMM_sSS (metallic and
-        /// smoothness in percent) and are swapped for the kit's shared lit materials in those colors.
+        /// A figure, fitted to <paramref name="size"/>, cast in pewter like the classic pieces: every material slot
+        /// (the Tok_RRGGBB_mMM_sSS paint from Blender) is replaced with <paramref name="pewter"/>.
         /// </summary>
-        static GameObject Figure(ModelKit kit, string name, float size)
+        static GameObject Figure(ModelKit kit, string name, float size, Material pewter)
         {
             var model = kit.Model("Art/Tokens/" + name, size, null);
             if (model == null) return null;
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 var materials = r.sharedMaterials;
-                for (int i = 0; i < materials.Length; i++)
-                    if (materials[i] != null && TryPaint(kit, materials[i].name, out var painted)) materials[i] = painted;
+                for (int i = 0; i < materials.Length; i++) materials[i] = pewter;
                 r.sharedMaterials = materials;
             }
             return model;
-        }
-
-        static bool TryPaint(ModelKit kit, string name, out Material material)
-        {
-            material = null;
-            var parts = name.Split('_');
-            if (parts.Length < 4 || parts[0] != "Tok" || !ColorUtility.TryParseHtmlString("#" + parts[1], out var color)) return false;
-            if (!int.TryParse(parts[2].TrimStart('m'), out int metallic) || !int.TryParse(parts[3].TrimStart('s'), out int smooth)) return false;
-            material = kit.Lit(color, metallic / 99f, smooth / 99f);
-            return true;
         }
 
         // ---- the modeled pieces: built about a unit long on the X axis (side on to the picture camera), standing on y = 0 ----
