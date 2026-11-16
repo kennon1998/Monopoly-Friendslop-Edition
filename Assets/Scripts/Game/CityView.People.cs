@@ -46,7 +46,28 @@ namespace Monopoly.Game
         readonly Dictionary<(Mesh, Material), List<Matrix4x4>> batches = new Dictionary<(Mesh, Material), List<Matrix4x4>>();
         static readonly Matrix4x4[] chunk = new Matrix4x4[1023];
         Mesh cubeMesh, ballMesh;
+        // The body parts from People.fbx (Tools~/Blender/city_people.py), each filling the same unit volume as the
+        // cube or sphere it replaces so the part matrices pose it unchanged; the primitives stand in without the file.
+        Mesh torsoMesh, headMesh, legMesh, armMesh, handMesh;
+        Mesh[] hairMeshes;
         System.Random crowd;
+
+        /// <summary>One part's mesh from People.fbx, baked into its group's frame, or the fallback primitive.</summary>
+        Mesh PeoplePart(string group, Mesh fallback)
+        {
+            var go = library.Spawn("People", group, null);
+            if (go == null) return fallback;
+            var filter = go.GetComponentInChildren<MeshFilter>();
+            var mesh = fallback;
+            if (filter != null && filter.sharedMesh != null && filter.sharedMesh.isReadable)
+            {
+                mesh = new Mesh { name = "Citizen " + group };
+                mesh.CombineMeshes(new[] { new CombineInstance { mesh = filter.sharedMesh, transform = go.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix } }, true, true);
+                extraMeshes.Add(mesh);
+            }
+            Destroy(go);
+            return mesh;
+        }
 
         void BeginPeople()
         {
@@ -55,6 +76,12 @@ namespace Monopoly.Game
             var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ballMesh = ball.GetComponent<MeshFilter>().sharedMesh;
             Destroy(ball);
+            torsoMesh = PeoplePart("Torso", cubeMesh);
+            legMesh = PeoplePart("Leg", cubeMesh);
+            armMesh = PeoplePart("Arm", cubeMesh);
+            headMesh = PeoplePart("Head", ballMesh);
+            handMesh = PeoplePart("Hand", ballMesh);
+            hairMeshes = new[] { PeoplePart("Hair0", ballMesh), PeoplePart("Hair1", ballMesh), PeoplePart("Hair2", ballMesh) };
             Material Instanced(Color c)
             {
                 var template = Resources.Load<Material>("Materials/LitTemplate");
@@ -313,16 +340,19 @@ namespace Monopoly.Game
             // Only joggers lean forward; everyone else's body frame is the root's.
             var body = bodyPitch != 0f ? root * Matrix4x4.Rotate(Quaternion.Euler(bodyPitch, 0f, 0f)) : root;
             // The batches for this citizen's colors, looked up once (in the order the parts first add to them).
-            var pants = Batch(cubeMesh, peoplePants[c.Pants]);
-            var shirt = Batch(cubeMesh, c.ShirtMat != null ? c.ShirtMat : peopleShirts[c.Shirt]);
-            var skin = Batch(ballMesh, c.SkinMat != null ? c.SkinMat : peopleSkin[c.Skin]);
+            var shirtMat = c.ShirtMat != null ? c.ShirtMat : peopleShirts[c.Shirt];
+            var skinMat = c.SkinMat != null ? c.SkinMat : peopleSkin[c.Skin];
+            var pants = Batch(legMesh, peoplePants[c.Pants]);
+            var sleeve = Batch(armMesh, shirtMat);
+            var hand = Batch(handMesh, skinMat);
             Leg(root, -1f, legSwing - legsForward, pants);
             Leg(root, 1f, -legSwing - legsForward, pants);
-            shirt.Add(body * TorsoPart);
-            Arm(body, -1f, armL, 0f, shirt, skin);
-            Arm(body, 1f, armR, armSideR, shirt, skin);
-            skin.Add(body * HeadPart);
-            if (c.Hair >= 0) Add(ballMesh, peopleHair[c.Hair], body * HairPart);
+            Add(torsoMesh, shirtMat, body * TorsoPart);
+            Arm(body, -1f, armL, 0f, sleeve, hand);
+            Arm(body, 1f, armR, armSideR, sleeve, hand);
+            Add(headMesh, skinMat, body * HeadPart);
+            // The cut comes from the phase, not the seeded sequence, so everyone else's layout stays the same.
+            if (c.Hair >= 0) Add(hairMeshes[(int)(c.Phase * 7f) % hairMeshes.Length], peopleHair[c.Hair], body * HairPart);
             if (c.Dog)
             {
                 // A little dog trotting just behind and to the side.

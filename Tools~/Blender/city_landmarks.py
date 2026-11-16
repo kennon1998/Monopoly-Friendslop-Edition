@@ -8,7 +8,9 @@ One-off downtown landmarks (Landmarks.fbx), placed by CityView.Grand:
 """
 import math
 from city_core import Builder, rot
-from city_parts import C, P, WIN, E, GOLD, WHITE, BLACK, DARK, COPPER, GLASS, pediment, columns
+from mathutils import Vector
+from city_parts import C, P, WIN, E, GOLD, WHITE, BLACK, DARK, COPPER, GLASS, GLASS_LIGHT, METAL, LAMP, RED, pediment, gable
+from city_specials import strand
 
 LIMESTONE = WIN("stone", (0.93, 0.89, 0.8))
 TRIM = C((0.96, 0.94, 0.88), 0.0, 0.3)
@@ -16,6 +18,7 @@ PLAIN = P("stone", (0.9, 0.86, 0.78))
 BONE = C((0.62, 0.46, 0.3), 0.0, 0.3)
 BONE_DARK = C((0.44, 0.31, 0.2), 0.0, 0.25)
 TOOTH = C((0.86, 0.78, 0.6), 0.0, 0.5)
+BRONZE = C((0.4, 0.3, 0.16), 0.7, 0.5)
 
 
 def museum():
@@ -25,35 +28,55 @@ def museum():
     # Plinth, then the hall, a heavy cornice and a balustrade along the roof.
     b.box((0, 0.02, 0), (W + 0.04, 0.04, D + 0.04), PLAIN)
     b.box((0, 0.04 + H / 2, 0), (W, H, D), LIMESTONE, top=PLAIN, open_bottom=True)
-    b.box((0, 0.04 + H + 0.012, 0), (W + 0.03, 0.024, D + 0.03), TRIM, bevel=0.004)
+    b.box((0, 0.04 + H + 0.012, 0), (W + 0.03, 0.024, D + 0.03), TRIM)
+    b.box((0, 0.04 + H - 0.003, 0), (W + 0.016, 0.006, D + 0.016), TRIM)
     b.box((0, 0.04 + H * 0.5, 0), (W + 0.008, 0.01, D + 0.008), TRIM)
     top = 0.04 + H + 0.024
     for z in (-1, 1):
         for k in range(46):
             x = -W / 2 + 0.03 + k * (W - 0.06) / 45
-            b.cyl((x, top, z * (D / 2 - 0.01)), 0.012, 0.03, TRIM, segs=6)
+            b.cyl((x, top, z * (D / 2 - 0.01)), 0.012, 0.03, TRIM, segs=6, dia_top=0.008)
         b.box((0, top + 0.034, z * (D / 2 - 0.01)), (W - 0.02, 0.01, 0.022), TRIM)
-    # Pilasters and tall arched windows down the front and back.
+    # Pilasters with capitals, and tall arched windows with stone surrounds, keystones and sills, front and back.
+    bay = (W - 0.14) / 12
     for z in (-1, 1):
+        f = z * (D / 2)
         for k in range(13):
-            x = -W / 2 + 0.07 + k * (W - 0.14) / 12
-            b.box((x, 0.04 + H / 2, z * (D / 2 + 0.004)), (0.026, H, 0.008), TRIM)
-            if k < 12 and abs(x + (W - 0.14) / 24) > 0.42:
-                wx = x + (W - 0.14) / 24
+            x = -W / 2 + 0.07 + k * bay
+            if abs(x) > W / 2 - 0.27:
+                continue  # behind the end pavilions
+            b.box((x, 0.04 + H / 2, f + z * 0.004), (0.026, H, 0.008), TRIM)
+            b.box((x, 0.04 + H - 0.012, f + z * 0.007), (0.036, 0.016, 0.012), TRIM)
+            wx = x + bay / 2
+            if k < 12 and 0.42 < abs(wx) < W / 2 - 0.27:
                 for storey in range(2):
                     y0 = 0.07 + storey * H * 0.5
-                    b.box((wx, y0 + 0.05, z * (D / 2 + 0.002)), (0.05, 0.1, 0.004), GLASS)
-                    b.cyl((wx, y0 + 0.1, z * (D / 2 + 0.002)), 0.05, 0.004, GLASS, segs=12, r=rot(90, 0, 0), smooth=False)
-    # End pavilions standing a little proud, with tall banners.
+                    b.box((wx, y0 + 0.045, f + z * 0.001), (0.064, 0.09, 0.002), TRIM)
+                    b.ball((wx, y0 + 0.09, f + z * 0.001), (0.064, 0.064, 0.002), TRIM, segs=8, rings=6, half=True)
+                    b.box((wx, y0 + 0.05, f + z * 0.003), (0.05, 0.08, 0.002), GLASS)
+                    b.ball((wx, y0 + 0.09, f + z * 0.003), (0.05, 0.05, 0.002), GLASS, segs=8, rings=6, half=True)
+                    b.box((wx, y0 + 0.07, f + z * 0.0045), (0.05, 0.003, 0.001), TRIM)
+                    b.box((wx, y0 + 0.124, f + z * 0.004), (0.01, 0.014, 0.006), TRIM)
+                    b.box((wx, y0 + 0.006, f + z * 0.006), (0.066, 0.008, 0.012), TRIM)
+    # End pavilions standing a little proud, with rusticated corners, an attic and tall banners.
     for sx in (-1, 1):
         x = sx * (W / 2 - 0.13)
         b.box((x, 0.04 + (H + 0.06) / 2, 0), (0.26, H + 0.06, D + 0.04), LIMESTONE, top=PLAIN, open_bottom=True)
-        b.box((x, 0.04 + H + 0.072, 0), (0.29, 0.024, D + 0.07), TRIM, bevel=0.004)
+        b.box((x, 0.04 + H + 0.072, 0), (0.29, 0.024, D + 0.07), TRIM)
+        b.box((x, 0.04 + H + 0.096, 0), (0.22, 0.024, D - 0.02), PLAIN, top=TRIM)
+        for cx in (-1, 1):
+            for k in range(6):
+                b.box((x + cx * 0.125, 0.07 + k * 0.055, -D / 2 - 0.021), (0.03, 0.04, 0.006), TRIM)
         for k, color in enumerate(((0.75, 0.15, 0.12), (0.12, 0.3, 0.6))):
             bx = x + (k - 0.5) * 0.11
             b.box((bx, 0.04 + H * 0.55, -D / 2 - 0.028), (0.05, H * 0.75, 0.003), C(color, 0, 0.4))
             b.box((bx, 0.04 + H * 0.93, -D / 2 - 0.026), (0.06, 0.006, 0.006), GOLD)
             b.ball((bx, 0.04 + H * 0.6, -D / 2 - 0.0305), (0.03, 0.03, 0.002), C((0.95, 0.9, 0.75), 0, 0.3), segs=10, rings=6)
+    # Glazed skylights over the two galleries.
+    for sx in (-1, 1):
+        gable(b, sx * 0.47, 0.0, top, 0.36, 0.16, 0.05, GLASS_LIGHT, PLAIN, overhang=0.008, thick=0.006)
+        for k in range(5):
+            b.box((sx * 0.47 - 0.16 + k * 0.08, top + 0.03, 0.0), (0.004, 0.006, 0.17), METAL)
 
     b.chunk("Portico")
     pz = -D / 2 - 0.07
@@ -62,18 +85,48 @@ def museum():
     for k in range(6):
         x = -span / 2 + k * span / 5
         b.box((x, 0.1, pz), (0.06, 0.02, 0.06), TRIM)
-        b.cyl((x, 0.11, pz), 0.045, ph - 0.06, TRIM, segs=14, dia_top=0.038)
-        b.box((x, 0.06 + ph - 0.01, pz), (0.064, 0.024, 0.064), TRIM, bevel=0.004)
-    b.box((0, 0.09 + ph + 0.02, pz + 0.02), (span + 0.1, 0.05, 0.13), TRIM, bevel=0.004)
+        b.cyl((x, 0.11, pz), 0.045, ph - 0.06, TRIM, segs=12, dia_top=0.038)
+        b.cyl((x, 0.06 + ph - 0.034, pz), 0.04, 0.012, TRIM, segs=12, dia_top=0.056)
+        b.box((x, 0.06 + ph - 0.01, pz), (0.064, 0.024, 0.064), TRIM)
+    b.box((0, 0.09 + ph + 0.02, pz + 0.02), (span + 0.1, 0.05, 0.13), TRIM)
     b.box((0, 0.09 + ph + 0.02, pz - 0.045), (span * 0.8, 0.022, 0.004), C((0.3, 0.27, 0.22)))
-    pediment(b, 0, pz + 0.02, 0.09 + ph + 0.045, span + 0.12, 0.13, 0.13, TRIM)
-    b.torus((0, 0.09 + ph + 0.09, pz - 0.046), 0.03, 0.006, GOLD, segs=16, tube_segs=4, r=rot(90, 0, 0))
+    py, prise = 0.09 + ph + 0.045, 0.13
+    pediment(b, 0, pz + 0.02, py, span + 0.12, prise, 0.13, TRIM)
+    # Raking cornices along the pediment's slopes, a darker tympanum, a gold medallion and statues on top.
+    hw = (span + 0.12) / 2
+    ang = math.degrees(math.atan2(prise, hw))
+    for sx in (-1, 1):
+        b.box((sx * hw / 2, py + prise / 2 + 0.006, pz - 0.046), (math.hypot(hw, prise) + 0.02, 0.014, 0.012), TRIM, r=rot(0, 0, -sx * ang))
+    tymp = b.poly([(-hw + 0.06, py + 0.012, pz - 0.0455), (hw - 0.06, py + 0.012, pz - 0.0455), (0, py + prise - 0.03, pz - 0.0455)],
+                  C((0.8, 0.76, 0.66)))
+    if tymp.normal.dot(b.offset.to_3x3() @ Vector((0, 0, -1))) < 0:
+        tymp.normal_flip()
+    b.torus((0, py + 0.045, pz - 0.048), 0.03, 0.006, GOLD, segs=16, tube_segs=4, r=rot(90, 0, 0))
+    for x, y in ((0, py + prise), (-hw + 0.012, py), (hw - 0.012, py)):
+        b.box((x, y + 0.008, pz - 0.03), (0.03, 0.016, 0.03), TRIM)
+        b.cyl((x, y + 0.016, pz - 0.03), 0.018, 0.034, C((0.47, 0.6, 0.52), 0.3, 0.4), segs=8, dia_top=0.012)
+        b.ball((x, y + 0.056, pz - 0.03), (0.016, 0.016, 0.016), C((0.47, 0.6, 0.52), 0.3, 0.4), segs=8, rings=6)
     for k in range(6):
         b.box((0, 0.008 + k * 0.016, pz - 0.11 - k * 0.022), (span + 0.12 + k * 0.03, 0.016, 0.03), PLAIN)
     for sx in (-1, 1):
-        b.box((sx * (span / 2 + 0.11), 0.06, pz - 0.15), (0.05, 0.12, 0.13), PLAIN)
-        b.ball((sx * (span / 2 + 0.11), 0.14, pz - 0.15), (0.05, 0.05, 0.05), DARK, segs=10, rings=8)
-    b.box((0, 0.12, -D / 2 - 0.003), (0.12, 0.17, 0.004), DARK)
+        # Cheek walls by the steps, each with a bronze lamp standard.
+        lx = sx * (span / 2 + 0.11)
+        b.box((lx, 0.06, pz - 0.15), (0.05, 0.12, 0.13), PLAIN)
+        b.box((lx, 0.124, pz - 0.15), (0.058, 0.008, 0.138), TRIM)
+        b.cyl((lx, 0.128, pz - 0.15), 0.02, 0.014, BRONZE, segs=8)
+        b.cyl((lx, 0.142, pz - 0.15), 0.008, 0.07, BRONZE, segs=6)
+        b.box((lx, 0.2, pz - 0.15), (0.05, 0.004, 0.004), BRONZE)
+        for dx in (-0.025, 0.0, 0.025):
+            b.ball((lx + dx, 0.214 + (0.008 if dx == 0 else 0), pz - 0.15), (0.018, 0.022, 0.018), LAMP, segs=8, rings=6)
+    # Bronze double doors under a glazed transom.
+    f = -D / 2
+    b.box((0, 0.11, f - 0.002), (0.13, 0.17, 0.004), TRIM)
+    b.box((0, 0.095, f - 0.005), (0.1, 0.13, 0.002), BRONZE)
+    b.box((0, 0.095, f - 0.0065), (0.004, 0.13, 0.001), DARK)
+    for sx in (-1, 1):
+        for y in (0.06, 0.12):
+            b.box((sx * 0.025, y, f - 0.0065), (0.03, 0.04, 0.001), C((0.36, 0.26, 0.14), 0.6, 0.5))
+    b.box((0, 0.175, f - 0.005), (0.1, 0.03, 0.002), GLASS)
 
     b.chunk("Dome")
     dy = top + 0.03
@@ -86,33 +139,36 @@ def museum():
             b.box((math.cos(a + 0.2) * 0.191, dy + 0.065, 0.02 + math.sin(a + 0.2) * 0.191), (0.035, 0.06, 0.004), GLASS, r=rot(0, 90 - math.degrees(a + 0.2), 0))
     b.cyl((0, dy + 0.12, 0.02), 0.41, 0.02, TRIM, segs=32)
     b.ball((0, dy + 0.14, 0.02), (0.37, 0.36, 0.37), COPPER, segs=32, rings=16, half=True)
-    for k in range(12):
-        a = k * 180 / 12
-        b.ball((0, dy + 0.14, 0.02), (0.378, 0.366, 0.012), C((0.38, 0.6, 0.52), 0.3, 0.4), segs=20, rings=12, half=True, r=rot(0, a, 0))
+    # Ribs down the dome as thin strands following its curve, with little oculi between them.
+    for k in range(16):
+        a = k * math.tau / 16
+        pts = []
+        for j in range(7):
+            t = j / 6 * math.pi / 2 * 0.93
+            pts.append((math.cos(a) * math.cos(t) * 0.188, dy + 0.14 + math.sin(t) * 0.183, 0.02 + math.sin(a) * math.cos(t) * 0.188))
+        strand(b, pts, 0.005, C((0.38, 0.6, 0.52), 0.3, 0.4), segs=4)
+        if k % 4 == 2:
+            b.ball((math.cos(a) * 0.17, dy + 0.19, 0.02 + math.sin(a) * 0.17), (0.026, 0.026, 0.026), TRIM, segs=8, rings=6)
+            b.ball((math.cos(a) * 0.176, dy + 0.19, 0.02 + math.sin(a) * 0.176), (0.016, 0.016, 0.016), GLASS, segs=8, rings=6)
     b.cyl((0, dy + 0.31, 0.02), 0.08, 0.06, TRIM, segs=12)
     for k in range(6):
         a = k * math.tau / 6
         b.box((math.cos(a) * 0.035, dy + 0.34, 0.02 + math.sin(a) * 0.035), (0.01, 0.05, 0.01), TRIM)
+    b.cyl((0, dy + 0.33, 0.02), 0.06, 0.03, LAMP, segs=6)
     b.cyl((0, dy + 0.37, 0.02), 0.09, 0.012, TRIM, segs=12)
     b.ball((0, dy + 0.4, 0.02), (0.06, 0.06, 0.06), COPPER, segs=12, rings=8, half=True)
     b.cyl((0, dy + 0.42, 0.02), 0.01, 0.06, GOLD, segs=6, dia_top=0.002)
     return b
 
 
-def bone(b, a, c, r0, r1=None, segs=8):
-    """A bone from point a to point c (Unity coordinates), thicker at the ends."""
-    from mathutils import Vector
+def bone(b, a, c, r0, r1=None, segs=6):
+    """A bone from point a to point c (Unity coordinates): a slim shaft with knobbly ends."""
+    r1 = r1 or r0
     a, c = Vector(a), Vector(c)
-    d = c - a
-    length = d.length
-    up = Vector((0, 1, 0))
-    axis = up.cross(d.normalized())
-    ang = math.degrees(up.angle(d.normalized())) if axis.length > 1e-6 else 0.0
-    from mathutils import Matrix
-    r = Matrix.Rotation(math.radians(ang), 4, axis.normalized()) if axis.length > 1e-6 else None
-    b.cyl(tuple(a), (r1 or r0) * 1.4, length, BONE, segs=segs, r=r, dia_top=(r1 or r0) * 1.4)
-    b.ball(tuple(a), (r0 * 2.2, r0 * 2.2, r0 * 2.2), BONE, segs=8, rings=6)
-    b.ball(tuple(c), ((r1 or r0) * 2.2,) * 3, BONE, segs=8, rings=6)
+    strand(b, [a, (a + c) / 2, c], [r0 * 0.7, (r0 + r1) * 0.28, r1 * 0.7], BONE, segs=segs)
+    for p, r in ((a, r0), (c, r1)):
+        if r >= 0.003:
+            b.ball(tuple(p), (r * 2.2,) * 3, BONE, segs=6, rings=4)
 
 
 def spine_curve(z):
@@ -137,60 +193,68 @@ def trex():
     b = Builder()
     steel = C((0.08, 0.08, 0.09), 0.6, 0.45)
     b.chunk("Plinth")
-    b.box((0, 0.012, 0.13), (0.24, 0.024, 0.82), C((0.1, 0.1, 0.11), 0.2, 0.4), bevel=0.004)
+    b.box((0, 0.012, 0.13), (0.24, 0.024, 0.82), C((0.1, 0.1, 0.11), 0.2, 0.4))
     b.box((0, 0.025, 0.13), (0.25, 0.004, 0.83), steel)
     b.box((0.121, 0.013, -0.15), (0.004, 0.014, 0.1), GOLD)
+    # Brass stanchions round the edge with a red velvet rope sagging between them.
+    posts = [(sx * 0.108, z) for sx in (-1, 1) for z in (-0.26, 0.0, 0.26, 0.52)]
+    for x, z in posts:
+        b.cyl((x, 0.027, z), 0.006, 0.04, GOLD, segs=6)
+        b.ball((x, 0.07, z), (0.01, 0.01, 0.01), GOLD, segs=6, rings=4)
+    for sx in (-1, 1):
+        for z0, z1 in ((-0.26, 0.0), (0.0, 0.26), (0.26, 0.52)):
+            x = sx * 0.108
+            strand(b, [(x, 0.06, z0), (x, 0.05, (z0 + z1) / 2), (x, 0.06, z1)], 0.002, C((0.6, 0.08, 0.1), 0.0, 0.5), segs=4, caps=False)
     b.chunk("Skeleton")
     # The vertebral column, neck to tail tip: each vertebra a body with a spine on top (tall over the back and
-    # hips, shrinking down the tail) and, under the tail, the chevron bones hanging down.
+    # hips, shrinking down the tail) and, under the tail, the chevron bones hanging down, all on one cord.
     pts = []
     n = 44
     for k in range(n):
         z = -0.26 + k * 0.84 / (n - 1)
         pts.append((0.0, spine_curve(z), z))
+    radii = []
     for k, p in enumerate(pts):
         t = k / (n - 1)
         r = 0.011 * (1.0 - 0.75 * max(0.0, t - 0.3) / 0.7) if t > 0.06 else 0.009
-        b.ball(p, (r * 1.8, r * 2.0, r * 1.7), BONE, segs=8, rings=6)
-        if k > 0:
-            bone(b, pts[k - 1], p, r * 0.5)
+        radii.append(r * 0.36)
+        b.ball(p, (r * 1.8, r * 2.0, r * 1.7), BONE, segs=6, rings=4)
         spine = 0.026 * (1 - abs(t - 0.32) / 0.32) if t < 0.64 else 0.012 * (1 - t) / 0.36
         if spine > 0.004:
             b.box((0, p[1] + r + spine / 2, p[2]), (0.004, spine, 0.008), BONE_DARK, r=rot(-12, 0, 0))
-        if t > 0.42 and k % 1 == 0:
+        if t > 0.42:
             ch = 0.022 * (1 - t) / 0.58
             b.box((0, p[1] - r - ch / 2, p[2] + 0.002), (0.004, ch, 0.006), BONE_DARK, r=rot(20, 0, 0))
+    strand(b, pts, radii, BONE, segs=6)
 
     # The rib cage: deep, hanging well below the back, widest over the belly; then the belly ribs (gastralia)
-    # fanning across underneath.
+    # fanning across underneath. Each rib is one curved strand.
     for k in range(6, 18):
         p = pts[k]
         t = (k - 6) / 11
         depth = 0.1 * math.sin(min(1.0, t * 1.15 + 0.12) * math.pi) + 0.02
         width = 0.042 * math.sin(min(1.0, t * 1.1 + 0.15) * math.pi) + 0.012
         for sx in (-1, 1):
-            prev = (sx * 0.008, p[1] - 0.004, p[2])
+            rib = [(sx * 0.008, p[1] - 0.004, p[2])]
             for s in range(1, 7):
                 a = math.pi * s / 7
-                q = (sx * math.sin(a) * width, p[1] - (1 - math.cos(a)) / 2 * depth, p[2] + s * 0.004)
-                bone(b, prev, q, 0.0022)
-                prev = q
-    belly = [spine_curve(z) for z in (-0.12, 0.0)]
+                rib.append((sx * math.sin(a) * width, p[1] - (1 - math.cos(a)) / 2 * depth, p[2] + s * 0.004))
+            strand(b, rib, [0.0028, 0.0024, 0.0022, 0.002, 0.0018, 0.0016, 0.0014], BONE, segs=5)
     for k in range(12):
         z = -0.13 + k * 0.012
         y = spine_curve(z) - 0.095 - 0.012 * math.sin(k / 11 * math.pi)
         for sx in (-1, 1):
-            bone(b, (0.0, y - 0.004, z), (sx * 0.035, y + 0.012, z + 0.01), 0.0016)
+            strand(b, [(0.0, y - 0.004, z), (sx * 0.035, y + 0.012, z + 0.01)], 0.0013, BONE, segs=4)
 
     # The pelvis: the long hip blade (ilium) over the legs, the pubis reaching down and forward to its big
     # 'boot', and the ischium angling down behind.
     hip_z = 0.04
     hip_y = spine_curve(hip_z)
     for sx in (-1, 1):
-        b.box((sx * 0.016, hip_y - 0.008, hip_z), (0.006, 0.045, 0.13), BONE, bevel=0.004)
+        b.box((sx * 0.016, hip_y - 0.008, hip_z), (0.006, 0.045, 0.13), BONE)
         bone(b, (sx * 0.014, hip_y - 0.03, hip_z - 0.01), (sx * 0.01, hip_y - 0.14, hip_z - 0.045), 0.006, 0.005)
         bone(b, (sx * 0.014, hip_y - 0.03, hip_z + 0.02), (sx * 0.008, hip_y - 0.1, hip_z + 0.07), 0.005, 0.003)
-    b.box((0, hip_y - 0.148, hip_z - 0.05), (0.03, 0.016, 0.06), BONE, bevel=0.005)
+    b.box((0, hip_y - 0.148, hip_z - 0.05), (0.03, 0.016, 0.06), BONE)
 
     # The skull: a tapering cranium and snout, taller than wide, with its openings (eye socket, the big antorbital
     # window, the temporal hole behind the eye, nostrils) dark, brow horns, cheek flares, a knobbly nasal ridge,
@@ -207,18 +271,18 @@ def trex():
             (hz - 0.075, 0.0145, hy + 0.016), (hz - 0.105, 0.011, hy + 0.013), (hz - 0.122, 0.006, hy + 0.011)],
            BONE, segs=18, sy=1.3)
     # Back of the skull: the crest over the neck and the flared squamosal corners.
-    b.ball((0, hy + 0.036, hz + 0.0), (0.024, 0.01, 0.018), BONE, segs=12, rings=8)
+    b.ball((0, hy + 0.036, hz + 0.0), (0.024, 0.01, 0.018), BONE, segs=8, rings=6)
     for sx in (-1, 1):
-        b.ball((sx * 0.018, hy + 0.024, hz + 0.003), (0.01, 0.016, 0.013), BONE, segs=10, rings=8)
+        b.ball((sx * 0.018, hy + 0.024, hz + 0.003), (0.01, 0.016, 0.013), BONE, segs=8, rings=6)
         # Cheek (jugal) flares under the eye.
-        b.ball((sx * 0.019, hy + 0.006, hz - 0.016), (0.006, 0.009, 0.026), BONE, segs=10, rings=8)
+        b.ball((sx * 0.019, hy + 0.006, hz - 0.016), (0.006, 0.009, 0.026), BONE, segs=8, rings=6)
         # Brow horn (postorbital boss) over the eye, and a little lacrimal horn in front of it.
         b.ball((sx * 0.014, hy + 0.04, hz - 0.024), (0.007, 0.006, 0.01), BONE_DARK, segs=10, rings=6)
         b.ball((sx * 0.012, hy + 0.037, hz - 0.042), (0.005, 0.004, 0.007), BONE_DARK, segs=8, rings=6)
         # The openings, set into the side of the skull.
-        b.ball((sx * 0.0195, hy + 0.027, hz - 0.027), (0.006, 0.019, 0.012), HOLE, segs=10, rings=8, r=rot(-15, 0, 0))   # eye socket
-        b.ball((sx * 0.0172, hy + 0.017, hz - 0.062), (0.006, 0.017, 0.03), HOLE, segs=12, rings=8, r=rot(8, 0, 0))     # antorbital window
-        b.ball((sx * 0.021, hy + 0.017, hz - 0.002), (0.006, 0.015, 0.011), HOLE, segs=10, rings=8)                     # temporal hole
+        b.ball((sx * 0.0195, hy + 0.027, hz - 0.027), (0.006, 0.019, 0.012), HOLE, segs=8, rings=6, r=rot(-15, 0, 0))   # eye socket
+        b.ball((sx * 0.0172, hy + 0.017, hz - 0.062), (0.006, 0.017, 0.03), HOLE, segs=8, rings=6, r=rot(8, 0, 0))     # antorbital window
+        b.ball((sx * 0.021, hy + 0.017, hz - 0.002), (0.006, 0.015, 0.011), HOLE, segs=8, rings=6)                     # temporal hole
         b.ball((sx * 0.007, hy + 0.017, hz - 0.112), (0.005, 0.006, 0.01), HOLE, segs=8, rings=6)                       # nostril
         # A ridge of bone between the windows (the struts that frame them).
         b.box((sx * 0.018, hy + 0.021, hz - 0.042), (0.004, 0.026, 0.006), BONE, r=rot(10, 0, 0))
@@ -254,7 +318,7 @@ def trex():
             size = 0.008 + 0.005 * math.sin(min(1.0, (k + 1) / 8) * math.pi)
             tooth(0, 0.008, -0.02 - k * 0.0108, size, False)
         b.pop(half)
-    b.box((0, -0.003, -0.122), (0.012, 0.009, 0.008), BONE, bevel=0.002)
+    b.box((0, -0.003, -0.122), (0.012, 0.009, 0.008), BONE)
     b.pop(prev)
     b.offset = body_offset
     # Legs: a massive thigh down and forward, the shin back, the long foot bones forward to three clawed toes,
@@ -265,7 +329,7 @@ def trex():
         knee = (sx * 0.036, hip_y - 0.13, hip_z - 0.035 - stride * 0.03)
         ankle = (sx * 0.034, 0.085, knee[2] + 0.06 - stride * 0.02)
         foot = (sx * 0.034, 0.036, ankle[2] - 0.03)
-        b.ball(tuple((hip[i] * 0.4 + knee[i] * 0.6) for i in range(3)), (0.022, 0.07, 0.03), BONE, segs=10, rings=8,
+        b.ball(tuple((hip[i] * 0.4 + knee[i] * 0.6) for i in range(3)), (0.022, 0.07, 0.03), BONE, segs=8, rings=6,
                r=rot(-18 - stride * 12, 0, 0))
         bone(b, hip, knee, 0.012, 0.008)
         bone(b, knee, ankle, 0.008, 0.005)

@@ -38,6 +38,13 @@ namespace Monopoly.Game
         /// <summary>Trees that sway in the breeze: (tree, phase, strength, its own turn about the vertical).</summary>
         readonly List<(Transform tree, float phase, float strength, Quaternion turn)> swaying = new List<(Transform, float, float, Quaternion)>();
         readonly List<Texture2D> extraTextures = new List<Texture2D>();
+        /// <summary>
+        /// The Blender street props (StreetProps.fbx, from Tools~/Blender/city_streetprops.py) by group: each part's
+        /// mesh, submesh, material and placement in the prop, pulled once from a spawned copy so every placement only
+        /// adds to the batcher. A group missing here falls back to the primitive version.
+        /// </summary>
+        readonly Dictionary<string, (Mesh mesh, int sub, Material mat, Matrix4x4 local)[]> props = new Dictionary<string, (Mesh, int, Material, Matrix4x4)[]>();
+        static readonly string[] PropNames = { "Lamp", "Hydrant", "Bench", "Kiosk", "Bin", "Mailbox", "BusStop", "Planter0", "Planter1", "Planter2", "Shrub0", "Shrub1", "Shrub2" };
 
         void BeginGround()
         {
@@ -77,6 +84,36 @@ namespace Monopoly.Game
                 kit.Lit(new Color(0.98f, 0.55f, 0.75f), 0f, 0.3f), kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.3f),
                 kit.Lit(new Color(0.58f, 0.36f, 0.85f), 0f, 0.3f), kit.Lit(new Color(1f, 0.55f, 0.15f), 0f, 0.3f),
             };
+            LoadProps();
+        }
+
+        void LoadProps()
+        {
+            props.Clear();
+            foreach (var name in PropNames)
+            {
+                var model = library.Spawn("StreetProps", name, root);
+                if (model == null) continue;
+                var toProp = model.transform.worldToLocalMatrix;
+                var parts = new List<(Mesh, int, Material, Matrix4x4)>();
+                foreach (var f in model.GetComponentsInChildren<MeshFilter>())
+                {
+                    var mats = f.GetComponent<Renderer>().sharedMaterials;
+                    for (int s = 0; s < f.sharedMesh.subMeshCount && s < mats.Length; s++)
+                        parts.Add((f.sharedMesh, s, mats[s], toProp * f.transform.localToWorldMatrix));
+                }
+                props[name] = parts.ToArray();
+                Destroy(model);
+            }
+        }
+
+        /// <summary>Adds Blender prop <paramref name="name"/> at <paramref name="p"/>, turned and scaled; false when it isn't loaded.</summary>
+        bool Prop(string name, Vector3 p, float yaw = 0f, float scale = 1f, bool castShadows = false)
+        {
+            if (!props.TryGetValue(name, out var parts)) return false;
+            var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale);
+            foreach (var (mesh, sub, mat, local) in parts) ground.Add(mesh, mat, m * local, castShadows, sub);
+            return true;
         }
 
         /// <summary>The frontage band along each side, the board-edge balustrade and the lamps between lots.</summary>
@@ -360,8 +397,12 @@ namespace Monopoly.Game
             // Now and then a bench or a news kiosk on the sidewalk.
             int extra = (i * 13 + j * 5) % 5;
             var side = new Vector3(0f, WalkTop, -h + 0.04f) + center;
-            if (extra == 0) Bench(side + Vector3.right * 0.12f, Vector3.right);
-            else if (extra == 1) Kiosk(side - Vector3.right * 0.15f);
+            // Blender-only extras (no primitive fallback): a litter bin by the bench or kiosk, a bus shelter facing
+            // the street, a mailbox.
+            if (extra == 0) { Bench(side + Vector3.right * 0.12f, Vector3.right); Prop("Bin", side + Vector3.right * 0.175f); }
+            else if (extra == 1) { Kiosk(side - Vector3.right * 0.15f); Prop("Bin", side - Vector3.right * 0.085f); }
+            else if (extra == 2) Prop("BusStop", side, 0f, 1f, true);
+            else if (extra == 3) Prop("Mailbox", side + Vector3.right * 0.1f);
         }
 
         /// <summary>A pocket park in an open downtown cell: one of a grove, a garden square, a playground or a pond.</summary>
@@ -501,6 +542,7 @@ namespace Monopoly.Game
 
         void Lamp(Vector3 p)
         {
+            if (Prop("Lamp", p)) return;
             ground.Cylinder(darkGreenMat, p, 0.012f, 0.13f, false);
             ground.Box(darkGreenMat, p + Vector3.up * 0.13f, new Vector3(0.02f, 0.006f, 0.02f), castShadows: false);
             ground.Ball(lampGlobeMat, p + Vector3.up * 0.143f, Vector3.one * 0.024f, false);
@@ -508,6 +550,7 @@ namespace Monopoly.Game
 
         void Hydrant(Vector3 p)
         {
+            if (Prop("Hydrant", p)) return;
             ground.Cylinder(hydrantMat, p, 0.016f, 0.026f, false);
             ground.Ball(hydrantMat, p + Vector3.up * 0.027f, Vector3.one * 0.016f, false);
         }
@@ -518,6 +561,7 @@ namespace Monopoly.Game
             var r = Quaternion.Euler(0f, yaw, 0f);
             // The backrest is on local +Z, so a sitter faces the other way.
             benches.Add((p + Vector3.up * 0.0005f, yaw + 180f));
+            if (Prop("Bench", p, yaw)) return;
             ground.Box(woodMat, p + Vector3.up * 0.016f, new Vector3(0.07f, 0.005f, 0.022f), r, false);
             ground.Box(woodMat, p + r * new Vector3(0f, 0.03f, 0.011f), new Vector3(0.07f, 0.02f, 0.004f), r, false);
             foreach (float s in new[] { -0.03f, 0.03f })
@@ -526,6 +570,7 @@ namespace Monopoly.Game
 
         void Kiosk(Vector3 p)
         {
+            if (Prop("Kiosk", p, 0f, 1f, true)) return;
             ground.Box(darkGreenMat, p + Vector3.up * 0.03f, new Vector3(0.06f, 0.06f, 0.045f));
             ground.Box(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), p + Vector3.up * 0.066f, new Vector3(0.075f, 0.012f, 0.06f));
         }
@@ -533,6 +578,8 @@ namespace Monopoly.Game
         /// <summary>A stone planter box with a shrub, a flowering bush or a little topiary ball.</summary>
         void Planter(Vector3 p, int kind)
         {
+            // Turned a quarter at a time by position, so neighbours don't look stamped out.
+            if (Prop("Planter" + Mathf.Clamp(kind, 0, 2), p, (((int)(p.x * 10f) + (int)(p.z * 10f)) & 3) * 90f, 1f, true)) return;
             ground.Box(copingMat, p + Vector3.up * 0.017f, new Vector3(0.07f, 0.034f, 0.07f));
             var soil = p + Vector3.up * 0.034f;
             switch (kind)
@@ -557,6 +604,8 @@ namespace Monopoly.Game
             {
                 float a = (float)decor.NextDouble() * Mathf.PI * 2f, d = (float)decor.NextDouble() * radius;
                 float s = 0.03f + (float)decor.NextDouble() * 0.03f;
+                // Same random draws either way, so the rest of the decoration stays put.
+                if (Prop(n % 2 == 1 ? "Shrub1" : n % 4 == 0 ? "Shrub0" : "Shrub2", p + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), a * Mathf.Rad2Deg, s, true)) continue;
                 ground.Ball(n % 2 == 0 ? shrubMat : shrub2Mat, p + new Vector3(Mathf.Cos(a) * d, s * 0.35f, Mathf.Sin(a) * d), new Vector3(s, s * 0.8f, s));
             }
         }

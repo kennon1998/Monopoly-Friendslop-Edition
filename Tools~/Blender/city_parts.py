@@ -71,7 +71,7 @@ def flat_roof(b, cx, cz, w, d, y, parapet=0.025, wall=STONE_TRIM, roof=GRAVEL, t
 def cornice(b, cx, cz, w, d, y, mat=STONE_TRIM, out=0.014, h=0.03):
     """A stepped cornice band around the top of a wall: a thin fillet under a deeper crown."""
     b.box((cx, y - h * 0.65, cz), (w + out, h * 0.35, d + out), mat)
-    b.box((cx, y - h * 0.2, cz), (w + out * 2, h * 0.4, d + out * 2), mat)
+    b.box((cx, y - h * 0.25, cz), (w + out * 2, h * 0.5, d + out * 2), mat)  # reaches down into the fillet: no slit
 
 
 def band(b, cx, cz, w, d, y, mat=STONE_TRIM, out=0.006, h=0.012):
@@ -109,7 +109,7 @@ def gable(b, x, z, y, length, span, rise, roof, gable_mat, overhang=0.022, thick
     eaves and rakes, and a ridge cap. The ridge runs along X (or Z with along_z); length is the ridge length.
     """
     hs = span / 2
-    _extrude(b, [(-hs, 0), (hs, 0), (0, rise)], length, gable_mat, x, z, along_z)
+    _extrude(b, [(-hs, y), (hs, y), (0, y + rise)], length, gable_mat, x, z, along_z)
     slope = Vector((hs, -rise)).normalized()
     ridge = Vector((0, rise))
     for side in (-1, 1):
@@ -203,7 +203,7 @@ def columns(b, z, span, h, n, mat=WHITE, x=0.0, dia=None, y=0.0, entablature=Tru
 
 def pediment(b, x, z, y, w, rise, depth=0.03, mat=WHITE):
     """A triangular pediment over a portico, standing on height y at depth z."""
-    _extrude(b, [(-w / 2, 0), (w / 2, 0), (0, rise)], depth, mat, x=x, z=z, along_z=False)
+    _extrude(b, [(-w / 2, y), (w / 2, y), (0, y + rise)], depth, mat, x=x, z=z, along_z=True)
 
 
 def portico(b, z, span, h, n, mat=WHITE, x=0.0, rise=None, depth=0.07):

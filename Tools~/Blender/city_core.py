@@ -173,11 +173,12 @@ class Builder:
                 faces = self._faces(verts)
         if bevel > 0:
             edges = list({e for f in faces for e in f.edges})
-            out = bmesh.ops.bevel(self.bm, geom=edges, offset=bevel, segments=1, affect="EDGES", profile=0.5,
-                                  clamp_overlap=True)
+            before = set(self.bm.faces) - set(faces)
+            bmesh.ops.bevel(self.bm, geom=edges, offset=bevel, segments=1, affect="EDGES", profile=0.5,
+                            clamp_overlap=True)
             self.bm.normal_update()
-            faces = set(faces) | set(out.get("faces", []))
-            faces = {f for f in faces if f.is_valid}
+            # bevel replaces the box's own faces too, so take every face that wasn't there before
+            faces = {f for f in self.bm.faces if f not in before}
         self.bm.normal_update()
         self._assign(faces, mat, top_mat=top, bottom_mat=bottom)
         return faces

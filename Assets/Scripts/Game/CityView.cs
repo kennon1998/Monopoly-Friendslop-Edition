@@ -133,6 +133,8 @@ namespace Monopoly.Game
             BuildSwinger();
             BuildWorld();
             BuildJail();
+            // The world's promenade benches and planters go through the ground batcher after FinishGround baked it.
+            ground.Bake(root, "World Furniture", extraMeshes);
         }
 
         // ---- layout ----

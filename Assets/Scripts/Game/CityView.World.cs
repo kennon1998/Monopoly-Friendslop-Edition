@@ -404,11 +404,15 @@ namespace Monopoly.Game
             }
         }
 
+        /// <summary>World.fbx boat per kind: sailboats on the even ones, then a tug, a motor yacht and a ferry.</summary>
+        static readonly string[] BoatModels = { "Sailboat", "Tugboat", "Sailboat", "Yacht", "Sailboat", "Ferry" };
+
         Transform Boat(int kind)
         {
             var boat = new GameObject("Boat").transform;
             boat.SetParent(root, false);
             var hull = kind % 3 == 0 ? white : kind % 3 == 1 ? kit.Lit(new Color(0.15f, 0.25f, 0.5f)) : kit.Lit(new Color(0.8f, 0.2f, 0.15f));
+            if (library.Spawn("World", BoatModels[kind % BoatModels.Length], boat, accent: hull.color) != null) return boat;
             kit.Box(boat, hull, new Vector3(0f, 0.04f, 0f), new Vector3(0.22f, 0.08f, 0.7f));
             kit.Box(boat, hull, new Vector3(0f, 0.04f, 0.37f), new Vector3(0.15f, 0.078f, 0.1f)).transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             if (kind % 2 == 0)
@@ -425,7 +429,11 @@ namespace Monopoly.Game
         {
             var steel = kit.Lit(new Color(0.92f, 0.92f, 0.95f), 0.4f, 0.5f);
             float hubY = radius + 0.25f;
+            // World.fbx is modeled for a 1.5 radius wheel.
+            float fit = radius / 1.5f;
+            bool modeled = WorldModel("FerrisBase", Matrix4x4.TRS(foot, Quaternion.identity, Vector3.one * fit));
             // A-frame legs in front of and behind the wheel, which faces the board (north).
+            if (!modeled)
             foreach (float s in new[] { -0.22f, 0.22f })
                 foreach (float lean in new[] { -1f, 1f })
                 {
@@ -439,25 +447,35 @@ namespace Monopoly.Game
             wheel.position = foot + Vector3.up * hubY;
             wheel.rotation = Quaternion.identity;
             var rim = kit.Lit(new Color(0.95f, 0.3f, 0.35f), 0.3f, 0.5f);
-            // Spokes, rims and hub turn as one piece: baked into the wheel's own mesh (its local frame).
+            // Spokes, rims and hub turn as one piece: the model, or baked into the wheel's own mesh (its local frame).
+            var model = library.Spawn("World", "FerrisWheel", wheel);
+            if (model != null) model.transform.localScale = Vector3.one * fit;
             var frame = new Batcher();
             const int spokes = 16;
             for (int n = 0; n < spokes; n++)
             {
                 float a = n * 360f / spokes;
-                frame.Box(steel, Vector3.zero, new Vector3(0.015f, radius * 2f, 0.015f), Quaternion.Euler(0f, 0f, a));
                 var dir = Quaternion.Euler(0f, 0f, a) * Vector3.up;
                 var next = Quaternion.Euler(0f, 0f, a + 360f / spokes) * Vector3.up;
-                foreach (float side in new[] { -0.15f, 0.15f })
-                    frame.Box(rim, (dir + next) / 2f * radius + Vector3.forward * side, new Vector3(0.03f, (next - dir).magnitude * radius, 0.03f), Quaternion.FromToRotation(Vector3.up, next - dir));
+                if (model == null)
+                {
+                    frame.Box(steel, Vector3.zero, new Vector3(0.015f, radius * 2f, 0.015f), Quaternion.Euler(0f, 0f, a));
+                    foreach (float side in new[] { -0.15f, 0.15f })
+                        frame.Box(rim, (dir + next) / 2f * radius + Vector3.forward * side, new Vector3(0.03f, (next - dir).magnitude * radius, 0.03f), Quaternion.FromToRotation(Vector3.up, next - dir));
+                }
                 var cabinPivot = new GameObject("Cabin").transform;
                 cabinPivot.SetParent(wheel, false);
                 cabinPivot.localPosition = dir * radius;
-                kit.Box(cabinPivot, shirtMats[n % shirtMats.Length], new Vector3(0f, -0.1f, 0f), new Vector3(0.14f, 0.13f, 0.2f));
-                kit.Box(cabinPivot, white, new Vector3(0f, -0.025f, 0f), new Vector3(0.16f, 0.02f, 0.22f));
+                var cabin = library.Spawn("World", "FerrisCabin", cabinPivot, accent: shirtMats[n % shirtMats.Length].color);
+                if (cabin != null) cabin.transform.localScale = Vector3.one * fit;
+                else
+                {
+                    kit.Box(cabinPivot, shirtMats[n % shirtMats.Length], new Vector3(0f, -0.1f, 0f), new Vector3(0.14f, 0.13f, 0.2f));
+                    kit.Box(cabinPivot, white, new Vector3(0f, -0.025f, 0f), new Vector3(0.16f, 0.02f, 0.22f));
+                }
                 cabins.Add(cabinPivot);
             }
-            frame.Box(steel, Vector3.zero, new Vector3(0.1f, 0.1f, 0.5f));
+            if (model == null) frame.Box(steel, Vector3.zero, new Vector3(0.1f, 0.1f, 0.5f));
             frame.Bake(wheel, "Wheel", extraMeshes);
             foreach (Transform t in wheel)
                 if (t.name.StartsWith("Wheel")) t.gameObject.isStatic = false;
@@ -629,6 +647,7 @@ namespace Monopoly.Game
 
         void Buffers(Vector3 p)
         {
+            if (WorldModel("Buffers", Matrix4x4.Translate(p))) return;
             var red = kit.Lit(new Color(0.8f, 0.15f, 0.12f), 0.2f, 0.5f);
             world.Box(red, p + new Vector3(0f, 0.07f, 0f), new Vector3(0.24f, 0.08f, 0.06f));
             foreach (float s in new[] { -0.07f, 0.07f })
@@ -755,18 +774,30 @@ namespace Monopoly.Game
                         float w = 0.7f + (float)scenery.NextDouble() * 0.6f, d = 0.7f + (float)scenery.NextDouble() * 0.6f;
                         float h = 0.6f + (float)scenery.NextDouble() * (bx < 16f ? 1.4f : 3f);
                         var p = new Vector3(bx + 0.15f + w / 2f + (count > 1 ? n * (1.7f - w) / (count - 1) : 0.45f), PromenadeY, bz + 0.15f + d / 2f + (float)scenery.NextDouble() * (1.7f - d));
-                        Building(p, w, d, h, scenery.Next(TowerTones.Length), bx < 16f);
+                        Building(p, w, d, h, scenery.Next(TowerTones.Length), bx < 16f, true);
                     }
                 }
         }
 
-        /// <summary>A plain building block with a roof cap and rooftop box (midtown and the skyline ring).</summary>
-        void Building(Vector3 foot, float w, float d, float h, int tone, bool shadows)
+        /// <summary>
+        /// A plain building block with a roof cap and rooftop box (midtown and the skyline ring). Detailed ones (midtown)
+        /// get World.fbx's shop-front base and cornice cap stretched to the footprint, and rooftop plant at true size.
+        /// </summary>
+        void Building(Vector3 foot, float w, float d, float h, int tone, bool shadows, bool detailed = false)
         {
             // About 6 x 10 windows per unit of wall; sizes are rounded so similar buildings share a material.
             var (tint, metallic, smoothness) = TowerTones[tone];
             var facade = kit.Lit(tint, metallic, smoothness, worldFacade, new Vector2(Mathf.Max(0.5f, Mathf.Round(w * 2f) / 2f), Mathf.Max(0.5f, Mathf.Round(h * 2f) / 2f)));
             world.Add(BoxMesh, facade, Matrix4x4.TRS(foot + Vector3.up * (h / 2f), Quaternion.identity, new Vector3(w, h, d)), shadows);
+            // Variants from the position, not the seeded sequence, so the layout stays the same.
+            int pick = Mathf.Abs(Mathf.RoundToInt(foot.x * 73f + foot.z * 31f));
+            var stretch = new Vector3(w, 1f, d);
+            if (detailed && WorldModel("MidCap" + pick % 2, Matrix4x4.TRS(foot + Vector3.up * h, Quaternion.identity, stretch), shadows))
+            {
+                WorldModel("MidBase", Matrix4x4.TRS(foot, Quaternion.identity, stretch), false);
+                if (h > 0.9f) WorldModel("MidGear" + pick % 3, Matrix4x4.TRS(foot + Vector3.up * h, Quaternion.Euler(0f, pick % 4 * 90f, 0f), Vector3.one), shadows);
+                return;
+            }
             world.Box(roofDarkMat, foot + Vector3.up * (h + 0.01f), new Vector3(w * 1.02f, 0.02f, d * 1.02f), castShadows: false);
             if (h > 1f) world.Box(roofDarkMat, foot + new Vector3(w * 0.15f, h + 0.06f, 0f), new Vector3(w * 0.3f, 0.1f, d * 0.3f), castShadows: false);
         }
@@ -833,6 +864,32 @@ namespace Monopoly.Game
             world.Add(TreeKit.Get(kind), mats[1], m, true, 1);
         }
 
+        /// <summary>Meshes and resolved materials of each World.fbx group (null when missing), read once for baking.</summary>
+        readonly Dictionary<string, (Mesh mesh, Material[] mats, Matrix4x4 local)[]> worldParts = new Dictionary<string, (Mesh, Material[], Matrix4x4)[]>();
+
+        /// <summary>Bakes World.fbx's <paramref name="group"/> into the static world at <paramref name="m"/>; false when the model is missing.</summary>
+        bool WorldModel(string group, Matrix4x4 m, bool castShadows = true)
+        {
+            if (!worldParts.TryGetValue(group, out var parts))
+            {
+                var holder = new GameObject(group).transform;
+                if (library.Spawn("World", group, holder) is GameObject model)
+                {
+                    var list = new List<(Mesh, Material[], Matrix4x4)>();
+                    foreach (var f in model.GetComponentsInChildren<MeshFilter>())
+                        list.Add((f.sharedMesh, f.GetComponent<Renderer>().sharedMaterials, f.transform.localToWorldMatrix));
+                    parts = list.ToArray();
+                }
+                Destroy(holder.gameObject);
+                worldParts[group] = parts;
+            }
+            if (parts == null) return false;
+            foreach (var (mesh, mats, local) in parts)
+                for (int i = 0; i < mats.Length && i < mesh.subMeshCount; i++)
+                    world.Add(mesh, mats[i], m * local, castShadows, i);
+            return true;
+        }
+
         /// <summary>The palms' bark and frond materials, shared by every palm (made with the first one).</summary>
         Material[] palmMats;
 
@@ -848,6 +905,11 @@ namespace Monopoly.Game
             var turn = Quaternion.Euler(0f, yaw, 0f);
             palm.rotation = turn;
             palm.localScale = Vector3.one * h;
+            if (library.Spawn("World", "Palm", palm) != null)
+            {
+                swaying.Add((palm, Phase(p) + lean, 1.4f, turn));
+                return;
+            }
             palm.gameObject.AddComponent<MeshFilter>().sharedMesh = TreeKit.Palm();
             var r = palm.gameObject.AddComponent<MeshRenderer>();
             palmMats ??= new[] { kit.Lit(new Color(0.55f, 0.45f, 0.33f), 0f, 0.1f), kit.Lit(new Color(0.22f, 0.55f, 0.2f), 0f, 0.2f) };

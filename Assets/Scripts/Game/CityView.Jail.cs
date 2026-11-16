@@ -21,12 +21,41 @@ namespace Monopoly.Game
             var stone = kit.Lit(new Color(0.62f, 0.6f, 0.56f), 0f, 0.2f);
             var roofTile = kit.Lit(new Color(0.42f, 0.24f, 0.18f), 0f, 0.25f);
 
-            // The cell over the orange In Jail square: corner posts, a top frame, a grid of bars across the top and
-            // vertical bars down every side. It is its own mesh so it can drop down only while someone is in jail.
-            var towers = jail;
-            jail = new Batcher();
+            // The cell over the orange In Jail square (Jail.fbx JailCell, or primitives without it). It is its own
+            // object so it can drop down only while someone is in jail.
             var cell = BoardLayout.PxToWorld(383f, 4413f);
-            const float half = 0.68f, height = 0.95f, bar = 0.016f;
+            const float half = 0.68f;
+            jailCell = new GameObject("Jail Cell").transform;
+            jailCell.SetParent(root, false);
+            var cellModel = library.Spawn("Jail", "JailCell", jailCell);
+            if (cellModel != null) cellModel.transform.localPosition = cell;
+            else CellPrimitives(cell, half, steel);
+            jailCell.localPosition = Vector3.up * CellLift;
+            jailCell.gameObject.SetActive(false);
+            Inmates(cell, half);
+
+            // The main guard tower on the corner of the promenade, a smaller one at each end of the jail corner.
+            float r = (PromenadeFrom + PromenadeTo) / 2f;
+            var corner = new Vector3(-r, PromenadeY, -r);
+            GuardTower(jail, corner, 1.7f, 0.42f, "GuardTower", stone, roofTile, steel);
+            float end = BoardLayout.BoardSize / 2f - (609f - 18f) / 4800f * BoardLayout.BoardSize;
+            GuardTower(jail, new Vector3(-r, PromenadeY, -end - 0.15f), 1.1f, 0.3f, "GuardTowerSmall", stone, roofTile, steel);
+            GuardTower(jail, new Vector3(-end - 0.15f, PromenadeY, -r), 1.1f, 0.3f, "GuardTowerSmall", stone, roofTile, steel);
+
+            // Chain-link fences between them, along the board's edge, with barbed wire along the top.
+            Fence(jail, new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -end), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
+            Fence(jail, new Vector3(-end, PromenadeY, -PromenadeFrom - 0.05f), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
+            jail.Bake(root, "Jail", extraMeshes);
+        }
+
+        /// <summary>
+        /// The fallback cell when Jail.fbx is missing: corner posts, a top frame, a grid of bars across the top and
+        /// vertical bars down every side, baked under <see cref="jailCell"/>.
+        /// </summary>
+        void CellPrimitives(Vector3 cell, float half, Material steel)
+        {
+            var jail = new Batcher();
+            const float height = 0.95f, bar = 0.016f;
             for (int c = 0; c < 4; c++)
             {
                 var post = cell + CornerOffset(c, half);
@@ -54,26 +83,7 @@ namespace Monopoly.Game
             // A JAIL plate on the frame's city-facing top beam.
             jail.Box(kit.Lit(new Color(0.95f, 0.65f, 0.12f), 0.2f, 0.5f), cell + new Vector3(half * 0.25f, height + 0.08f, half), new Vector3(0.5f, 0.12f, 0.02f));
 
-            jailCell = new GameObject("Jail Cell").transform;
-            jailCell.SetParent(root, false);
             jail.Bake(jailCell, "Jail Cell", extraMeshes);
-            jailCell.localPosition = Vector3.up * CellLift;
-            jailCell.gameObject.SetActive(false);
-            jail = towers;
-            Inmates(cell, half);
-
-            // The main guard tower on the corner of the promenade, a smaller one at each end of the jail corner.
-            float r = (PromenadeFrom + PromenadeTo) / 2f;
-            var corner = new Vector3(-r, PromenadeY, -r);
-            GuardTower(jail, corner, 1.7f, 0.42f, stone, roofTile, steel);
-            float end = BoardLayout.BoardSize / 2f - (609f - 18f) / 4800f * BoardLayout.BoardSize;
-            GuardTower(jail, new Vector3(-r, PromenadeY, -end - 0.15f), 1.1f, 0.3f, stone, roofTile, steel);
-            GuardTower(jail, new Vector3(-end - 0.15f, PromenadeY, -r), 1.1f, 0.3f, stone, roofTile, steel);
-
-            // Chain-link fences between them, along the board's edge, with barbed wire along the top.
-            Fence(jail, new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -end), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
-            Fence(jail, new Vector3(-end, PromenadeY, -PromenadeFrom - 0.05f), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
-            jail.Bake(root, "Jail", extraMeshes);
         }
 
         /// <summary>
@@ -105,13 +115,29 @@ namespace Monopoly.Game
             Inmate(Activity.Walk, pace[0].x - cell.x, -wall, 90f).Path = AddMover(null, pace, 0.05f, 0.3f);
         }
 
-        void GuardTower(Batcher b, Vector3 foot, float height, float width, Material stone, Material roofMat, Material steel)
+        void GuardTower(Batcher b, Vector3 foot, float height, float width, string model, Material stone, Material roofMat, Material steel)
         {
+            float cabinY = height * 0.8f + 0.02f, reach = (width + 0.14f) / 2f + 0.02f;
+            // Jail.fbx: a stone tower with a gallery the searchlight sweeps round and a cabin; its siren domes are
+            // the chunks SirenRed / SirenBlue.
+            var tower = library.Spawn("Jail", model, root);
+            if (tower != null)
+            {
+                tower.transform.localPosition = foot;
+                Searchlight(root, foot + Vector3.up * (cabinY + 0.12f), reach, new Vector3(0f, -0.3f, 1f), 2.4f, 0.7f);
+                foreach (var light in tower.GetComponentsInChildren<Renderer>())
+                {
+                    if (light.name.EndsWith("_SirenRed")) sirens.Add((light, 0));
+                    else if (light.name.EndsWith("_SirenBlue")) sirens.Add((light, 1));
+                }
+                return;
+            }
+
             // Brick shaft on a stone footing, a stone band and an overhanging cabin with windows, then a hipped roof.
             b.Box(stone, foot + Vector3.up * 0.04f, new Vector3(width + 0.06f, 0.08f, width + 0.06f));
             b.Box(brickWorldMat, foot + Vector3.up * (height * 0.4f), new Vector3(width, height * 0.8f, width));
             b.Box(stone, foot + Vector3.up * (height * 0.8f), new Vector3(width + 0.08f, 0.04f, width + 0.08f));
-            float cabin = width + 0.14f, cabinY = height * 0.8f + 0.02f;
+            float cabin = width + 0.14f;
             b.Box(stone, foot + Vector3.up * (cabinY + 0.03f), new Vector3(cabin, 0.06f, cabin));
             for (int c = 0; c < 4; c++)
                 b.Box(stone, foot + CornerOffset(c, cabin / 2f - 0.02f, cabinY + 0.13f), new Vector3(0.04f, 0.2f, 0.04f));
@@ -123,7 +149,7 @@ namespace Monopoly.Game
                 b.Box(steel, foot + new Vector3(0f, y, -width / 2f - 0.002f), new Vector3(0.03f, 0.1f, 0.004f), castShadows: false);
 
             // A searchlight on a bracket that sweeps round, and siren lights on the roof that flash red and blue.
-            Searchlight(root, foot + Vector3.up * (cabinY + 0.12f), cabin / 2f + 0.02f, new Vector3(0f, -0.3f, 1f), 2.4f, 0.7f);
+            Searchlight(root, foot + Vector3.up * (cabinY + 0.12f), reach, new Vector3(0f, -0.3f, 1f), 2.4f, 0.7f);
             var red = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.9f);
             var blue = kit.Lit(new Color(0.2f, 0.4f, 1f), 0f, 0.9f);
             foreach (var (mat, side, group) in new[] { (red, -1f, 0), (blue, 1f, 1) })
@@ -140,6 +166,15 @@ namespace Monopoly.Game
             var dir = c - a;
             float length = dir.magnitude;
             var along = dir / length;
+            // Jail.fbx's Fence runs FenceLength along +Z (both C# fences are that long; stretched if that changes).
+            var model = library.Spawn("Jail", "Fence", root);
+            if (model != null)
+            {
+                model.transform.localPosition = a;
+                model.transform.localRotation = Quaternion.LookRotation(along);
+                model.transform.localScale = new Vector3(1f, 1f, length / FenceLength);
+                return;
+            }
             float yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg;
             var wire = kit.Lit(new Color(0.62f, 0.64f, 0.66f), 0.8f, 0.5f);
             for (float t = 0f; t <= length + 0.01f; t += 0.3f)
@@ -165,6 +200,8 @@ namespace Monopoly.Game
             }
         }
 
+        const float FenceLength = 1.83375f;
+
         static Material beamMat;
 
         /// <summary>
@@ -180,9 +217,21 @@ namespace Monopoly.Game
             var steel = kit.Lit(new Color(0.24f, 0.25f, 0.28f), 0.75f, 0.55f);
             var lampAt = new Vector3(0f, 0f, reach);
             var dir = direction.normalized;
-            var head = kit.Cylinder(pivot, steel, lampAt, 0.07f, 0.09f);
-            head.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
-            kit.Ball(pivot, lampGlobeMat, lampAt + dir * 0.09f, Vector3.one * 0.06f);
+            // Jail.fbx: a lamp barrel (lens at +0.09 along dir) tilting in an upright yoke; primitives without it.
+            var model = library.Spawn("Jail", "SearchlightHead", pivot);
+            if (model != null)
+            {
+                model.transform.localPosition = lampAt;
+                model.transform.localRotation = Quaternion.LookRotation(dir);
+                var yoke = library.Spawn("Jail", "SearchlightYoke", pivot);
+                if (yoke != null) yoke.transform.localPosition = lampAt;
+            }
+            else
+            {
+                var head = kit.Cylinder(pivot, steel, lampAt, 0.07f, 0.09f);
+                head.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
+                kit.Ball(pivot, lampGlobeMat, lampAt + dir * 0.09f, Vector3.one * 0.06f);
+            }
             if (beamMat == null) beamMat = Resources.Load<Material>("Materials/Beam");
             if (beamMat != null)
             {

@@ -74,20 +74,77 @@ def ledges(b, w, y0, y1, every, mat, out=0.006, h=0.008):
         y += every
 
 
+GRANITE = C((0.3, 0.3, 0.32), 0.1, 0.5)
+BRONZE = C((0.36, 0.26, 0.16), 0.6, 0.5)
+WARM_GLOW = E((1.0, 0.86, 0.55))
+
+
 def stone_base(b, w, h, stone, glass=GLASS, canopy=True):
-    """A two-storey stone base with tall arched shop windows on every side and a canopy over the front door."""
+    """
+    A two-storey stone base on a granite plinth: tall arched shop windows with bronze sills on every side, and on
+    the front bronze doors in a gold frame under a canopy with a gold fascia.
+    """
     walls(b, w, h, P("stone", stone))
+    band(b, 0, 0, w, w, 0.008, GRANITE, out=0.004, h=0.016)
+    n = max(2, int(w / 0.12))
     def side(s):
-        n = max(2, int(w / 0.12))
         for k in range(n):
             x = -w / 2 + w * (k + 0.5) / n
             b.box((x, h * 0.42, -w / 2 - 0.002), (w / n * 0.6, h * 0.62, 0.004), glass)
             b.ball((x, h * 0.73, -w / 2 - 0.002), (w / n * 0.6, w / n * 0.4, 0.004), glass, segs=10, rings=6, half=True)
+            b.box((x, h * 0.11, -w / 2 - 0.004), (w / n * 0.68, 0.006, 0.008), BRONZE)
     each_side(b, side)
     band(b, 0, 0, w, w, h, C(stone), out=0.01, h=0.016)
     if canopy:
+        # The doors sit between the two middle windows (an even count leaves the center wall free).
+        dw = min(0.05, w / n * 0.36) if n % 2 == 0 else w / n * 0.5
+        b.box((0, h * 0.24 + 0.003, -w / 2 - 0.003), (dw + 0.01, h * 0.48 + 0.006, 0.006), GOLD)
+        b.box((0, h * 0.22, -w / 2 - 0.0065), (dw, h * 0.44, 0.003), BRONZE)
         b.box((0, h * 0.5, -w / 2 - 0.035), (w * 0.4, 0.01, 0.07), C((0.18, 0.18, 0.2), 0.5, 0.5))
         b.box((0, h * 0.5 + 0.01, -w / 2 - 0.068), (w * 0.4, 0.012, 0.004), GOLD)
+
+
+def _rod(b, p0, p1, dia, mat, segs=4):
+    """A thin straight rod between two points of the current frame (edge trims, struts)."""
+    a, d = Vector(p0), Vector(p1) - Vector(p0)
+    up = Vector((0, 1, 0))
+    axis = up.cross(d)
+    r = Matrix.Rotation(up.angle(d), 4, axis.normalized()) if axis.length > 1e-9 else None
+    b.cyl(tuple(a), dia, d.length, mat, segs=segs, smooth=False, r=r)
+
+
+def _lights(b, pts, mat=BEACON, s=0.012):
+    """Small aviation / marker lamps."""
+    for p in pts:
+        b.ball(p, (s, s, s), mat, segs=6, rings=4)
+
+
+def _finials(b, w, y, mat=GOLD, d=None, base=0.016, h=0.04, inset=0.0):
+    """Pointed finials on the four corners of a w x d roof edge at height y."""
+    d = d or w
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            spire(b, sx * (w / 2 - inset), y, sz * (d / 2 - inset), base, h, mat)
+
+
+def _plant(b, w, y, n, light=True):
+    """
+    Rooftop machinery: a louvered penthouse (dark louver bands round it) with red aviation lamps on its corners and
+    a pair of cooling towers, kept low so the roof line stays where it was.
+    """
+    pw, pd = w * 0.46, w * 0.36
+    x0 = w * 0.1 * (1 if n % 2 else -1)
+    plant = P("metal", (0.78, 0.79, 0.8))
+    b.box((x0, y + 0.04, w * 0.1), (pw, 0.08, pd), plant)
+    for k in range(3):
+        band(b, x0, w * 0.1, pw, pd, y + 0.018 + k * 0.02, DARK, out=0.002, h=0.008)
+    b.box((x0, y + 0.084, w * 0.1), (pw + 0.01, 0.008, pd + 0.01), GRAVEL)
+    for k in (-1, 1):
+        cx, cz = -x0 + k * w * 0.11, -w * 0.26
+        b.cyl((cx, y, cz), 0.06, 0.05, C((0.72, 0.74, 0.76), 0.3, 0.4), segs=10)
+        b.cyl((cx, y + 0.05, cz), 0.05, 0.006, DARK, segs=10, smooth=False)
+    if light:
+        _lights(b, [(x0 + sx * pw * 0.45, y + 0.094, w * 0.1 - pd * 0.4) for sx in (-1, 1)], s=0.01)
 
 
 def mast(b, y, h, light=True):
@@ -121,16 +178,22 @@ def one_wtc(b, t, H):
         bottom.append((math.cos(a) * rb, math.sin(a) * rb))
         upper.append((math.cos(a) * rt, math.sin(a) * rt))
     b.loft(bottom, upper, pod, top, glass, cap=GRAVEL)
+    # Bright steel trims up the eight folded edges, so the twisting facets read from a distance.
     for (x0, z0), (x1, z1) in zip(bottom, upper):
-        if abs(abs(x0) - abs(z0)) < 1e-4:
-            pass
+        _rod(b, (x0, pod, z0), (x1, top, z1), 0.008, METAL)
     b.chunk("Crown")
-    r = s1 / 2 * math.sqrt(2)
     pts = [(math.cos(math.radians(-135 + 45 * k)) * (s1 / 2 * (1 if k % 2 == 0 else math.sqrt(2))),
             math.sin(math.radians(-135 + 45 * k)) * (s1 / 2 * (1 if k % 2 == 0 else math.sqrt(2)))) for k in range(8)]
-    b.loft(pts, [(x * 0.9, z * 0.9) for x, z in pts], top, top + 0.05, P("metal", (0.88, 0.9, 0.92)), cap=GRAVEL)
+    # A glass parapet lit from inside, then the steel ring that carries the spire.
+    b.loft(pts, [(x * 0.97, z * 0.97) for x, z in pts], top, top + 0.03, E((0.85, 0.93, 1.0)))
+    b.loft([(x * 0.97, z * 0.97) for x, z in pts], [(x * 0.9, z * 0.9) for x, z in pts], top + 0.03, top + 0.05,
+           P("metal", (0.88, 0.9, 0.92)), cap=GRAVEL)
     b.cyl((0, top + 0.05, 0), s1 * 0.5, 0.04, METAL, segs=8, smooth=False)
-    mast(b, top + 0.09, H - top - 0.09 + 0.25)
+    b.cyl((0, top + 0.05, 0), s1 * 0.56, 0.008, WHITE, segs=8, smooth=False)
+    ms = H - top - 0.09 + 0.25
+    mast(b, top + 0.09, ms)
+    # Red aviation lamps up the spire, on its rings.
+    _lights(b, [(0.017, top + 0.09 + ms * k, 0) for k in (0.3, 0.5, 0.7)] + [(-0.017, top + 0.09 + ms * 0.5, 0)], s=0.01)
 
 
 def chrysler(b, t, H):
@@ -159,13 +222,15 @@ def chrysler(b, t, H):
     s = w2 * 0.92
     tiers = 6
     th = (H * 0.9 - y2) / tiers
+    lit = E((1.0, 0.97, 0.88))
     for k in range(tiers):
         b.box((0, y + th / 2, 0), (s, th, s), steel)
         def arch(side, s=s, y=y):
             b.ball((0, y + th, -s / 2 - 0.002), (s * 0.85, th * 1.6, 0.006), steel, segs=16, rings=8, half=True)
+            # The famous lit triangular windows in each sunburst arch.
             for j in range(5):
                 a = math.radians(30 + j * 30)
-                b.box((math.cos(a) * s * 0.3, y + th + math.sin(a) * th * 0.6, -s / 2 - 0.006), (0.012, 0.018, 0.003), BLACK, r=rot(0, 0, j * 30 - 60))
+                b.box((math.cos(a) * s * 0.3, y + th + math.sin(a) * th * 0.6, -s / 2 - 0.006), (0.012, 0.018, 0.003), lit, r=rot(0, 0, j * 30 - 60))
         each_side(b, arch)
         y += th
         s *= 0.8
@@ -182,35 +247,78 @@ def wedding_cake(b, t, H, crown_kind=0):
     b.chunk("Base")
     stone_base(b, w, 0.12, (0.8, 0.76, 0.68))
     tiers = [(w, 0.52), (w * 0.8, 0.7), (w * 0.62, 0.83), (w * 0.45, 0.9)]
+    trim = C((0.8, 0.76, 0.66))
     y = 0.12
     for i, (tw, frac) in enumerate(tiers):
+        last = i == len(tiers) - 1
         b.chunk("Shaft" if i == 0 else "Tier%d" % i)
         y1 = H * frac
         walls(b, tw, y1 - y, stone, y=y)
         piers(b, tw, y, y1, pier, n=3 if i < 2 else 1, size=0.014, out=0.004)
-        b.box((0, y1 + 0.006, 0), (tw + 0.01, 0.012, tw + 0.01), GOLD if i == len(tiers) - 1 else C((0.8, 0.76, 0.66)))
-        b.box((0, y1 + 0.004, 0), (tw - 0.004, 0.008, tw - 0.004), GRAVEL)
+        # A sculpted spandrel band a storey under each setback, and the setback's coping above it.
+        band(b, 0, 0, tw, tw, y1 - 0.05, trim, out=0.003, h=0.01)
+        b.box((0, y1 + 0.006, 0), (tw + 0.01, 0.012, tw + 0.01), GOLD if last else trim)
+        if last:
+            # The top storeys are floodlit: tall glowing slots either side of the middle pier.
+            def slots(side, tw=tw, y1=y1):
+                for x in (-tw * 0.25, tw * 0.25):
+                    b.box((x, y1 - 0.1, -tw / 2 - 0.002), (tw * 0.14, 0.09, 0.004), WARM_GLOW)
+            each_side(b, slots)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 b.box((sx * tw / 2, y1 - 0.03, sz * tw / 2), (0.022, 0.06, 0.022), pier)
+        if not last:
+            # Gilded finials on the buttresses at each setback corner.
+            _finials(b, tw, y1 + 0.012, GOLD, base=0.018, h=0.05)
         y = y1
     b.chunk("Crown")
     s = tiers[-1][0]
+    metal = P("metal", (0.85, 0.87, 0.9))
     if crown_kind == 0:
-        # Mooring mast: a flared drum and a needle.
-        b.cyl((0, y + 0.012, 0), s * 0.6, H * 0.03, P("metal", (0.85, 0.87, 0.9)), segs=12)
-        b.cyl((0, y + 0.012 + H * 0.03, 0), s * 0.75, 0.012, METAL, segs=12)
-        b.cyl((0, y + 0.024 + H * 0.03, 0), s * 0.4, H * 0.03, P("metal", (0.85, 0.87, 0.9)), segs=12, dia_top=s * 0.3)
-        mast(b, y + 0.024 + H * 0.06, H - y - H * 0.06 + 0.2)
+        # Empire State: a stepped crown of aluminum fins round a floodlit core, then the mooring mast.
+        y0 = y + 0.012
+        b.box((0, y0 + 0.03, 0), (s * 0.8, 0.06, s * 0.8), P("stone", (0.98, 0.95, 0.88)))
+        b.box((0, y0 + 0.08, 0), (s * 0.58, 0.04, s * 0.58), WARM_GLOW)
+        def fins(side):
+            for k in range(-2, 3):
+                b.box((k * s * 0.16, y0 + 0.07 - abs(k) * 0.012, -s * 0.4 - 0.004), (0.012, 0.14 - abs(k) * 0.024, 0.012), METAL)
+            for k in (-1, 0, 1):
+                b.box((k * s * 0.16, y0 + 0.11, -s * 0.29 - 0.004), (0.01, 0.07, 0.01), METAL)
+        each_side(b, fins)
+        y0 += 0.1
+        b.cyl((0, y0, 0), s * 0.6, H * 0.03, metal, segs=12)
+        b.cyl((0, y0 + H * 0.03, 0), s * 0.75, 0.012, METAL, segs=12)
+        b.cyl((0, y0 + 0.012 + H * 0.03, 0), s * 0.4, H * 0.03, metal, segs=12, dia_top=s * 0.3)
+        mb = y0 + 0.012 + H * 0.06
+        mast(b, mb, H + 0.2 - mb)
     elif crown_kind == 1:
         for k in range(4):
             fs = s * (0.85 - k * 0.18)
             b.box((0, y + 0.02 + k * 0.05, 0), (fs, 0.05, fs), GOLD if k % 2 else P("stone", (0.98, 0.95, 0.88)))
+            if k % 2 == 0:
+                # Glowing slots in the stone steps between the gold ones.
+                b.box((0, y + 0.02 + k * 0.05, 0), (fs * 0.6, 0.026, fs + 0.004), WARM_GLOW)
+                b.box((0, y + 0.02 + k * 0.05, 0), (fs + 0.004, 0.026, fs * 0.6), WARM_GLOW)
+            _finials(b, fs, y + 0.045 + k * 0.05, GOLD, base=0.012, h=0.03)
         b.cyl((0, y + 0.22, 0), s * 0.3, max(0.1, H - y - 0.2), GOLD, segs=4, dia_top=0.004, smooth=False, r=rot(0, 45, 0))
+    elif crown_kind == 3:
+        # An Art Deco lantern: an octagonal drum glowing between gold fins, a gold dome and a needle.
+        y0 = y + 0.012
+        b.cyl((0, y0, 0), s * 0.78, 0.03, P("stone", (0.98, 0.95, 0.88)), segs=8, smooth=False)
+        b.cyl((0, y0 + 0.03, 0), s * 0.56, 0.11, WARM_GLOW, segs=8, smooth=False)
+        for k in range(8):
+            prev = b.push((0, 0, 0), k * 45 + 22.5)
+            b.box((0, y0 + 0.085, -s * 0.28), (0.012, 0.11, s * 0.1), GOLD)
+            b.pop(prev)
+        b.cyl((0, y0 + 0.14, 0), s * 0.66, 0.012, GOLD, segs=8, smooth=False)
+        b.ball((0, y0 + 0.152, 0), (s * 0.54, s * 0.44, s * 0.54), GOLD, segs=12, rings=8, half=True)
+        ny = y0 + 0.152 + s * 0.22
+        spire(b, 0, ny, 0, 0.03, max(0.06, H * 1.045 - ny), GOLD, segs=6)
     else:
-        # A gilded copper pyramid with a lantern, like New York Life's.
+        # A gilded copper pyramid with a glowing lantern, like New York Life's.
         hip(b, 0, 0, y + 0.012, s, s, s * 0.85, R("seam", (0.48, 0.74, 0.62)), overhang=0.01)
-        b.cyl((0, y + s * 0.6, 0), 0.05, 0.06, GOLD, segs=8)
+        b.cyl((0, y + s * 0.6, 0), 0.05, 0.05, WARM_GLOW, segs=8)
+        b.cyl((0, y + s * 0.6 + 0.05, 0), 0.058, 0.01, GOLD, segs=8)
         spire(b, 0, y + s * 0.6 + 0.06, 0, 0.05, 0.12, GOLD, segs=8)
 
 
@@ -231,23 +339,53 @@ def gothic(b, t, H):
     for sx in (-1, 1):
         for sz in (-1, 1):
             b.cyl((sx * w * 0.42, y1, sz * w * 0.42), 0.05, 0.1, trim, segs=8)
-            spire(b, sx * w * 0.42, y1 + 0.1, sz * w * 0.42, 0.06, 0.1, copper, segs=8)
+            b.cyl((sx * w * 0.42, y1 + 0.1, sz * w * 0.42), 0.058, 0.008, trim, segs=8)
+            spire(b, sx * w * 0.42, y1 + 0.108, sz * w * 0.42, 0.06, 0.1, copper, segs=8)
+    _gothic_pinnacles(b, w, y1 + 0.012, 4, trim)
     b.chunk("Upper")
     w2 = w * 0.66
     y2 = H * 0.8
     walls(b, w2, y2 - y1, terra, y=y1)
     piers(b, w2, y1, y2, trim, n=2, size=0.012, out=0.004)
     cornice(b, 0, 0, w2, w2, y2 + 0.012, C((0.95, 0.9, 0.8)))
+    _gothic_pinnacles(b, w2, y2 + 0.012, 2, trim)
     b.chunk("Roof")
-    hip(b, 0, 0, y2 + 0.012, w2, w2, H * 0.12, copper, overhang=0.012, soffit=C((0.95, 0.9, 0.8)))
+    rise = H * 0.12
+    hip(b, 0, 0, y2 + 0.012, w2, w2, rise, copper, overhang=0.012, soffit=C((0.95, 0.9, 0.8)))
+    # A gabled dormer with a lit window on each face of the copper roof.
+    def dormer(side):
+        f = 0.28
+        zf = -(w2 / 2) * (1 - f) - 0.012
+        dy = y2 + 0.012 + rise * f
+        b.box((0, dy + 0.022, zf + 0.022), (0.05, 0.044, 0.044), trim)
+        b.box((0, dy + 0.02, zf - 0.001), (0.026, 0.03, 0.002), WARM_GLOW)
+        _extrude(b, [(-0.032, dy + 0.044), (0.032, dy + 0.044), (0, dy + 0.074)], 0.05, copper, x=0, z=zf + 0.022, along_z=True)
+    each_side(b, dormer)
     for sx in (-1, 1):
         for sz in (-1, 1):
             b.cyl((sx * w2 * 0.46, y2 + 0.012, sz * w2 * 0.46), 0.024, 0.04, trim, segs=6)
             spire(b, sx * w2 * 0.46, y2 + 0.052, sz * w2 * 0.46, 0.028, 0.08, copper, segs=6)
-    ly = y2 + 0.012 + H * 0.12
-    b.cyl((0, ly - 0.02, 0), 0.07, 0.06, trim, segs=8)
+    ly = y2 + 0.012 + rise
+    # The lantern: glowing windows between stone posts under a gold ring.
+    b.cyl((0, ly - 0.02, 0), 0.07, 0.012, trim, segs=8, smooth=False)
+    b.cyl((0, ly - 0.008, 0), 0.062, 0.04, WARM_GLOW, segs=8, smooth=False)
+    for k in range(4):
+        prev = b.push((0, 0, 0), k * 90 + 22.5)
+        b.box((0, ly + 0.012, -0.031), (0.01, 0.04, 0.01), trim)
+        b.pop(prev)
+    b.cyl((0, ly + 0.032, 0), 0.074, 0.008, GOLD, segs=8, smooth=False)
     spire(b, 0, ly + 0.04, 0, 0.08, H - ly - 0.04, copper, segs=8)
     b.ball((0, H + 0.005, 0), (0.016, 0.016, 0.016), GOLD, segs=8, rings=6)
+
+
+def _gothic_pinnacles(b, w, y, n, mat):
+    """Small stone pinnacles over each pier along a gothic cornice (n per face, as piers() spaces them)."""
+    def side(s):
+        for k in range(n):
+            x = -w / 2 + w * (k + 1) / (n + 1)
+            b.box((x, y + 0.012, -w / 2 - 0.002), (0.016, 0.024, 0.016), mat)
+            spire(b, x, y + 0.024, -w / 2 - 0.002, 0.018, 0.045, mat)
+    each_side(b, side)
 
 
 def rock_slab(b, t, H):
@@ -276,6 +414,10 @@ def rock_slab(b, t, H):
         y = y1
     b.chunk("Deck")
     sw = w * steps_[-1][0]
+    # The glowing red logo high on the broad faces, under the deck.
+    for zz in (-1, 1):
+        b.box((0, H - 0.07, zz * (d / 2 + 0.004)), (sw * 0.36, 0.05, 0.004), E((0.95, 0.18, 0.15)))
+        b.box((0, H - 0.07, zz * (d / 2 + 0.0025)), (sw * 0.42, 0.064, 0.005), DARK)
     for zz in (-d / 2, d / 2):
         b.box((0, H + 0.02, zz), (sw, 0.03, 0.004), C((0.7, 0.85, 0.95), 0.2, 0.9))
     b.box((0, H + 0.04, 0), (sw * 0.4, 0.07, d * 0.6), lime)
@@ -305,10 +447,16 @@ def citi(b, t, H):
         band(b, 0, 0, w, w, y, alu, out=0.002, h=0.022)
         y += 0.05
     b.chunk("Crown")
+    # _extrude builds its profile from y = 0, so lift the frame onto the shaft top (it used to sit buried at the base).
+    prev = b.push((0, top, 0))
     _extrude(b, [(w / 2, 0), (-w / 2, 0), (-w / 2, rise)], w, glass, x=0, z=0, along_z=False)
+    b.pop(prev)
     for side in (-1, 1):
-        b.poly([(side * w / 2, top, -w / 2), (side * w / 2, top, w / 2), (side * w / 2, top + rise, w / 2)], alu)
+        sx = side * (w / 2 + 0.0015)
+        b.poly([(sx, top, -w / 2), (sx, top, w / 2), (sx, top + rise, w / 2)], alu)
     b.box((0, top + rise * 0.5, -0.002), (w + 0.004, 0.006, math.hypot(w, rise) + 0.004), alu, r=rot(-math.degrees(math.atan2(rise, w)), 0, 0))
+    # Red aviation lamps on the two corners of the slanted top's peak.
+    _lights(b, [(sx * w * 0.46, top + rise - 0.006, w / 2 - 0.01) for sx in (-1, 1)], s=0.012)
 
 
 def pencil(b, t, H):
@@ -336,6 +484,9 @@ def pencil(b, t, H):
             b.box((x, (0.09 + H) / 2, -w / 2), (0.01, H - 0.09, 0.008), concrete)
         b.pop(prev)
     b.box((0, H + 0.006, 0), (w + 0.006, 0.012, w + 0.006), concrete)
+    b.chunk("Crown")
+    # Red aviation lamps on the four corners of the flat top.
+    _lights(b, [(sx * w * 0.44, H + 0.018, sz * w * 0.44) for sx in (-1, 1) for sz in (-1, 1)], s=0.012)
 
 
 def campanile(b, t, H):
@@ -383,7 +534,7 @@ def ornate_clock(b, center, r, side=0):
     b.box((x, y, z - 0.004), (r * 2.5, r * 2.5, 0.008), stone, bevel=0.003)
     b.box((x, y, z - 0.0015), (r * 2.6, r * 2.6, 0.004), GOLD)
     b.box((x, y - r * 1.3, z - 0.009), (r * 2.7, 0.012, 0.012), stone)
-    pediment(b, x, z - 0.006, y + r * 1.25, r * 2.6, r * 0.45, 0.012, stone)
+    _pediment(b, x, z - 0.006, y + r * 1.25, r * 2.6, r * 0.45, 0.012, stone)
     for sx in (-1, 1):
         b.ball((x + sx * r * 1.3, y - r * 1.05, z - 0.01), (0.014, 0.022, 0.01), stone, segs=8, rings=6)
     b.torus((x, y, z - 0.012), r * 1.04, r * 0.08, GOLD, segs=32, tube_segs=6, r=rot(90, 0, 0))
@@ -508,27 +659,46 @@ def office_tower(b, t, H, n):
     y1 = H * 0.7 if tall else H
     walls(b, w, y1 - lob, glass, y=lob)
     piers(b, w, lob, y1, stone, n=2 if w > 0.5 else 1, size=0.02, out=0.006)
+    # Stone spandrel bands every few floors tie the piers together.
+    ledges(b, w, lob, y1 - 0.06, 0.22, stone, out=0.005, h=0.008)
     top_w = w
     if tall:
         cornice(b, 0, 0, w, w, y1 + 0.012, stone, out=0.01, h=0.024)
         b.box((0, y1 + 0.004, 0), (w - 0.004, 0.008, w - 0.004), GRAVEL)
+        _finials(b, w + 0.01, y1 + 0.012, stone, base=0.022, h=0.04, inset=0.012)
         top_w = w * 0.72
         b.chunk("Upper")
         walls(b, top_w, H - y1, glass, y=y1)
         piers(b, top_w, y1, H, stone, n=1, size=0.018, out=0.006)
+        ledges(b, top_w, y1, H - 0.06, 0.22, stone, out=0.005, h=0.008)
     b.chunk("Roof")
     cornice(b, 0, 0, top_w, top_w, H + 0.014, stone, out=0.01, h=0.026)
     flat_roof(b, 0, 0, top_w, top_w, H + 0.014, parapet=0.015, wall=stone, hatch=False)
-    penthouse(b, top_w, H + 0.014, "helipad" if tall and n % 2 == 0 else ("tank" if n % 3 == 0 else "plant"))
+    kind = "helipad" if tall and n % 2 == 0 else ("tank" if n % 3 == 0 else "crown" if n % 3 == 1 else "plant")
+    if kind == "crown":
+        # A lit glass crown: a narrower glass storey in metal fins, glowing under its coping.
+        cw = top_w * 0.7
+        y = H + 0.022
+        walls(b, cw, 0.06, glass, y=y)
+        piers(b, cw, y, y + 0.06, METAL, n=2, size=0.01, out=0.004)
+        band(b, 0, 0, cw, cw, y + 0.05, E((0.8, 0.92, 1.0)), out=0.003, h=0.012)
+        b.box((0, y + 0.064, 0), (cw + 0.014, 0.008, cw + 0.014), METAL)
+        ac_unit(b, top_w * 0.36, H + 0.022, -top_w * 0.36, 0.04)
+    else:
+        penthouse(b, top_w, H + 0.014, kind, n)
     if t["spire"]:
         antenna(b, top_w * 0.3, H + 0.014, top_w * 0.3, 0.3, light=False)
+        _lights(b, [(top_w * 0.3, H + 0.014 + 0.42, top_w * 0.3)], s=0.014)
 
 
-def penthouse(b, w, y, kind):
-    """Rooftop machinery: louvered plant room and AC units, a water tank, or a helipad."""
+def penthouse(b, w, y, kind, n=0):
+    """Rooftop machinery: louvered plant room and cooling towers, a water tank, or a helipad."""
     if kind == "tank":
         water_tank(b, w * 0.18, y, w * 0.12, dia=min(0.09, w * 0.3), h=min(0.08, w * 0.26))
         ac_unit(b, -w * 0.22, y, -w * 0.2, 0.045)
+        ac_unit(b, -w * 0.22, y, w * 0.05, 0.045)
+        b.box((-w * 0.2, y + 0.03, w * 0.3), (0.07, 0.06, 0.05), P("brick"))
+        b.box((-w * 0.2, y + 0.063, w * 0.3), (0.076, 0.006, 0.056), GRAVEL)
     elif kind == "helipad":
         # Its own chunk, so the helicopter can find the pad (CityModels.Helipads).
         b.chunk("Helipad")
@@ -543,12 +713,12 @@ def penthouse(b, w, y, kind):
             b.box((sx * s * 0.12, y + 0.053, 0), (s * 0.05, 0.002, s * 0.36), WHITE)
         b.box((0, y + 0.053, 0), (s * 0.24, 0.002, s * 0.05), WHITE)
         b.chunk("Roof")
+        # Landing lights round the pad's rim (outside the Helipad chunk, so its top stays the deck).
+        _lights(b, [(sx * s * 0.47, y + 0.052, sz * s * 0.47) for sx in (-1, 0, 1) for sz in (-1, 0, 1) if sx or sz],
+                E((0.3, 1.0, 0.45)), s=0.01)
+        b.box((s * 0.5 + 0.012, y + 0.025, 0), (0.024, 0.05, 0.06), STEEL)
     else:
-        pw = w * 0.5
-        b.box((0, y + 0.04, w * 0.08), (pw, 0.08, pw * 0.8), P("metal", (0.78, 0.79, 0.8)))
-        b.box((0, y + 0.084, w * 0.08), (pw + 0.01, 0.008, pw * 0.8 + 0.01), GRAVEL)
-        for k in range(3):
-            ac_unit(b, -w * 0.3 + k * w * 0.3, y, -w * 0.32, 0.04)
+        _plant(b, w, y, n)
 
 
 def prewar(b, t, H, n):
@@ -565,6 +735,22 @@ def prewar(b, t, H, n):
     band(b, 0, 0, w, w, ground + 0.004, STONE_TRIM, out=0.005, h=0.01)
     if H > 0.5:
         band(b, 0, 0, w, w, H * 0.75, STONE_TRIM, out=0.005, h=0.01)
+    # Stone quoins up the corners: alternating long and short blocks.
+    qn = max(4, int((H - ground) / 0.05))
+    qh = (H - ground) / qn
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            for k in range(qn):
+                long_ = k % 2 == 0
+                b.box((sx * (w / 2 - 0.006), ground + qh * (k + 0.5), sz * (w / 2 - 0.006)),
+                      (0.02 if long_ else 0.016, qh * 0.86, 0.016 if long_ else 0.02), STONE_TRIM)
+    if n % 2:
+        # A vertical blade sign over the shop on the front corner, glowing letters down its face.
+        sx = w * 0.36
+        b.box((sx, ground + 0.11, -w / 2 - 0.022), (0.01, 0.16, 0.04), C(awn[0]))
+        for k in range(5):
+            b.box((sx - 0.006, ground + 0.05 + k * 0.03, -w / 2 - 0.022), (0.003, 0.018, 0.024), LAMP)
+            b.box((sx + 0.006, ground + 0.05 + k * 0.03, -w / 2 - 0.022), (0.003, 0.018, 0.024), LAMP)
     b.chunk("Roof")
     cornice(b, 0, 0, w, w, H + 0.016, STONE_TRIM, out=0.014, h=0.03)
     def brackets(side):
@@ -573,8 +759,22 @@ def prewar(b, t, H, n):
             b.box((-w / 2 + i * w / k, H - 0.004, -w / 2 - 0.008), (0.008, 0.016, 0.014), STONE_TRIM)
     each_side(b, brackets)
     flat_roof(b, 0, 0, w, w, H + 0.016, parapet=0.012, hatch=True)
+    if n % 3 != 1:
+        # A stepped stone parapet over the front with the building's name panel and a little urn.
+        y = H + 0.016
+        b.box((0, y + 0.028, -w / 2 + 0.006), (w * 0.36, 0.056, 0.012), STONE_TRIM)
+        b.box((0, y + 0.05, -w / 2 + 0.006), (w * 0.2, 0.1, 0.012), STONE_TRIM)
+        b.box((0, y + 0.036, -w / 2 - 0.0005), (w * 0.26, 0.022, 0.002), C(awn[0]))
+        b.box((0, y + 0.104, -w / 2 + 0.006), (w * 0.22, 0.008, 0.02), WHITE)
+        b.ball((0, y + 0.118, -w / 2 + 0.006), (0.02, 0.022, 0.02), STONE_TRIM, segs=8, rings=6)
     water_tank(b, -w * 0.18, H + 0.016, w * 0.15, dia=min(0.1, w * 0.3), h=min(0.09, w * 0.26))
     chimney(b, w * 0.3, H + 0.016, -w * 0.25, 0.03, 0.05)
+    # Stair bulkhead and a TV aerial.
+    b.box((w * 0.05, H + 0.046, w * 0.3), (0.07, 0.06, 0.06), P("brick"))
+    b.box((w * 0.05, H + 0.08, w * 0.3), (0.076, 0.008, 0.066), GRAVEL)
+    b.cyl((w * 0.3, H + 0.024, w * 0.3), 0.004, 0.07, METAL, segs=4, smooth=False)
+    for k in (0.04, 0.06):
+        b.box((w * 0.3, H + 0.024 + k, w * 0.3), (0.05, 0.003, 0.003), METAL)
 
 
 def brick_loft(b, t, H, n):
@@ -584,7 +784,14 @@ def brick_loft(b, t, H, n):
     b.chunk("Shaft")
     walls(b, w, H, brick)
     band(b, 0, 0, w, w, 0.11, STONE_TRIM, out=0.005, h=0.012)
-    door(b, 0, -w / 2, 0.05, 0.085, frame=STONE_TRIM, leaf=C((0.15, 0.2, 0.18)))
+    iron = C((0.16, 0.24, 0.2), 0.3, 0.45)
+    door(b, 0, -w / 2, 0.05, 0.085, frame=STONE_TRIM, leaf=iron)
+    # Cast-iron shopfronts either side of the door, and corner piers of darker brick.
+    for sx in (-1, 1):
+        shopfront(b, sx * w * 0.27, -w / 2, w * 0.34, 0.095, frame=iron)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.box((sx * (w / 2 - 0.008), H / 2, sz * (w / 2 - 0.008)), (0.022, H, 0.022), P("brick", (0.8, 0.8, 0.8)))
     b.chunk("FireEscape")
     fire_escape(b, w * 0.18, -w / 2, w * 0.4, 0.0, H, floor=0.11)
     prev = b.push((0, 0, 0), 90)
@@ -592,10 +799,40 @@ def brick_loft(b, t, H, n):
     b.pop(prev)
     b.chunk("Roof")
     cornice(b, 0, 0, w, w, H + 0.018, P("brick"), out=0.01, h=0.026)
+    def corbels(side):
+        k = int(w / 0.04)
+        for i in range(1, k):
+            b.box((-w / 2 + i * w / k, H - 0.006, -w / 2 - 0.004), (0.012, 0.014, 0.008), P("brick"))
+    each_side(b, corbels)
     flat_roof(b, 0, 0, w, w, H + 0.018, parapet=0.014, wall=P("brick"))
     water_tank(b, w * 0.18, H + 0.018, -w * 0.12, dia=min(0.1, w * 0.3), h=min(0.09, w * 0.26))
-    b.box((-w * 0.2, H + 0.05, w * 0.18), (0.07, 0.065, 0.06), P("brick"))
-    b.box((-w * 0.2, H + 0.087, w * 0.18), (0.076, 0.008, 0.066), GRAVEL)
+    billboard = n % 3 == 1
+    hz = -w * 0.2 if billboard else w * 0.18
+    b.box((-w * 0.2, H + 0.05, hz), (0.07, 0.065, 0.06), P("brick"))
+    b.box((-w * 0.2, H + 0.087, hz), (0.076, 0.008, 0.066), GRAVEL)
+    if billboard:
+        _billboard(b, w * 0.64, H + 0.018, w * 0.26, n)
+
+
+def _billboard(b, bw, y, z, n):
+    """A classic rooftop billboard on a steel frame facing the front: a bold two-color ad lit by lamps on arms."""
+    colors = [((0.95, 0.75, 0.15), (0.8, 0.12, 0.12)), ((0.15, 0.4, 0.8), (0.98, 0.98, 0.95)),
+              ((0.2, 0.6, 0.3), (0.98, 0.9, 0.3)), ((0.85, 0.2, 0.45), (0.98, 0.98, 0.95))][n % 4]
+    y0, ph = y + 0.06, 0.085
+    for sx in (-1, 1):
+        x = sx * bw * 0.32
+        b.box((x, (y + y0 + ph) / 2, z + 0.006), (0.008, y0 + ph - y, 0.008), STEEL)
+        _rod(b, (x, y, z + 0.05), (x, y0 + ph * 0.7, z + 0.008), 0.006, STEEL)
+    b.box((0, y0 - 0.004, z - 0.012), (bw, 0.004, 0.026), STEEL)
+    b.box((0, y0 + ph / 2, z), (bw, ph, 0.006), C(colors[0], 0.0, 0.4))
+    b.cyl((-bw * 0.28, y0 + ph / 2, z - 0.0035), ph * 0.7, 0.002, C(colors[1], 0.0, 0.4), segs=16, r=rot(90, 0, 0), smooth=False)
+    b.box((bw * 0.14, y0 + ph * 0.72, z - 0.0035), (bw * 0.5, ph * 0.18, 0.002), C(colors[1], 0.0, 0.4))
+    b.box((bw * 0.14, y0 + ph * 0.28, z - 0.0035), (bw * 0.42, ph * 0.12, 0.002), C(colors[1], 0.0, 0.4))
+    b.box((0, y0 + ph + 0.003, z), (bw + 0.006, 0.006, 0.01), STEEL)
+    for k in (-1, 0, 1):
+        x = k * bw * 0.33
+        b.box((x, y0 + ph + 0.008, z - 0.012), (0.003, 0.003, 0.026), STEEL)
+        b.ball((x, y0 + ph + 0.006, z - 0.026), (0.012, 0.01, 0.012), LAMP, segs=6, rings=4)
 
 
 # ---- the shops on the other tiles ----
@@ -609,11 +846,26 @@ def bank(b, t, H):
     cornice(b, 0, 0, w * 0.9, d, H + 0.014, WHITE)
     flat_roof(b, 0, 0, w * 0.9, d, H + 0.014, parapet=0.012, wall=WHITE, hatch=False)
     b.chunk("Portico")
-    portico(b, -d / 2, w * 0.6, H * 0.75, 4, WHITE, depth=0.07)
+    _portico(b, -d / 2, w * 0.6, H * 0.75, 4, WHITE, depth=0.07)
     door(b, 0, -d / 2, 0.04, 0.08, frame=GOLD, leaf=C((0.15, 0.25, 0.45)))
     steps(b, 0, -d / 2 - 0.07, w * 0.6, n=2)
     b.chunk("Chest")
     community_chest(b, H + 0.024, 0.2)
+
+
+def _portico(b, z, span, h, n, mat=WHITE, depth=0.07):
+    """city_parts.portico with a pediment that faces the front and stands on the entablature."""
+    zc = z - depth / 2
+    columns(b, zc - depth * 0.25, span, h, n, mat)
+    b.box((0, h + 0.012, zc), (span + 0.05, 0.024, depth), mat)
+    _pediment(b, 0, zc, h + 0.024, span + 0.05, span * 0.22, depth, mat)
+    b.box((0, 0.006, zc), (span + 0.04, 0.012, depth + 0.02), STONE_TRIM)
+
+
+def _pediment(b, x, z, y, w, rise, depth, mat):
+    """A triangular pediment facing the front (-Z) standing on height y at depth z (city_parts.pediment lies on its
+    side at y = 0)."""
+    _extrude(b, [(x - w / 2, y), (x + w / 2, y), (x, y + rise)], depth, mat, x=0, z=z, along_z=True)
 
 
 def community_chest(b, y, w):
@@ -940,8 +1192,9 @@ SHOPS = {2: bank, 17: bank, 33: bank, 7: fortune, 22: fortune, 36: fortune, 4: t
 SIGNATURE = [one_wtc, chrysler, lambda b, t, H: wedding_cake(b, t, H, 1), gothic, pencil, rock_slab, citi, campanile,
              lambda b, t, H: wedding_cake(b, t, H, 2)]
 # The rest of the skyscrapers cycle through these, so the skyline is mostly setbacks and crowns, not plain boxes.
-SKYLINE = [lambda b, t, H: wedding_cake(b, t, H, 2), "glass", gothic, lambda b, t, H: wedding_cake(b, t, H, 1), "office",
-           rock_slab, lambda b, t, H: wedding_cake(b, t, H, 2), "glass", oval_tower, "office"]
+# The deco towers get different crowns (Empire mooring mast, gold ziggurat, glowing lantern, copper pyramid).
+SKYLINE = [lambda b, t, H: wedding_cake(b, t, H, 0 if t["h"] > 1.6 else 2), "glass", gothic, lambda b, t, H: wedding_cake(b, t, H, 1), "office",
+           rock_slab, lambda b, t, H: wedding_cake(b, t, H, 3), "glass", oval_tower, "office"]
 
 
 def build():

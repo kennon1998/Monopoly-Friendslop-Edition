@@ -127,3 +127,6 @@ InitTestScene*.unity*
 !/Tools~/SfxGen/SfxGen.csproj
 
 .claude/worktrees/
+
+# Python bytecode from the Blender tools
+__pycache__/

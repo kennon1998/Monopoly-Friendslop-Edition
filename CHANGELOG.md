@@ -2,6 +2,30 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-16: The whole city remodeled
+
+The layout is unchanged: every building keeps its spot, footprint and roughly its height. Owned, for sale and mortgaged buildings still tint the same way. Every new model falls back to the old one if its file is missing.
+
+### Changed
+- **All 22 property buildings are remodeled at all six levels**, with more detail and props that grow with each house: a chrome diner with a streamline motel tower, row houses with bay windows and a corner shop, a pagoda with upturned eaves and a torii gate, a gambrel barn with a silo and tractor, a colonial with a fanlight and widow's walk, a French Quarter townhouse with iron galleries and hanging ferns, a capitol with a gilded dome and lantern, a Georgian manor, a church with pinnacles and gravestones, a music hall with a guitar and spotlights, an Art Deco tower with a sunburst crown, a stable with horses, a racing garage, a stepped Willis-style tower, a lighthouse with a keeper's cottage, a beach cottage, a tiered palm house, a neon surf motel, a mill with a corbelled smokestack, the White House with a fountain and iron fence, a luxury tower with a roof garden, and a casino-hotel on a gilded podium.
+- **The downtown skyline:** each Art Deco tower has its own crown (an Empire State mast, gold ziggurats, a glowing lantern, copper pyramids with lit tops). The Chrysler arches now glow, gothic towers have pinnacles and dormers, office towers have rooftop plant, water tanks, helipad lights or lit crowns, lofts have cast-iron shopfronts and billboards, and red aircraft lamps sit on the tallest tops.
+- **The landmark, stations, utilities and fountain:** the station has arched windows, a belfry and a gabled platform canopy. The steam train is rebuilt with two coaches. The power plant has buttresses and a braced pylon, the water tower has splayed legs and a ladder, and the fountain has bronze fish and thin streams.
+- **The museum** has a working pediment, statues and a ribbed dome. The T-Rex looks the same with about a fifth of the triangles.
+- **Traffic:** all seven cars have rounded bodies, wheel arches, glowing lights and their own details (taxi sign, police light bar, bus window band, sports car wing).
+- **The colosseum** has three storeys of 72 arches with statues, rebuilt seating, an attic and a proper entrance. The far version matches its outline. The arena floor and the dice area are unchanged.
+- **People** have shaped bodies, heads, three hair styles, shoes and hands, and are much cheaper to draw (about 600 triangles each, down from about 3,100).
+
+### Added
+- **Street furniture** modeled in Blender: cast-iron lamps, hydrants, slatted benches, newsstands, planters and shrubs, plus new bins, mailboxes and bus shelters on downtown sidewalks.
+- **The jail:** a heavy barred cell with a riveted top, a gate and a brass padlock, stone guard towers with octagonal cabins, chain-link fences with razor wire, and real searchlights.
+- **The world around the board:** sailboats, a tugboat, a yacht and a ferry, a Ferris wheel with gondolas, rail buffer stops, palms, and cornices, shopfronts and rooftop gear on the midtown blocks.
+- **Lot animations and gardens:** a FOR SALE sign on chains, mortgage chains and padlock, modular scaffolding, a lattice tower crane, and modeled hedges, picket fences, topiary, flowers, lamps, stepping-stone paths and a brass plaque frame.
+
+### Fixed
+- The promenade benches and planters around the board never appeared: they were added after the street furniture had already been built.
+- Pediments, gable ends and cornices in the shared model helpers were built at ground level, sideways or with a gap, which left open gable ends and stray triangles on many buildings. Bevelled pieces showed the wrong color.
+- The colosseum's entrance pediment was buried in the seats, its podium steps were flat, and its rings flickered where boxes overlapped. The helicopter's skid struts leaned the wrong way, the station clocks were solid black, and the water tower's sign floated in front of the tank.
+
 ## 2026-10-31: All pieces are metal
 
 ### Changed

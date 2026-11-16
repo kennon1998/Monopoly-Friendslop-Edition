@@ -126,16 +126,24 @@ namespace Monopoly.Game
         void Sign(Transform holder, float w)
         {
             float x = -w * 0.4f, z = -w * 0.52f;
-            Box(holder, wood, new Vector3(x, 0.1f, z), new Vector3(0.012f, 0.2f, 0.012f));
-            Box(holder, wood, new Vector3(x + 0.05f, 0.195f, z), new Vector3(0.11f, 0.01f, 0.01f));
+            var post = library.Spawn(LotFx, "SignPost", holder);
+            if (post != null) post.transform.localPosition = new Vector3(x, 0f, z);
+            else
+            {
+                Box(holder, wood, new Vector3(x, 0.1f, z), new Vector3(0.012f, 0.2f, 0.012f));
+                Box(holder, wood, new Vector3(x + 0.05f, 0.195f, z), new Vector3(0.11f, 0.01f, 0.01f));
+            }
             var pivot = new GameObject("Sign").transform;
             pivot.SetParent(holder, false);
             pivot.localPosition = new Vector3(x + 0.062f, 0.19f, z);
-            foreach (float cx in new[] { -0.035f, 0.035f })
-                Box(pivot, metal, new Vector3(cx, -0.012f, 0f), new Vector3(0.002f, 0.024f, 0.002f));
-            Box(pivot, white, new Vector3(0f, -0.06f, 0f), new Vector3(0.1f, 0.07f, 0.008f));
-            Box(pivot, beacon, new Vector3(0f, -0.05f, -0.0045f), new Vector3(0.088f, 0.022f, 0.002f));
-            Box(pivot, kit.Lit(new Color(0.15f, 0.15f, 0.18f)), new Vector3(0f, -0.078f, -0.0045f), new Vector3(0.06f, 0.008f, 0.002f));
+            if (library.Spawn(LotFx, "SignBoard", pivot) == null)
+            {
+                foreach (float cx in new[] { -0.035f, 0.035f })
+                    Box(pivot, metal, new Vector3(cx, -0.012f, 0f), new Vector3(0.002f, 0.024f, 0.002f));
+                Box(pivot, white, new Vector3(0f, -0.06f, 0f), new Vector3(0.1f, 0.07f, 0.008f));
+                Box(pivot, beacon, new Vector3(0f, -0.05f, -0.0045f), new Vector3(0.088f, 0.022f, 0.002f));
+                Box(pivot, kit.Lit(new Color(0.15f, 0.15f, 0.18f)), new Vector3(0f, -0.078f, -0.0045f), new Vector3(0.06f, 0.008f, 0.002f));
+            }
             dangling.Add((pivot, Vector3.right, 10f, 1.7f, Phase(holder.position)));
         }
 
@@ -149,22 +157,45 @@ namespace Monopoly.Game
             var pivot = new GameObject("Banner").transform;
             pivot.SetParent(holder, false);
             pivot.localPosition = new Vector3(0f, y, z);
-            Box(pivot, kit.Lit(new Color(0.35f, 0.08f, 0.06f), 0.3f, 0.4f), Vector3.zero, new Vector3(bw + 0.02f, 0.008f, 0.008f));
-            Box(pivot, kit.Lit(new Color(0.8f, 0.1f, 0.08f), 0f, 0.35f), new Vector3(0f, -0.045f, 0f), new Vector3(bw, 0.09f, 0.004f));
-            Box(pivot, white, new Vector3(0f, -0.045f, -0.003f), new Vector3(bw * 0.78f, 0.026f, 0.002f));
+            // The Blender banner is modeled 0.4 wide and stretched to fit; its rod knobs and chain links keep their size.
+            var cloth = library.Spawn(LotFx, "Banner", pivot);
+            if (cloth != null)
+            {
+                cloth.transform.localScale = new Vector3(bw / 0.4f, 1f, 1f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var knob = library.Spawn(LotFx, "RodKnob", pivot);
+                    if (knob != null) knob.transform.localPosition = new Vector3(sx * (bw / 2f + 0.014f), 0f, 0f);
+                }
+            }
+            else
+            {
+                Box(pivot, kit.Lit(new Color(0.35f, 0.08f, 0.06f), 0.3f, 0.4f), Vector3.zero, new Vector3(bw + 0.02f, 0.008f, 0.008f));
+                Box(pivot, kit.Lit(new Color(0.8f, 0.1f, 0.08f), 0f, 0.35f), new Vector3(0f, -0.045f, 0f), new Vector3(bw, 0.09f, 0.004f));
+                Box(pivot, white, new Vector3(0f, -0.045f, -0.003f), new Vector3(bw * 0.78f, 0.026f, 0.002f));
+            }
             var chain = kit.Lit(new Color(0.25f, 0.25f, 0.27f), 0.7f, 0.5f);
-            float angle = Mathf.Atan2(0.09f, bw) * Mathf.Rad2Deg;
+            float angle = Mathf.Atan2(0.09f, bw) * Mathf.Rad2Deg, length = Mathf.Sqrt(bw * bw + 0.0081f);
             foreach (float a in new[] { angle, -angle })
-                Box(pivot, chain, new Vector3(0f, -0.045f, -0.006f), new Vector3(Mathf.Sqrt(bw * bw + 0.0081f), 0.006f, 0.004f)).transform.localRotation = Quaternion.Euler(0f, 0f, a);
+            {
+                var links = library.Spawn(LotFx, "Chain", pivot);
+                var t = links != null ? links.transform : Box(pivot, chain, Vector3.zero, new Vector3(length, 0.006f, 0.004f)).transform;
+                t.localPosition = new Vector3(0f, -0.045f, links != null ? -0.0085f : -0.006f);
+                t.localRotation = Quaternion.Euler(0f, 0f, a);
+                if (links != null) t.localScale = new Vector3(length / 0.4f, 1f, 1f);
+            }
             var lockPivot = new GameObject("Padlock").transform;
             lockPivot.SetParent(pivot, false);
             lockPivot.localPosition = new Vector3(0f, -0.045f, -0.01f);
-            var gold = kit.Lit(new Color(0.95f, 0.76f, 0.28f), 0.8f, 0.6f);
-            Box(lockPivot, gold, new Vector3(0f, -0.034f, 0f), new Vector3(0.032f, 0.028f, 0.012f));
-            Box(lockPivot, chain, new Vector3(0f, -0.036f, -0.0065f), new Vector3(0.005f, 0.01f, 0.002f));
-            foreach (float sx in new[] { -0.011f, 0.011f })
-                Box(lockPivot, metal, new Vector3(sx, -0.012f, 0f), new Vector3(0.004f, 0.022f, 0.004f));
-            Box(lockPivot, metal, new Vector3(0f, -0.001f, 0f), new Vector3(0.026f, 0.004f, 0.004f));
+            if (library.Spawn(LotFx, "Padlock", lockPivot) == null)
+            {
+                var gold = kit.Lit(new Color(0.95f, 0.76f, 0.28f), 0.8f, 0.6f);
+                Box(lockPivot, gold, new Vector3(0f, -0.034f, 0f), new Vector3(0.032f, 0.028f, 0.012f));
+                Box(lockPivot, chain, new Vector3(0f, -0.036f, -0.0065f), new Vector3(0.005f, 0.01f, 0.002f));
+                foreach (float sx in new[] { -0.011f, 0.011f })
+                    Box(lockPivot, metal, new Vector3(sx, -0.012f, 0f), new Vector3(0.004f, 0.022f, 0.004f));
+                Box(lockPivot, metal, new Vector3(0f, -0.001f, 0f), new Vector3(0.026f, 0.004f, 0.004f));
+            }
             dangling.Add((lockPivot, Vector3.forward, 14f, 2.3f, Phase(holder.position)));
         }
 
@@ -212,23 +243,37 @@ namespace Monopoly.Game
             site.SetPositionAndRotation(building.position, building.rotation);
             float w = lot.Width;
             var scaffold = Scaffold(site, w * 0.98f, w * 0.82f, newTop + 0.04f);
-            Transform crane = null, jib = null;
+            Transform jib = null;
             var mastHolder = new GameObject("Crane").transform;
             mastHolder.SetParent(site, false);
             mastHolder.localPosition = new Vector3(w * 0.62f, 0f, w * 0.15f);
             float mastHeight = newTop + 0.3f;
-            if (library.Spawn("Vehicles", "CraneMast", mastHolder) != null)
+            // The LotFx mast is stacked from lattice sections (baked into one mesh); the older Vehicles mast is stretched.
+            bool sections = FxParts("CraneSection") != null;
+            if (sections)
             {
-                crane = mastHolder;
-                crane.localScale = new Vector3(1f, mastHeight, 1f);
+                var b = new Batcher();
+                int n = Mathf.Max(1, Mathf.RoundToInt(mastHeight / 0.05f));
+                for (int i = 0; i < n; i++)
+                    Fx(b, "CraneSection", Matrix4x4.TRS(Vector3.up * (i * mastHeight / n), Quaternion.identity, new Vector3(1f, mastHeight / n / 0.05f, 1f)));
+                Fx(b, "CraneBase", Matrix4x4.identity);
+                b.Bake(mastHolder, "Crane Mast", mastHolder.gameObject.AddComponent<OwnedMeshes>().Meshes);
+            }
+            if (sections || library.Spawn("Vehicles", "CraneMast", mastHolder) != null)
+            {
+                if (!sections) mastHolder.localScale = new Vector3(1f, mastHeight, 1f);
                 var topHolder = new GameObject("Crane Top").transform;
                 topHolder.SetParent(site, false);
                 topHolder.localPosition = mastHolder.localPosition + Vector3.up * mastHeight;
                 topHolder.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                library.Spawn("Vehicles", "CraneTop", topHolder);
                 jib = topHolder;
-                var cable = Box(topHolder, metal, new Vector3(0.3f, -0.15f, 0f), new Vector3(0.003f, 0.3f, 0.003f));
-                Box(cable.transform.parent, kit.Lit(new Color(0.85f, 0.55f, 0.15f)), new Vector3(0.3f, -0.31f, 0f), new Vector3(0.06f, 0.012f, 0.016f));
+                // The LotFx top carries its own trolley, hook and beam load at 0.3 along the jib.
+                if (library.Spawn(LotFx, "CraneTop", topHolder) == null)
+                {
+                    library.Spawn("Vehicles", "CraneTop", topHolder);
+                    Box(topHolder, metal, new Vector3(0.3f, -0.15f, 0f), new Vector3(0.003f, 0.3f, 0.003f));
+                    Box(topHolder, kit.Lit(new Color(0.85f, 0.55f, 0.15f)), new Vector3(0.3f, -0.31f, 0f), new Vector3(0.06f, 0.012f, 0.016f));
+                }
             }
 
             // Everything rises out of the lot together.
@@ -276,18 +321,71 @@ namespace Monopoly.Game
             var plank = kit.Lit(new Color(0.62f, 0.46f, 0.28f), 0f, 0.2f);
             var net = kit.Lit(new Color(0.15f, 0.45f, 0.75f), 0f, 0.2f);
             float hw = w / 2f + 0.025f, hd = d / 2f + 0.025f;
-            foreach (var (x, z) in new[] { (-hw, -hd), (0f, -hd), (hw, -hd), (-hw, hd), (hw, hd), (-hw, 0f), (hw, 0f) })
-                Box(g.transform, pole, new Vector3(x, height / 2f, z), new Vector3(0.006f, height, 0.006f));
-            for (float y = 0.11f; y < height; y += 0.11f)
+            if (!ScaffoldModules(g.transform, hw, hd, height))
             {
-                Box(g.transform, plank, new Vector3(0f, y, -hd), new Vector3(w + 0.05f, 0.004f, 0.03f));
-                Box(g.transform, plank, new Vector3(-hw, y, 0f), new Vector3(0.03f, 0.004f, d + 0.05f));
-                Box(g.transform, plank, new Vector3(hw, y, 0f), new Vector3(0.03f, 0.004f, d + 0.05f));
-                Box(g.transform, pole, new Vector3(0f, y + 0.04f, -hd - 0.012f), new Vector3(w + 0.05f, 0.003f, 0.003f));
+                foreach (var (x, z) in new[] { (-hw, -hd), (0f, -hd), (hw, -hd), (-hw, hd), (hw, hd), (-hw, 0f), (hw, 0f) })
+                    Box(g.transform, pole, new Vector3(x, height / 2f, z), new Vector3(0.006f, height, 0.006f));
+                for (float y = 0.11f; y < height; y += 0.11f)
+                {
+                    Box(g.transform, plank, new Vector3(0f, y, -hd), new Vector3(w + 0.05f, 0.004f, 0.03f));
+                    Box(g.transform, plank, new Vector3(-hw, y, 0f), new Vector3(0.03f, 0.004f, d + 0.05f));
+                    Box(g.transform, plank, new Vector3(hw, y, 0f), new Vector3(0.03f, 0.004f, d + 0.05f));
+                    Box(g.transform, pole, new Vector3(0f, y + 0.04f, -hd - 0.012f), new Vector3(w + 0.05f, 0.003f, 0.003f));
+                }
             }
             // A safety net over the back half of the front.
             Box(g.transform, net, new Vector3(hw * 0.5f, height * 0.6f, -hd - 0.004f), new Vector3(hw, height * 0.5f, 0.002f));
             return g;
+        }
+
+        /// <summary>
+        /// Tiles the LotFx scaffold modules (0.1 wide bays, 0.11 lifts, stretched a little to fit) up the front and both
+        /// sides, with base plates, a ladder per lift and guard rails on top, baked into one mesh per material.
+        /// False when the models are missing.
+        /// </summary>
+        bool ScaffoldModules(Transform g, float hw, float hd, float height)
+        {
+            if (FxParts("ScaffoldBay") == null) return false;
+            const float bay = 0.1f, lift = 0.11f;
+            int lifts = Mathf.Max(1, Mathf.RoundToInt(height / lift));
+            float sy = height / (lifts * lift);
+            var b = new Batcher();
+            // Each face: its start corner, its run, and the turn that puts the module's +X along it and -Z outward.
+            var faces = new[]
+            {
+                (new Vector3(-hw, 0f, -hd), new Vector3(2f * hw, 0f, 0f), 0f),
+                (new Vector3(-hw, 0f, hd), new Vector3(0f, 0f, -2f * hd), 90f),
+                (new Vector3(hw, 0f, -hd), new Vector3(0f, 0f, 2f * hd), -90f),
+            };
+            for (int f = 0; f < faces.Length; f++)
+            {
+                var (start, run, yaw) = faces[f];
+                int n = Mathf.Max(1, Mathf.RoundToInt(run.magnitude / bay));
+                var turn = Quaternion.Euler(0f, yaw, 0f);
+                var stretch = new Vector3(run.magnitude / n / bay, sy, 1f);
+                for (int i = 0; i <= n; i++)
+                {
+                    var at = start + run * ((float)i / n);
+                    Fx(b, "ScaffoldFoot", Matrix4x4.TRS(at, turn, Vector3.one));
+                    for (int k = 0; k < lifts; k++)
+                    {
+                        var p = at + Vector3.up * (k * lift * sy);
+                        if (i == n)
+                        {
+                            Fx(b, "ScaffoldEnd", Matrix4x4.TRS(p, turn, new Vector3(1f, sy, 1f)));
+                            continue;
+                        }
+                        Fx(b, (i + k) % 3 == 0 ? "ScaffoldBayBrace" : "ScaffoldBay", Matrix4x4.TRS(p, turn, stretch));
+                        // A ladder up each lift of the front, alternating ends.
+                        if (f == 0 && i == (k % 2 == 0 ? 0 : n - 1)) Fx(b, "ScaffoldLadder", Matrix4x4.TRS(p, turn, stretch));
+                    }
+                    var top = at + Vector3.up * height;
+                    if (i < n) Fx(b, "ScaffoldTop", Matrix4x4.TRS(top, turn, new Vector3(stretch.x, 1f, 1f)));
+                    else Fx(b, "ScaffoldEnd", Matrix4x4.TRS(top, turn, new Vector3(1f, 0.06f / lift, 1f)));
+                }
+            }
+            b.Bake(g, "Scaffold", g.gameObject.AddComponent<OwnedMeshes>().Meshes);
+            return true;
         }
 
         /// <summary>The building lowers from its old height to its new one in a cloud of dust, shaking a little.</summary>
