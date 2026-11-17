@@ -177,7 +177,7 @@ def statue(b, x, y, z, scale=1.0):
     b.cyl((x, y + 0.15 * s, z), 0.05 * s, 0.05 * s, STATUE, segs=8, dia_top=0.036 * s)
     b.ball((x, y + 0.22 * s, z), (0.04 * s, 0.045 * s, 0.04 * s), STATUE, segs=8, rings=6)
     b.box((x + 0.03 * s, y + 0.235 * s, z), (0.014 * s, 0.1 * s, 0.014 * s), STATUE, r=rot(0, 0, -25))
-    b.torus((x + 0.055 * s, y + 0.295 * s, z), 0.02 * s, 0.005 * s, STATUE, segs=10, tube_segs=4)
+    b.torus((x + 0.05 * s, y + 0.283 * s, z), 0.02 * s, 0.005 * s, STATUE, segs=10, tube_segs=4)  # held in the raised hand
     b.box((x - 0.024 * s, y + 0.16 * s, z), (0.012 * s, 0.07 * s, 0.012 * s), STATUE, r=rot(0, 0, 15))
 
 

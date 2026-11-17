@@ -1,6 +1,7 @@
 """
 The world around the board (CityView.World.cs): boats, the pier's Ferris wheel, rail buffer stops, palms and the
-rooftop dressing of the midtown blocks. Exported as World.fbx.
+rooftop dressing of the midtown blocks. Exported as World.fbx, together with the groups of city_world_rail.py
+(station square, train, waterfront, park, lamps, blimp, skyline roofs).
 
 - Sailboat, Tugboat, Yacht, Ferry: face +Z (the way they sail), waterline at y = 0, about 0.22-0.25 wide and
   0.7-0.9 long like the boxes they replace. "paint" is the hull color the caller passes.
@@ -363,10 +364,13 @@ def mid_gear(kind):
 
 
 def build():
-    return {
+    import city_world_rail
+    groups = {
         "Sailboat": sailboat(), "Tugboat": tugboat(), "Yacht": yacht(), "Ferry": ferry(),
         "FerrisBase": ferris_base(), "FerrisWheel": ferris_wheel(), "FerrisCabin": ferris_cabin(),
         "Buffers": buffers(), "Palm": palm(),
         "MidCap0": mid_cap(False), "MidCap1": mid_cap(True), "MidBase": mid_base(),
         "MidGear0": mid_gear(0), "MidGear1": mid_gear(1), "MidGear2": mid_gear(2),
     }
+    groups.update(city_world_rail.build())  # station square, waterfront, park, lamps, blimp, skyline roofs
+    return groups

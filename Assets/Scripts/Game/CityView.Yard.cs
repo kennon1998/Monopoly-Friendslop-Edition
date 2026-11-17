@@ -74,8 +74,10 @@ namespace Monopoly.Game
                     b.Ball(shrubMat, new Vector3(s * (hx - 0.035f), 0.028f, z0 + 0.035f), new Vector3(0.055f, 0.05f, 0.055f));
             if (room && !FxRun(b, Hash01(seed, 7) < 0.35f ? "PicketFence" : "Hedge", new Vector3(-hx + 0.01f, 0f, z1 - 0.02f), new Vector3(hx - 0.01f, 0f, z1 - 0.02f), 0.1f))
                 b.Box(hedgeMat, new Vector3(0f, 0.018f, z1 - 0.02f), new Vector3(hx * 2f - 0.02f, 0.036f, 0.03f));
-            if (garden && level < 5 && -bx - z0 > 0.04f)
-                FxRun(b, "PathStone", new Vector3(0f, 0f, z0 + 0.005f), new Vector3(0f, 0f, -bx), 0.06f, false);
+            // The path (or the hotel's carpet) runs up to the model's steps or door, stopping just short of them.
+            float door = (DoorFronts.TryGetValue(index, out float f) ? f : -bx) - 0.008f;
+            if (garden && level < 5 && door - z0 > 0.045f)
+                FxRun(b, "PathStone", new Vector3(0f, 0f, z0 + 0.005f), new Vector3(0f, 0f, door), 0.06f, false);
 
             if (level >= 1)
             {
@@ -155,7 +157,7 @@ namespace Monopoly.Game
             if (level == 5)
             {
                 // Hotel: a red carpet to the door and two flagpoles in the owner's color.
-                b.Box(kit.Lit(new Color(0.72f, 0.08f, 0.1f), 0f, 0.3f), new Vector3(0f, 0.002f, (z0 - 0.005f + -bx) / 2f), new Vector3(0.07f, 0.004f, Mathf.Max(0.02f, -bx - z0 + 0.005f)), castShadows: false);
+                b.Box(kit.Lit(new Color(0.72f, 0.08f, 0.1f), 0f, 0.3f), new Vector3(0f, 0.002f, (z0 - 0.005f + door) / 2f), new Vector3(0.07f, 0.004f, Mathf.Max(0.02f, door - z0 + 0.005f)), castShadows: false);
                 foreach (float s in new[] { -1f, 1f })
                 {
                     var foot = new Vector3(s * (hx - 0.02f), 0f, z0 + 0.02f);
@@ -272,6 +274,30 @@ namespace Monopoly.Game
             var stretch = new Vector3(len / n / module, 1f, 1f);
             for (int i = 0; i < n; i++) Fx(b, group, Matrix4x4.TRS(from + d * ((float)i / n), turn, stretch), null, castShadows);
             return true;
+        }
+
+        /// <summary>
+        /// Where each Property model's lowest front (steps, porch, forecourt) starts on the door axis (|x| &lt; 0.04,
+        /// below 0.1), in the building's frame; the same at every level. Measured from Tools~/Blender/city_properties.py.
+        /// shortcut: hand-copied numbers, re-measure (scratchpad agent_fx/measure.py) if a property model's front changes.
+        /// </summary>
+        static readonly Dictionary<int, float> DoorFronts = new Dictionary<int, float>
+        {
+            { 1, -0.177f }, { 3, -0.177f }, { 6, -0.277f }, { 8, -0.251f }, { 9, -0.206f }, { 11, -0.124f },
+            { 13, -0.328f }, { 14, -0.241f }, { 16, -0.300f }, { 18, -0.182f }, { 19, -0.138f }, { 21, -0.137f },
+            { 23, -0.212f }, { 24, -0.220f }, { 26, -0.202f }, { 27, -0.231f }, { 29, -0.151f }, { 31, -0.169f },
+            { 32, -0.137f }, { 34, -0.299f }, { 37, -0.240f }, { 39, -0.220f },
+        };
+
+        /// <summary>Models whose eaves or canopy reach in front of the mortgage banner's usual spot, at its height.</summary>
+        static readonly Dictionary<int, float> BannerFronts = new Dictionary<int, float> { { 6, -0.347f }, { 31, -0.201f } };
+
+        /// <summary>The deed whose lot <paramref name="holder"/> stands on, or -1.</summary>
+        int LotIndex(Transform holder)
+        {
+            foreach (var pair in deedLots)
+                if ((pair.Value.Center + Vector3.up * LotTop - holder.position).sqrMagnitude < 1e-4f) return pair.Key;
+            return -1;
         }
 
         static float Hash01(int seed, int n)

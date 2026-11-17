@@ -2,6 +2,24 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-16: Trees, parks, rail yard and a textured check of every model
+
+Every new model falls back to the old one if its file is missing.
+
+### Changed
+- **Trees** are Blender models: rounder broadleaves with branches and lumpy canopies, tiered firs and spruces, and a palm with a ringed trunk. Same sizes and colors as before.
+- **Parks and ground:** curbs along every sidewalk and park block, a stone plinth edge, a stone balustrade along the board edge, a domed gazebo, a playground with a slide and swings, a timber sand pit, an obelisk, faceted stepping stones, reeds, lily pads, fountain jet bases, a plaza planter and flower clumps.
+- **The world around the board:** a station hall and platform with a canopy, a locomotive and coaches, three kinds of goods wagon, girder bridge spans and piers, pier railings, kiosks and beach umbrellas, a lighthouse, a footbridge, a bandstand, the ring road lamps, the skyline rooftops and the blimp. A signal now stands beside the main line.
+- **The property purchase crate** is a planked crate with a strap in the owner's color and a gold $ badge, and it bursts into loose boards.
+- The downtown towers use about 18% fewer triangles.
+
+### Fixed
+- Every model was checked with the game's real textures for the first time. Flickering faces were fixed on the diner, capitol, gardens, glass tower, Chance and Community Chest buildings and on many fronts and shop doors. Floating parts were fixed on the music hall, art deco tower, racing garage, capitol, church, townhouse, White House, barn, Chance building, colosseum statues and more. Windows squeezed into slits on turrets, the landmark, the museum dome and an office crown are now plain stone or the right facade.
+- The Chance building's side windows faced into the building and its front bay buried the door.
+- The jail's razor wire was inside out and showed as a hollow ribbon.
+- Stepping-stone paths ran under the steps of Kentucky, Connecticut and Boardwalk and stopped short of most other buildings; they now end at each building's steps.
+- The FOR SALE sign cut into the Boardwalk casino's canopy, and the mortgage banner cut into the St. Charles pagoda and Pacific Avenue.
+
 ## 2026-11-16: The whole city remodeled
 
 The layout is unchanged: every building keeps its spot, footprint and roughly its height. Owned, for sale and mortgaged buildings still tint the same way. Every new model falls back to the old one if its file is missing.

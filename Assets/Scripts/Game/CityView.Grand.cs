@@ -39,6 +39,7 @@ namespace Monopoly.Game
             var center = new Vector3((x0 + x1) / 2f, 0f, zc);
             float hx = (x1 - x0) / 2f;
             ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, zc), new Vector3(hx * 2f, WalkTop - Base - 0.001f, hz * 2f), castShadows: false);
+            Curbs(x0, x1, zc - hz, zc + hz);
             paveTop.WorldQuad(x0, x1, zc - hz, zc + hz, WalkTop, PaveTile);
 
             // The lawn: a long stadium shape inside a paved border.
@@ -65,13 +66,16 @@ namespace Monopoly.Game
             // The canal: stone coping round a long water channel, fountain jets along it.
             float cx0 = center.x - hx * 0.62f, cx1 = center.x + hx * 0.62f;
             ground.Box(copingMat, new Vector3((cx0 + cx1) / 2f, WalkTop + 0.008f, zc), new Vector3(cx1 - cx0 + 0.03f, 0.016f, 0.15f));
+            // A Blender rim standing just proud of the water round the basin's edge.
+            EdgeStrips("Rim", cx0 - 0.015f, cx1 + 0.015f, zc - 0.075f, zc + 0.075f, WalkTop, 0.015f, 0f, castShadows: true);
             var canal = new MeshData();
             canal.WorldQuad(cx0, cx1, zc - 0.06f, zc + 0.06f, WalkTop + 0.0165f, 0.3f);
             Mesh(canal, "Canal", library.Water);
             for (float x = cx0 + 0.25f; x < cx1 - 0.2f; x += 0.42f)
             {
                 if (Mathf.Abs(x - center.x) < 0.5f) continue;
-                ground.Cylinder(copingMat, new Vector3(x, WalkTop + 0.016f, zc), 0.03f, 0.012f, false);
+                if (!Prop("JetBase", new Vector3(x, WalkTop + 0.016f, zc)))
+                    ground.Cylinder(copingMat, new Vector3(x, WalkTop + 0.016f, zc), 0.03f, 0.012f, false);
                 var jet = new GameObject("Jet").transform;
                 jet.SetParent(root, false);
                 jet.position = new Vector3(x, WalkTop + 0.03f, zc);
@@ -117,10 +121,13 @@ namespace Monopoly.Game
             for (int n = 0; n < 7; n++)
             {
                 float ang = n * 0.9f;
-                ground.Cylinder(shrub2Mat, pond + new Vector3(Mathf.Cos(ang) * 0.28f, 0f, Mathf.Sin(ang) * (hz - 0.2f)), 0.03f, 0.008f, false);
+                var lily = pond + new Vector3(Mathf.Cos(ang) * 0.28f, 0f, Mathf.Sin(ang) * (hz - 0.2f));
+                // Lily pads, every third one flowering.
+                if (!Prop(n % 3 == 0 ? "LilyPad1" : "LilyPad0", lily, n * 61f))
+                    ground.Cylinder(shrub2Mat, lily, 0.03f, 0.008f, false);
             }
             for (int n = 0; n < 6; n++)
-                ground.Ball(copingMat, pond + new Vector3(0.18f + n * 0.05f, 0.002f, 0.02f * (n % 2)), new Vector3(0.03f, 0.01f, 0.026f), false);
+                SteppingStone(pond + new Vector3(0.18f + n * 0.05f, 0.002f, 0.02f * (n % 2)), new Vector3(0.03f, 0.01f, 0.026f), n * 37f);
 
             // East end: flower parterres in rings round a bandstand.
             var east = new Vector3(x1 - lz - 0.2f, WalkTop, zc);
@@ -146,6 +153,7 @@ namespace Monopoly.Game
         /// <summary>A round gazebo: a stone floor, six slim columns and a green dome with a gold finial.</summary>
         void Gazebo(Vector3 g, float scale)
         {
+            if (Prop("Gazebo", g, 0f, scale, true)) return;
             float s = scale;
             ground.Cylinder(copingMat, g, 0.2f * s, 0.012f);
             for (int n = 0; n < 6; n++)
@@ -166,6 +174,7 @@ namespace Monopoly.Game
             float hx = pad / 2f, z0 = a.z - pad / 2f, z1 = b.z + pad / 2f;
             var center = new Vector3(a.x, 0f, (z0 + z1) / 2f);
             ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(hx * 2f, WalkTop - Base - 0.001f, z1 - z0), castShadows: false);
+            Curbs(center.x - hx, center.x + hx, z0, z1);
             paveTop.WorldQuad(center.x - hx, center.x + hx, z0, z1, WalkTop, PaveTile);
             // The forecourt on the west side: a cobbled terrace with lawns at either end.
             float fx0 = center.x - hx + 0.03f, fx1 = center.x - hx + 0.36f;

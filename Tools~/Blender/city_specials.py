@@ -213,7 +213,11 @@ def landmark():
                 b.box((x, y0 + h / 2, -tw / 2 - 0.004), (0.01, h, 0.008), pier)
             if i == 0:
                 cw = tw / 3
-                b.box((0, y0 + (h - 0.06) / 2, -tw / 2 - 0.006), (cw, h - 0.06, 0.012), lime, top=pier)
+                # The bay's narrow sides are plain stone (a full window squeezed onto them read as a dark stripe).
+                side = b.offset.to_3x3() @ Vector((1, 0, 0))
+                for f in b.box((0, y0 + (h - 0.06) / 2, -tw / 2 - 0.006), (cw, h - 0.06, 0.012), lime, top=pier):
+                    if abs(f.normal.dot(side)) > 0.9:
+                        f.material_index = b.current.slot(pier)
                 for sx in (-1, 0, 1):
                     b.box((sx * cw / 2, y0 + (h - 0.06) / 2, -tw / 2 - 0.014), (0.012, h - 0.06, 0.008), pier)
                 # Aluminium spandrel strips at every few floors, catching the light.

@@ -131,7 +131,7 @@ def museum():
     b.chunk("Dome")
     dy = top + 0.03
     b.cyl((0, dy - 0.03, 0.02), 0.44, 0.03, TRIM, segs=32)
-    b.cyl((0, dy, 0.02), 0.38, 0.12, LIMESTONE, segs=32)
+    b.cyl((0, dy, 0.02), 0.38, 0.12, P("stone", (0.93, 0.89, 0.8)), segs=32)  # plain: its windows are the glass panes
     for k in range(16):
         a = k * math.tau / 16
         b.box((math.cos(a) * 0.19, dy + 0.06, 0.02 + math.sin(a) * 0.19), (0.016, 0.12, 0.016), TRIM, r=rot(0, -math.degrees(a), 0))

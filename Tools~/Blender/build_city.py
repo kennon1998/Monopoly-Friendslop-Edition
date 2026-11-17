@@ -55,7 +55,8 @@ def export_all():
     export_colosseum()
     export_landmarks()
     for module, fbx in (("city_streetprops", "StreetProps"), ("city_jail", "Jail"), ("city_world", "World"),
-                        ("city_lotfx", "LotFx"), ("city_people", "People")):
+                        ("city_lotfx", "LotFx"), ("city_people", "People"), ("city_trees", "Trees"),
+                        ("city_parks", "Parks")):
         city_core.export(fbx, importlib.reload(importlib.import_module(module)).build())
     city_core.clear_scene()
 

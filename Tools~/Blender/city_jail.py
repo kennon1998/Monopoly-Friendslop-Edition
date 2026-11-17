@@ -277,7 +277,7 @@ def helix(b, z0, z1, y, radius, pitch, tube, mat, steps=8):
     for i in range(n):
         for j in range(3):
             k = (j + 1) % 3
-            faces.append(bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j])))
+            faces.append(bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k])))  # outward
     bm.normal_update()
     b._assign(set(faces), mat)
 

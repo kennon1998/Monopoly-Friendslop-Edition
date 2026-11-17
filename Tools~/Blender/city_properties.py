@@ -156,11 +156,14 @@ def diner(b, W, D, H):
         # The motel tower: cream stucco with teal speed stripes at every floor line.
         b.chunk("Tower")
         uw, ud, cz = w * 0.84, d * 0.8, 0.02
-        walls(b, 0, cz, uw, ud, h - low, WIN("stucco", cream), y=low)
+        # Under one window bay tall (the bare lot) the stub reads as a plain clerestory, not squashed windows.
+        stub = h - low < 0.09
+        walls(b, 0, cz, uw, ud, h - low, P("stucco", cream) if stub else WIN("stucco", cream), y=low)
         _p1_courses(b, 0, cz, uw, ud, h - low, low, teal, out=0.003, t=0.006)
         band(b, 0, cz, uw, ud, h - 0.045, teal, out=0.004, h=0.008)
-        band(b, 0, cz, uw, ud, h - 0.06, teal, out=0.004, h=0.008)
-        cornice(b, 0, cz, uw, ud, h, WHITE)
+        if not stub:  # on the stub it would sit flush on the diner's roof cap and z-fight
+            band(b, 0, cz, uw, ud, h - 0.06, teal, out=0.004, h=0.008)
+        cornice(b, 0, cz, uw, ud, h - 0.002, WHITE)  # just under the gravel: a flush top z-fights across the roof
         _p1_parapet(b, 0, cz, uw + 0.012, ud + 0.012, h)
         top = h
         if lvl >= 1:
@@ -186,7 +189,7 @@ def diner(b, W, D, H):
     b.chunk("Sign")
     sx0 = -w * 0.25
     for k in (-1, 1):
-        b.box((sx0 + k * 0.06, top + 0.075, 0.02), (0.008, 0.15, 0.008), METAL)
+        b.box((sx0 + k * 0.06, top + 0.08, 0.02), (0.008, 0.16, 0.008), METAL)  # up into the board
     b.box((sx0, top + 0.012, 0.02), (0.15, 0.008, 0.012), METAL)
     b.box((sx0, top + 0.2, 0.02), (0.2, 0.09, 0.022), RED, bevel=0.004)
     b.box((sx0, top + 0.212, 0.008), (0.16, 0.03, 0.004), LAMP)
@@ -343,66 +346,6 @@ def _p1_gambrel(b, x, z, y, length, span, rise, roof, fill, trim, overhang=0.022
     from mathutils import Vector
     hs = span / 2
     prof = [(hs, 0.0), (hs * 0.56, rise * 0.62), (0.0, rise)]
-    city_parts._extrude(b, [(-hs, 0), (hs, 0), prof[1], prof[2], (-prof[1][0], prof[1][1])], length, fill, x, z, along_z=True)
-    L = length / 2 + overhang
-    for side in (-1, 1):
-        for k in range(2):
-            a, c = Vector(prof[k]), Vector(prof[k + 1])
-            seg = (c - a).normalized()
-            n = Vector((seg.y, -seg.x))
-            if n.y < 0:
-                n = -n
-            if k == 0:
-                a = a - seg * overhang / max(0.4, abs(seg.y))
-            pa, pc = a + n * thick, c + n * thick
-            pts = [(x + side * pa.x, y + pa.y, z - L), (x + side * pc.x, y + pc.y, z - L),
-                   (x + side * pc.x, y + pc.y, z + L), (x + side * pa.x, y + pa.y, z + L)]
-            b.quad_solid(pts, thick, roof, outward=(0, 1, 0))
-            # Rake board along the front gable edge.
-            mid = (Vector(prof[k]) + Vector(prof[k + 1])) / 2
-            ang = math.degrees(math.atan2(seg.y, seg.x * side))
-            b.box((x + side * mid.x, y + mid.y, z - length / 2 - 0.004), ((Vector(prof[k + 1]) - Vector(prof[k])).length + 0.01, 0.012, 0.006),
-                  trim, r=rot(0, 0, ang))
-    b.box((x, y + rise + thick + 0.002, z), (0.024, 0.012, length + overhang * 2), roof)
-
-
-def _p1_gambrel(b, x, z, y, length, span, rise, roof, fill, trim, overhang=0.022, thick=0.012):
-    """A barn's gambrel roof with its ridge along Z: gable ends in the wall material, four roof slabs (steep below the
-    knee, shallow above) with eaves and rakes, a ridge cap and white rake boards on the front gable."""
-    import city_parts
-    from mathutils import Vector
-    hs = span / 2
-    prof = [(hs, 0.0), (hs * 0.56, rise * 0.62), (0.0, rise)]
-    city_parts._extrude(b, [(-hs, 0), (hs, 0), prof[1], prof[2], (-prof[1][0], prof[1][1])], length, fill, x, z, along_z=True)
-    L = length / 2 + overhang
-    for side in (-1, 1):
-        for k in range(2):
-            a, c = Vector(prof[k]), Vector(prof[k + 1])
-            seg = (c - a).normalized()
-            n = Vector((seg.y, -seg.x))
-            if n.y < 0:
-                n = -n
-            if k == 0:
-                a = a - seg * overhang / max(0.4, abs(seg.y))
-            pa, pc = a + n * thick, c + n * thick
-            pts = [(x + side * pa.x, y + pa.y, z - L), (x + side * pc.x, y + pc.y, z - L),
-                   (x + side * pc.x, y + pc.y, z + L), (x + side * pa.x, y + pa.y, z + L)]
-            b.quad_solid(pts, thick, roof, outward=(0, 1, 0))
-            # Rake board along the front gable edge.
-            mid = (Vector(prof[k]) + Vector(prof[k + 1])) / 2
-            ang = math.degrees(math.atan2(seg.y, seg.x * side))
-            b.box((x + side * mid.x, y + mid.y, z - length / 2 - 0.004), ((Vector(prof[k + 1]) - Vector(prof[k])).length + 0.01, 0.012, 0.006),
-                  trim, r=rot(0, 0, ang))
-    b.box((x, y + rise + thick + 0.002, z), (0.024, 0.012, length + overhang * 2), roof)
-
-
-def _p1_gambrel(b, x, z, y, length, span, rise, roof, fill, trim, overhang=0.022, thick=0.012):
-    """A barn's gambrel roof with its ridge along Z: gable ends in the wall material, four roof slabs (steep below the
-    knee, shallow above) with eaves and rakes, a ridge cap and white rake boards on the front gable."""
-    import city_parts
-    from mathutils import Vector
-    hs = span / 2
-    prof = [(hs, 0.0), (hs * 0.56, rise * 0.62), (0.0, rise)]
     prev = b.push((0, y, 0))  # _extrude's profile heights are absolute
     city_parts._extrude(b, [(-hs, 0), (hs, 0), prof[1], prof[2], (-prof[1][0], prof[1][1])], length, fill, x, z, along_z=True)
     b.pop(prev)
@@ -458,8 +401,8 @@ def barn(b, W, D, H):
         ang = math.degrees(math.atan2(dh, dw / 2))
         for a in (ang, -ang):
             b.box((cx, dh / 2, zf - 0.004), (math.hypot(dw / 2, dh) - 0.012, 0.008, 0.004), WHITE, r=rot(0, 0, a))
-    b.box((x, dh + 0.014, zf - 0.01), (0.012, 0.008, 0.02), BLACK)
-    b.box((x, dh + 0.018, zf - 0.006), (dw + 0.04, 0.006, 0.006), BLACK)
+    b.box((x, dh + 0.014, zf - 0.008), (0.012, 0.008, 0.024), BLACK)
+    b.box((x, dh + 0.018, zf - 0.0025), (dw + 0.04, 0.006, 0.013), BLACK)  # back on the wall
     # Hayloft door with a white frame and the hoist beam over it.
     ly = h + rise * 0.3
     b.box((x, ly, zf), (0.06, 0.07, 0.006), P("planks", (0.7, 0.18, 0.13)))
@@ -561,7 +504,7 @@ def colonial(b, W, D, H):
     b.cyl((0, 0.088, -d / 2 - 0.0065), 0.04, 0.003, GLASS_LIGHT, segs=12, r=rot(90, 0, 0), smooth=False)
     for sx in (-1, 1):
         b.box((sx * 0.03, 0.044, -d / 2 - 0.004), (0.012, 0.07, 0.003), GLASS_LIGHT)
-        b.box((sx * 0.045, 0.075, -d / 2 - 0.008), (0.01, 0.016, 0.01), LAMP)
+        b.box((sx * 0.045, 0.075, -d / 2 - 0.0065), (0.01, 0.016, 0.013), LAMP)
     b.chunk("Garden")
     for sx in (-1, 1):
         hedge(b, sx * w * 0.32, -d / 2 - 0.05, w * 0.26, 0.04)
@@ -582,7 +525,7 @@ def townhouse(b, W, D, H):
     pink = (0.96, 0.72, 0.76)
     zf = -d / 2
     walls(b, 0, 0, w, d, H, WIN("stucco", pink))
-    b.box((0, 0.015, 0), (w + 0.008, 0.03, d + 0.008), P("stone", (0.8, 0.78, 0.74)))
+    b.box((0, 0.015, 0), (w + 0.008, 0.03, d + 0.006), P("stone", (0.8, 0.78, 0.74)))  # front behind the shop glass
     for sx in (-1, 1):
         for sz in (-1, 1):
             b.box((sx * w / 2, H / 2, sz * d / 2), (0.012, H, 0.012), WHITE)
@@ -619,7 +562,7 @@ def townhouse(b, W, D, H):
         for k in range(3):
             b.ball((-w * 0.3 + k * w * 0.3, y + 0.045, zf - 0.05), (0.03, 0.022, 0.018), LEAF, segs=6, rings=4)
         for sx in (-1, 1):
-            b.ball((sx * w * 0.42, y - 0.022, zf - 0.04), (0.02, 0.02, 0.02), LEAF_DARK, segs=6, rings=4)
+            b.ball((sx * w * 0.42, y - 0.014, zf - 0.04), (0.02, 0.02, 0.02), LEAF_DARK, segs=6, rings=4)
     b.chunk("Roof")
     cornice(b, 0, 0, w, d, H + 0.02, WHITE)
     for k in range(5):
@@ -634,7 +577,7 @@ def townhouse(b, W, D, H):
         dx = k * w * 0.3
         b.box((dx, H + 0.022 + mh * 0.42, -d / 2 + 0.02), (0.04, mh * 0.72, 0.022), WHITE)
         b.box((dx, H + 0.022 + mh * 0.4, -d / 2 + 0.0085), (0.024, mh * 0.5, 0.003), GLASS)
-        b.cyl((dx, H + 0.022 + mh * 0.78, -d / 2 + 0.009), 0.04, 0.022, SLATE, segs=8, r=rot(90, 0, 0), smooth=False)
+        b.cyl((dx, H + 0.022 + mh * 0.78, -d / 2 + 0.008), 0.04, 0.022, SLATE, segs=8, r=rot(90, 0, 0), smooth=False)
     for sx in (-1, 1):
         chimney(b, sx * w * 0.3, H + 0.002 + mh, d * 0.18, 0.03, 0.04, P("stucco", pink))
     b.chunk("Front")
@@ -682,17 +625,17 @@ def capitol(b, W, D, H):
     _p1_courses(b, 0, 0, cw, d, hm, 0, WHITE, every=2 if hm < 0.9 else 3, out=0.003, t=0.007, skip=1)
     for k in (-1.5, -0.5, 0.5, 1.5):
         b.box((k * cw / 3, hm / 2, -d / 2 - 0.003), (0.012, hm, 0.006), P("stone", (0.95, 0.94, 0.9)))
-    cornice(b, 0, 0, cw, d, hm, WHITE)
+    cornice(b, 0, 0, cw, d, hm - 0.002, WHITE)  # just under the gravel: flush tops z-fight
     if lvl >= 2:
         aw, ad = cw * 0.78, d * 0.78
         walls(b, 0, 0, aw, ad, h - hm, stone, y=hm)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 b.box((sx * aw / 2, (hm + h) / 2, sz * ad / 2), (0.022, h - hm, 0.022), P("stone", (0.95, 0.94, 0.9)))
-        cornice(b, 0, 0, aw, ad, h, WHITE, out=0.01, h=0.02)
-        _p1_parapet(b, 0, 0, cw + 0.02, d + 0.02, hm, h=0.014, t=0.01)
+        cornice(b, 0, 0, aw, ad, h - 0.002, WHITE, out=0.01, h=0.02)
+        _p1_parapet(b, 0, 0, cw + 0.02, d + 0.02, hm - 0.002, h=0.014, t=0.01)
     else:
-        _p1_parapet(b, 0, 0, cw + 0.02, d + 0.02, h, h=0.012, t=0.01)
+        _p1_parapet(b, 0, 0, cw + 0.02, d + 0.02, h - 0.002, h=0.012, t=0.01)
     b.chunk("Wings")
     for sx in (-1, 1):
         x0, z0, ww, wd, wh = sx * w * 0.36, d * 0.05, w * 0.28, d * 0.85, h * 0.8
@@ -701,17 +644,21 @@ def capitol(b, W, D, H):
         _p1_courses(b, x0, z0, ww, wd, wh, 0, WHITE, every=2 if wh < 0.9 else 3, out=0.003, t=0.007, skip=1)
         for k in (-1, 0, 1):
             b.box((x0 + k * ww / 2, wh / 2, z0 - wd / 2 - 0.003), (0.012, wh, 0.006), P("stone", (0.95, 0.94, 0.9)))
-        cornice(b, x0, z0, ww, wd, wh, WHITE, out=0.01, h=0.02)
+        cornice(b, x0, z0, ww, wd, wh - 0.002, WHITE, out=0.01, h=0.02)
         # Balustrade: a rail on stubby posts.
         _p1_parapet(b, x0, z0, ww + 0.01, wd + 0.01, wh + 0.016, h=0.006, t=0.012)
         for k in range(6):
-            b.box((x0 - ww * 0.42 + k * ww * 0.168, wh + 0.008, z0 - wd / 2 - 0.0), (0.006, 0.016, 0.006), WHITE)
+            for sz in (-1, 1):
+                b.box((x0 - ww * 0.42 + k * ww * 0.168, wh + 0.008, z0 + sz * wd / 2), (0.006, 0.016, 0.006), WHITE)
+        for sx2 in (-1, 1):
+            for k in range(4):
+                b.box((x0 + sx2 * ww / 2, wh + 0.008, z0 - wd * 0.36 + k * wd * 0.24), (0.006, 0.016, 0.006), WHITE)
         b.box((x0, wh + 0.004, z0), (ww * 0.4, 0.03, wd * 0.4), C((0.6, 0.6, 0.62)))
     b.chunk("Portico")
     ph = min(h * 0.72, 0.3)
     span = w * 0.42
     portico(b, -d / 2, span, ph, 6, WHITE, depth=0.075)
-    rise = (span + 0.05) * 0.22
+    rise = span * 0.22  # portico()'s own pediment rise
     zc = -d / 2 - 0.075 / 2
     b.cyl((0, ph + 0.024 + rise * 0.38, zc - 0.038), 0.03, 0.004, GOLD, segs=12, r=rot(90, 0, 0), smooth=False)
     for k in (-1, 0, 1):
@@ -757,8 +704,8 @@ def capitol(b, W, D, H):
     b.ball((0, yl + 0.04, 0), (0.05, 0.04, 0.05), COPPER, segs=12, rings=6, half=True)
     b.cyl((0, yl + 0.056, 0), 0.008, 0.05, GOLD, segs=6)
     b.ball((0, yl + 0.108, 0), (0.012, 0.012, 0.012), GOLD, segs=6, rings=4)
-    flagpole(b, w * 0.36, h * 0.8 + 0.006, d * 0.25, 0.12, RED, C((0.15, 0.25, 0.6)))
-    flagpole(b, -w * 0.36, h * 0.8 + 0.006, d * 0.25, 0.12, C((0.15, 0.25, 0.6)), WHITE)
+    flagpole(b, w * 0.36, h * 0.8, d * 0.25, 0.12, RED, C((0.15, 0.25, 0.6)))
+    flagpole(b, -w * 0.36, h * 0.8, d * 0.25, 0.12, C((0.15, 0.25, 0.6)), WHITE)
 
 
 def manor(b, W, D, H):
@@ -786,7 +733,7 @@ def manor(b, W, D, H):
     cornice(b, 0, 0, w, d, H + 0.01, WHITE, out=0.01, h=0.022)
     b.box((0, H - 0.001, zf - 0.009), (pw + 0.02, 0.022, 0.018), WHITE)
     pediment(b, 0, zf - 0.006, H + 0.01, pw + 0.02, 0.05, depth=0.03, mat=WHITE)
-    b.cyl((0, H + 0.028, zf - 0.021), 0.022, 0.003, GLASS, segs=10, r=rot(90, 0, 0), smooth=False)
+    b.cyl((0, H + 0.028, zf - 0.022), 0.022, 0.003, GLASS, segs=10, r=rot(90, 0, 0), smooth=False)
     rise = d * 0.36
     hip(b, 0, 0, H + 0.01, w + 0.01, d + 0.01, rise, SLATE, overhang=0.018)
     # Dormers standing out of the front slope.
@@ -862,6 +809,8 @@ def church(b, W, D, H):
         band(b, 0, z, tw, tw, yy, STONE_TRIM, out=0.008, h=0.01)
         yy += step
     for k in range(int((tower - 0.34) / 0.12)):
+        if abs(0.3 + k * 0.12 - (tower - 0.14)) < tw * 0.28 + 0.023:
+            continue  # behind the clock face
         b.box((0, 0.3 + k * 0.12, zt - 0.002), (0.02, 0.045, 0.004), GLASS)
     # Belfry with louvered openings, a clock below it, then the spire.
     by = tower - 0.07
@@ -889,8 +838,8 @@ def church(b, W, D, H):
         _p1_gable(b, 0, -tw * 0.4, tower + 0.031, 0.03, 0.026, 0.02, SLATE, plain, along_z=True, overhang=0.004, thick=0.005, ridge_cap=False)
         b.box((0, tower + 0.02, -tw * 0.4 - 0.0155), (0.012, 0.016, 0.002), DARK)
         b.pop(prev)
-    b.box((0, tower + tw * 2.0 + 0.04, z), (0.008, 0.06, 0.008), GOLD)
-    b.box((0, tower + tw * 2.0 + 0.05, z), (0.035, 0.008, 0.008), GOLD)
+    b.box((0, tower + tw * 2.0 + 0.027, z), (0.008, 0.06, 0.008), GOLD)  # foot below the spire tip
+    b.box((0, tower + tw * 2.0 + 0.037, z), (0.035, 0.008, 0.008), GOLD)
     b.chunk("Front")
     # Rose window over the door, on the tower front.
     ry = min(0.2, tower * 0.3)
@@ -917,7 +866,7 @@ def music_hall(b, W, D, H):
     w, d = W * 0.9, D * 0.72
     brick = (0.80, 0.62, 0.62)
     walls(b, 0, 0, w, d, H, WIN("brick", brick))
-    b.box((0, 0.018, 0), (w + 0.008, 0.036, d + 0.008), P("stone", (0.8, 0.78, 0.74)), top=STONE_TRIM)
+    b.box((0, 0.018, 0), (w + 0.008, 0.036, d + 0.006), P("stone", (0.8, 0.78, 0.74)), top=STONE_TRIM)  # front behind the lobby glass
     _p1_courses(b, 0, 0, w, d, H, 0, STONE_TRIM, every=2 if H < 1.0 else 3, out=0.003, t=0.008, skip=1)
     for k in (-1, -0.34, 0.34, 1):
         b.box((k * w / 2, H / 2, -d / 2 - 0.003), (0.016, H, 0.008), STONE_TRIM)
@@ -950,6 +899,8 @@ def music_hall(b, W, D, H):
     b.box((bx, by0 + bh / 2, bz - 0.031), (0.008, bh, 0.003), LAMP)
     b.box((bx, by0 + bh + 0.006, bz), (0.02, 0.012, 0.066), GOLD)
     b.box((bx, by0 - 0.006, bz), (0.02, 0.012, 0.066), GOLD)
+    for yb in (by0 + 0.03, by0 + bh - 0.03):
+        b.box((bx, yb, front - 0.006), (0.006, 0.006, 0.012), STEEL)  # brackets to the wall
     # The name board on the parapet.
     b.box((0, H + 0.05, front + 0.012), (w * 0.5, 0.05, 0.01), C((0.12, 0.12, 0.14)))
     b.box((0, H + 0.05, front + 0.006), (w * 0.42, 0.022, 0.003), LAMP)
@@ -958,7 +909,7 @@ def music_hall(b, W, D, H):
         b.box((sx * w * 0.18, H + 0.03, front + 0.03), (0.006, 0.04, 0.04), STEEL)
     b.chunk("Guitar")
     guitar = C((0.85, 0.45, 0.15), 0.1, 0.6)
-    gy = H + 0.04
+    gy = H + 0.03  # body on the stand
     gz = d * 0.1
     prev = b.push((0, gy, gz), 0)
     b.ball((0, 0.1, 0), (0.17, 0.19, 0.035), guitar, segs=16, rings=8)
@@ -975,7 +926,7 @@ def music_hall(b, W, D, H):
     b.pop(prev)
     b.box((0, H + 0.02, gz), (0.1, 0.03, 0.04), STEEL)
     for sx in (-1, 1):
-        b.box((sx * 0.04, H + 0.1, gz + 0.04), (0.006, 0.16, 0.006), STEEL, r=rot(-15, 0, 0))
+        b.box((sx * 0.04, H + 0.1, gz + 0.04), (0.006, 0.19, 0.006), STEEL, r=rot(-15, 0, 0))
     if lvl >= 2:
         _p1_tank(b, -w * 0.32, H + 0.012, d * 0.28, 0.08, 0.08)
         ac_unit(b, w * 0.3, H + 0.012, -d * 0.1, 0.05)
@@ -1012,7 +963,8 @@ def art_deco(b, W, D, H):
             prev = b.push((0, 0, 0), side * 90)
             for k in range(n):
                 px = -span / 2 + span * (k + 0.5) / n if n > 1 else 0
-                b.box((px, y + h / 2 + 0.01, -depth / 2 - 0.004), (0.014, h + 0.02, 0.008), pier)
+                lo = 0.18 if i == 0 and side == 0 and abs(px) < 0.07 else y  # not down through the portal
+                b.box((px, (lo + y + h + 0.02) / 2, -depth / 2 - 0.004), (0.014, y + h + 0.02 - lo, 0.008), pier)
             b.pop(prev)
         y += h
         b.box((0, y + 0.006, 0), (w + 0.012, 0.012, d + 0.012), GOLD)
@@ -1034,7 +986,7 @@ def art_deco(b, W, D, H):
                 b.cyl((0, y + 0.0375 + k * 0.035, -s / 2), s * 0.7, 0.003, steel, segs=6, r=rot(-90, 0, 0), smooth=False)
                 b.cyl((0, y + 0.0375 + k * 0.035, -s / 2 - 0.002), s * 0.45, 0.003, LAMP, segs=6, r=rot(-90, 0, 0), smooth=False)
                 b.pop(prev)
-    b.cyl((0, y + 0.12, 0), 0.03, 0.06, steel, segs=8)
+    b.cyl((0, y + 0.1075, 0), 0.03, 0.0725, steel, segs=8)  # from the crown's top step
     spire(b, 0, y + 0.18, 0, 0.026, 0.25, C((0.85, 0.87, 0.9), 0.8, 0.7), segs=8)
     b.ball((0, y + 0.43, 0), (0.008, 0.008, 0.008), BEACON, segs=6, rings=4)
     b.chunk("Entrance")
@@ -1093,11 +1045,11 @@ def _p2_horse(b, x, z, coat, face=1):
     b.box((x + s * 0.05, 0.1, z), (0.02, 0.05, 0.022), coat, r=rot(0, 0, -30 * s))
     b.ball((x + s * 0.07, 0.125, z), (0.045, 0.022, 0.02), coat, segs=6, rings=4)
     b.box((x + s * 0.046, 0.115, z), (0.03, 0.012, 0.008), mane, r=rot(0, 0, -50 * s))
-    b.box((x + s * 0.058, 0.142, z), (0.004, 0.012, 0.012), coat)
+    b.box((x + s * 0.058, 0.139, z), (0.004, 0.012, 0.012), coat)
     for lx in (-0.035, 0.035):
         for lz in (-0.01, 0.01):
             b.box((x + lx, 0.03, z + lz), (0.008, 0.06, 0.008), coat)
-    b.box((x - s * 0.055, 0.07, z), (0.008, 0.04, 0.006), mane, r=rot(0, 0, 20 * s))
+    b.box((x - s * 0.049, 0.07, z), (0.008, 0.04, 0.006), mane, r=rot(0, 0, 20 * s))
 
 
 def stable(b, W, D, H):
@@ -1111,7 +1063,7 @@ def stable(b, W, D, H):
     trim = WHITE
     walls(b, 0, z, w, d, h, WIN("planks", planks))
     # A stone footing, white corner boards and a white board between the floors.
-    b.box((0, 0.012, z), (w + 0.01, 0.024, d + 0.01), STONE_TRIM)
+    b.box((0, 0.012, z), (w + 0.01, 0.024, d + 0.006), STONE_TRIM)  # front behind the stall doors
     _p2_corners(b, 0, z, w, d, 0, h, trim, s=0.012)
     _p2_bands(b, 0, z, w, d, 0, h, trim, out=0.003, t=0.007)
     # The center bay stands forward under its own gable: the hayloft door and hay hood at the top.
@@ -1221,11 +1173,11 @@ def racing_garage(b, W, D, H):
     fx, fz = x0 + w * 0.4, z0 - d * 0.2
     b.cyl((fx, H, fz), 0.008, 0.18, METAL, segs=8)
     b.ball((fx, H + 0.182, fz), (0.012, 0.012, 0.012), GOLD, segs=6, rings=4)
-    b.box((fx + 0.044, H + 0.154, fz), (0.064, 0.048, 0.002), WHITE)
+    b.box((fx + 0.036, H + 0.154, fz), (0.064, 0.048, 0.002), WHITE)  # hoisted on the pole
     for a in range(4):
         for c2 in range(3):
             if (a + c2) % 2 == 0:
-                b.box((fx + 0.02 + a * 0.016, H + 0.17 - c2 * 0.016, fz), (0.016, 0.016, 0.004), BLACK)
+                b.box((fx + 0.012 + a * 0.016, H + 0.17 - c2 * 0.016, fz), (0.016, 0.016, 0.004), BLACK)
     # Track floodlights on the back corners of the roof and an air handler.
     for sx in (-1, 1):
         lx, lz = x0 + sx * (w / 2 - 0.03), z0 + d / 2 - 0.03
@@ -1265,6 +1217,7 @@ def _race_car(b, x, z, s, red=None):
     b.box((x, 0.034 * s, z + 0.01 * s), (0.026 * s, 0.014 * s, 0.03 * s), BLACK)
     b.box((x, 0.022 * s, z - 0.08 * s), (0.07 * s, 0.006 * s, 0.018 * s), red)
     b.box((x, 0.045 * s, z + 0.07 * s), (0.06 * s, 0.006 * s, 0.018 * s), red)
+    b.box((x, 0.036 * s, z + 0.07 * s), (0.006 * s, 0.02 * s, 0.006 * s), red)  # wing strut
     for wx in (-1, 1):
         for wz in (-0.05, 0.05):
             b.cyl((x + wx * 0.03 * s - 0.006 * wx, 0.016 * s, z + wz * s), 0.03 * s, 0.014 * s, BLACK, segs=10, r=rot(0, 0, 90))
@@ -1304,7 +1257,7 @@ def chicago_towers(b, W, D, H):
     # A granite plinth round the base and a glazed lobby with a black canopy on the front.
     front = -1.5 * cz_
     b.box((0, 0.015, 0), (3 * cell + 0.006, 0.03, 3 * cz_ + 0.006), C((0.3, 0.29, 0.28), 0.1, 0.5))
-    b.box((0, 0.06, front - 0.002), (W * 0.46, 0.06, 0.004), GLASS_LIGHT)
+    b.box((0, 0.06, front - 0.0025), (W * 0.46, 0.06, 0.005), GLASS_LIGHT)  # proud of the corner columns
     for k in range(5):
         b.box((-W * 0.23 + k * W * 0.46 / 4, 0.06, front - 0.004), (0.004, 0.06, 0.003), frame)
     b.box((0, 0.094, front - 0.006), (W * 0.54, 0.008, 0.012), frame)
@@ -1394,7 +1347,7 @@ def lighthouse(b, W, D, H):
         # A little red rowboat pulled up on the shore, upside down beside the oars.
         bx, bz = W * 0.36, -D * 0.33
         b.ball((bx, 0.004, bz), (0.11, 0.05, 0.045), C((0.85, 0.2, 0.15)), segs=8, rings=4, half=True)
-        b.box((bx, 0.012, bz - 0.032), (0.08, 0.004, 0.006), WOOD, r=rot(0, 8, 0))
+        b.box((bx, 0.002, bz - 0.032), (0.08, 0.004, 0.006), WOOD, r=rot(0, 8, 0))
     if lvl >= 2:
         flagpole(b, cx - cw * 0.35, 0, cf - 0.05, 0.16, C((0.15, 0.25, 0.6)))
     if lvl >= 3:
@@ -1408,7 +1361,7 @@ def cottage(b, W, D, H):
     w, d = W * 0.7, D * 0.5
     blue = (0.66, 0.84, 0.94)
     shakes = R("shakes", (0.82, 0.62, 0.44))
-    b.box((0, 0.006, -D * 0.2), (W * 0.95, 0.012, D * 0.5), C((0.93, 0.85, 0.62)))
+    b.box((0, 0.005, -D * 0.2), (W * 0.95, 0.01, D * 0.5), C((0.93, 0.85, 0.62)))  # under the first step's tread
     walls(b, 0, z, w, d, h, WIN("clapboard", blue))
     # White corner boards, a white board at every floor and a white frieze under the eaves.
     _p2_corners(b, 0, z, w, d, 0, h, WHITE, s=0.012)
@@ -1483,9 +1436,9 @@ def gardens(b, W, D, H):
             for zz in (z - td / 2 - 0.002, z + td / 2 + 0.002):
                 b.box((x, y + th / 2, zz), (0.005, th, 0.004), frame)
         for sx in (-1, 1):
-            b.box((sx * tw / 2, y + th / 2, z), (0.006, th, td + 0.006), frame)
+            b.box((sx * tw / 2, y + th / 2 - 0.001, z), (0.006, th - 0.002, td + 0.006), frame)  # top under the roof, not flush
         _p2_bands(b, 0, z, tw, td, y, th, frame, out=0.003, t=0.005)
-        b.box((0, y + th - 0.004, z), (tw + 0.012, 0.008, td + 0.012), frame)
+        b.box((0, y + th - 0.006, z), (tw + 0.012, 0.008, td + 0.012), frame)  # under the roof, not flush
         y += th
         if n + 1 < len(tiers):
             nw, nd = w * tiers[n + 1][0], d * tiers[n + 1][1]
@@ -1494,9 +1447,6 @@ def gardens(b, W, D, H):
     b.chunk("Roof")
     rise = td * 0.42
     gable(b, 0, z, y, tw, td, rise, glass, glass, overhang=0.008, thick=0.006)
-    for k in range(cols + 1):
-        x = -tw / 2 + k * tw / cols
-        b.box((x, y + rise * 0.5 + 0.004, z), (0.005, 0.006, td * 0.02 + 0.004), frame)
     b.box((0, y + rise + 0.01, z), (tw + 0.02, 0.012, 0.012), frame)
     # Cresting finials on the ridge ends and a tall one in the middle.
     for sx in (-1, 1):
@@ -1589,8 +1539,8 @@ def surf_motel(b, W, D, H):
     for lz in (-0.008, 0.008):
         b.box((px_ + pw / 2 - 0.012, 0.022, pz_ + lz), (0.003, 0.024, 0.003), METAL)
     for k, lx in enumerate((-W * 0.12, W * 0.0)):
-        b.box((px_ + lx, 0.01, pz_ - pd / 2 - 0.022), (0.03, 0.006, 0.014), WHITE)
-        b.box((px_ + lx - 0.018, 0.016, pz_ - pd / 2 - 0.022), (0.012, 0.004, 0.014), C((0.98, 0.55, 0.15)) if k else C((0.25, 0.6, 0.85)), r=rot(0, 0, -40))
+        b.box((px_ + lx, 0.004, pz_ - pd / 2 - 0.022), (0.03, 0.006, 0.014), WHITE)
+        b.box((px_ + lx - 0.018, 0.01, pz_ - pd / 2 - 0.022), (0.012, 0.004, 0.014), C((0.98, 0.55, 0.15)) if k else C((0.25, 0.6, 0.85)), r=rot(0, 0, -40))
     if lvl >= 2:
         ux, uz = px_ + pw * 0.28, pz_ - pd / 2 - 0.02
         b.cyl((ux, 0, uz), 0.004, 0.08, WHITE, segs=4)
@@ -1753,6 +1703,7 @@ def white_house(b, W, D, H):
     b.box((0, ph + 0.04 + rise * 0.35, zc - pdp / 2 - 0.001), (0.03, 0.02, 0.002), C((0.85, 0.82, 0.7)))
     door(b, 0, pz, 0.035, 0.075, frame=WHITE, leaf=DOOR, y=0.016)
     b.box((0, ph * 0.55, zc), (0.012, 0.02, 0.012), LAMP)
+    b.box((0, (ph * 1.55 + 0.026) / 2, zc), (0.002, ph * 0.45 + 0.006, 0.002), BLACK)  # chain to the entablature
     b.chunk("Flag")
     flagpole(b, 0, h + 0.01, d * 0.1, 0.2, RED, C((0.15, 0.25, 0.6)))
     b.chunk("Lawn")
@@ -1807,7 +1758,7 @@ def luxury_tower(b, W, D, H):
     b.box((w * 0.15, t + 0.018, -d * 0.1), (w * 0.44, 0.008, d * 0.39), WHITE)
     b.box((w * 0.15, t + 0.0205, -d * 0.1), (w * 0.4, 0.006, d * 0.35), WATER)
     for k in range(3):
-        b.box((w * 0.15 - w * 0.12 + k * w * 0.12, t + 0.022, -d * 0.1 - d * 0.28), (0.022, 0.006, 0.045), WHITE)
+        b.box((w * 0.15 - w * 0.12 + k * w * 0.12, t + 0.020, -d * 0.1 - d * 0.28), (0.022, 0.006, 0.045), WHITE)
     for x, z in ((-w * 0.3, d * 0.3), (-w * 0.3, -d * 0.2), (w * 0.3, d * 0.3)):
         tree(b, x, z, 0.08, kind=0, y=t + 0.016)
     b.box((-w * 0.1, t + 0.05, d * 0.2), (w * 0.4, 0.07, d * 0.3), glass)
@@ -1852,7 +1803,7 @@ def casino(b, W, D, H):
     # A two-floor podium with a gold cornice; the hotel tower rises from it, set back from the front.
     pod = min(h * 0.55, 0.24)
     walls(b, 0, 0, w, d, pod, stucco)
-    b.box((0, 0.012, 0), (w + 0.008, 0.024, d + 0.008), C((0.75, 0.2, 0.18)))
+    b.box((0, 0.012, 0), (w + 0.008, 0.024, d + 0.006), C((0.75, 0.2, 0.18)))  # front behind the shop glass
     cornice(b, 0, 0, w, d, pod + 0.012, GOLD, out=0.01, h=0.024)
     flat_roof(b, 0, 0, w, d, pod + 0.012, parapet=0.012, wall=P("stucco", cream), hatch=False)
     tw, td, tz = w * 0.84, d * 0.72, d * 0.12
@@ -1904,7 +1855,7 @@ def casino(b, W, D, H):
     for sx in (-1, 1):
         flagpole(b, sx * w * 0.42, pod + 0.012, -d * 0.4, 0.12, RED if sx < 0 else C((0.15, 0.25, 0.6)))
     b.chunk("Boardwalk")
-    b.box((0, 0.006, -D * 0.47), (W, 0.012, 0.1), P("planks", (0.55, 0.40, 0.26)))
+    b.box((0, 0.0055, -D * 0.47), (W, 0.011, 0.1), P("planks", (0.55, 0.40, 0.26)))  # just under the shop sill
     for k in range(5):
         lamp_post(b, -W * 0.45 + k * W * 0.225, -D * 0.53, 0.1)
     if lvl >= 2:

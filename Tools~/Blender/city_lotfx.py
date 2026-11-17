@@ -15,6 +15,10 @@ Every origin is the point the C# places, scales or swings the piece about; sizes
   HedgeTall (0.1 module), PicketFence (0.1 module), BedEdge (0.05 module), Flower ("paint" = the lot's flower color),
   Lamp ("paint" = post color), Topiary, PathStone (0.06 module), Flagpole.
 - PlaqueFrame: brass frame with the panel in "paint" (the owner's color); the token disc and icon stay in C#.
+- Crate (the delivery crate dropped on a lot that's just been bought; 0.5 cube, origin at the bottom center, front -Z,
+  scaled by the C# to 0.85 of the lot): planked sides and lid in a batten frame with Z braces, a strap in "paint" (the
+  owner's color) round the middle and a gold $ badge on the front. CratePlank: one board (0.4 x 0.05 x 0.02, centered)
+  that the burst throws off.
 """
 import math
 from mathutils import Vector
@@ -463,6 +467,82 @@ def plaque_frame():
     return b
 
 
+# ---- delivery crate ----
+
+CRATE_S = 0.5
+CRATE_WOOD = C((0.66, 0.47, 0.28), 0.0, 0.2)
+CRATE_WOOD2 = C((0.60, 0.42, 0.24), 0.0, 0.2)
+CRATE_FRAME = C((0.45, 0.30, 0.17), 0.0, 0.2)
+CRATE_CORE = C((0.22, 0.15, 0.09))
+CRATE_GOLD = C((1.0, 0.82, 0.25), 0.7, 0.7)
+STRAP = mat_name("C", "paint", (1, 1, 1), 0.1, 0.5)
+
+
+def crate():
+    """A 0.5 shipping crate standing on its origin: boards on four sides and the lid, a batten frame, Z braces on the
+    sides and back, a strap in the owner's color and a gold $ badge on the front."""
+    b = Builder()
+    S, h = CRATE_S, CRATE_S / 2
+    bt = 0.026  # batten width
+    b.box((0, h, 0), (S - 0.016, S - 0.016, S - 0.016), CRATE_CORE)
+    # Boards: five per side with dark gaps between them, in two tones; the lid's run front to back.
+    n, gap = 5, 0.005
+    for side in range(4):
+        prev = b.push((0, 0, 0), side * 90)
+        for k in range(n):
+            y = 0.008 + (k + 0.5) * (S - 0.016) / n
+            b.box((0, y, -h + 0.004), (S - 0.016, (S - 0.016) / n - gap, 0.008), CRATE_WOOD if k % 2 else CRATE_WOOD2)
+        b.pop(prev)
+    for k in range(n):
+        x = -h + 0.008 + (k + 0.5) * (S - 0.016) / n
+        b.box((x, S - 0.004, 0), ((S - 0.016) / n - gap, 0.008, S - 0.016), CRATE_WOOD if k % 2 else CRATE_WOOD2)
+    # Frame: posts up the four corners, rails round the top and bottom of each face, two cleats across the lid.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.box((sx * (h - bt / 2 + 0.004), h, sz * (h - bt / 2 + 0.004)), (bt, S, bt), CRATE_FRAME, bevel=0.002)
+    for side in range(4):
+        prev = b.push((0, 0, 0), side * 90)
+        for y in (bt / 2, S - bt / 2):
+            b.box((0, y, -h - 0.002), (S - 2 * bt, bt, 0.012), CRATE_FRAME, bevel=0.0015)
+        if side != 0:
+            # A Z brace from bottom left to top right between the rails.
+            strut(b, (-h + bt, bt, -h - 0.003), (h - bt, S - bt, -h - 0.003), bt * 0.8, CRATE_FRAME, 0.01)
+        # Nail heads at the rail ends.
+        for x in (-h + bt * 1.4, h - bt * 1.4):
+            for y in (bt / 2, S - bt / 2):
+                b.box((x, y, -h - 0.0085), (0.005, 0.005, 0.002), METAL)
+        b.pop(prev)
+    for z in (-h * 0.92, h * 0.92):
+        b.box((0, S + 0.002, z), (S, 0.012, bt), CRATE_FRAME, bevel=0.0015)
+    # The strap in the owner's color, with a steel buckle on each side but the front.
+    sh = S * 0.16
+    b.box((0, h, 0), (S + 0.034, sh, S + 0.034), STRAP)
+    for side in (1, 2, 3):
+        prev = b.push((0, 0, 0), side * 90)
+        b.box((0, h, -h - 0.019), (0.05, sh + 0.012, 0.004), METAL, bevel=0.001)
+        b.pop(prev)
+    # The badge: a gold-rimmed cream disc across the strap with a gold $.
+    fz = -h - 0.017
+    b.cyl((0, h, fz), S * 0.36, 0.006, SIGN_WHITE, segs=24, r=rot(-90, 0, 0))
+    b.torus((0, h, fz - 0.006), S * 0.18, 0.006, CRATE_GOLD, segs=24, tube_segs=4, r=rot(90, 0, 0))
+    r, sw, dz = S * 0.042, S * 0.022, fz - 0.009
+    arc(b, (0, h + r, dz), r, 30, 270, 10, sw, CRATE_GOLD)
+    arc(b, (0, h - r, dz), r, 90, -150, 10, sw, CRATE_GOLD)
+    b.box((0, h, dz), (sw * 0.7, r * 5.6, sw * 0.7), CRATE_GOLD)
+    return b
+
+
+def crate_plank():
+    """A loose board from a burst crate, 0.4 x 0.05 x 0.02 and centered, with batten ends and nails."""
+    b = Builder()
+    b.box((0, 0, 0), (0.4, 0.05, 0.016), CRATE_WOOD, bevel=0.002)
+    for x in (-0.18, 0.18):
+        b.box((x, 0, -0.011), (0.03, 0.054, 0.006), CRATE_FRAME, bevel=0.0015)
+        for y in (-0.014, 0.014):
+            b.box((x, y, -0.0148), (0.005, 0.005, 0.002), METAL)
+    return b
+
+
 def build():
     return {
         "SignPost": sign_post(), "SignBoard": sign_board(),
@@ -473,5 +553,5 @@ def build():
         "GrassTuft": grass_tuft(), "Bush": bush(), "Shrub": shrub(), "Hedge": _hedge(0.036, 0.03),
         "HedgeTall": _hedge(0.06, 0.022), "PicketFence": picket_fence(), "BedEdge": bed_edge(), "Flower": flower(),
         "Lamp": lamp(), "Topiary": topiary(), "PathStone": path_stone(), "Flagpole": flagpole(),
-        "PlaqueFrame": plaque_frame(),
+        "PlaqueFrame": plaque_frame(), "Crate": crate(), "CratePlank": crate_plank(),
     }

@@ -272,9 +272,12 @@ namespace Monopoly.Game
             const float deckTo = 10.3f, x = 32f;
             worldDeck.WorldQuad(-x, x, -deckTo, -OuterWalkTo, PromenadeY + 0.004f, 0.4f);
             // The boardwalk's railing on the beach side, with a lamp every few posts.
-            for (float t = -x; t < x; t += 0.25f)
-                world.Box(woodMat, new Vector3(t, PromenadeY + 0.03f, -deckTo + 0.02f), new Vector3(0.014f, 0.06f, 0.014f), castShadows: false);
-            world.Box(copingMat, new Vector3(0f, PromenadeY + 0.06f, -deckTo + 0.02f), new Vector3(2f * x, 0.01f, 0.02f), castShadows: false);
+            if (!RailingModel(new Vector3(-x, PromenadeY, -deckTo + 0.02f), new Vector3(x, PromenadeY, -deckTo + 0.02f), 64))
+            {
+                for (float t = -x; t < x; t += 0.25f)
+                    world.Box(woodMat, new Vector3(t, PromenadeY + 0.03f, -deckTo + 0.02f), new Vector3(0.014f, 0.06f, 0.014f), castShadows: false);
+                world.Box(copingMat, new Vector3(0f, PromenadeY + 0.06f, -deckTo + 0.02f), new Vector3(2f * x, 0.01f, 0.02f), castShadows: false);
+            }
             for (float t = -x + 0.6f; t < x; t += 1.5f)
             {
                 if (Mathf.Abs(t - 3.3f) < 0.6f) continue;
@@ -285,6 +288,8 @@ namespace Monopoly.Game
             for (float t = -9f; t <= 9f; t += 4.5f)
             {
                 var p = new Vector3(t + 1.2f, PromenadeY, -9.75f);
+                // World.fbx's kiosks carry the same five awning colors, in this order.
+                if (WorldModel("Kiosk" + Mathf.RoundToInt((t + 9f) / 4.5f), Matrix4x4.Translate(p))) continue;
                 world.Box(white, p + Vector3.up * 0.06f, new Vector3(0.3f, 0.12f, 0.22f));
                 world.Box(shirtMats[(int)(t + 9f) % shirtMats.Length], p + new Vector3(0f, 0.13f, -0.04f), new Vector3(0.34f, 0.02f, 0.3f), Quaternion.Euler(-12f, 0f, 0f));
             }
@@ -351,9 +356,12 @@ namespace Monopoly.Game
                 float room = -deckTo - 0.5f - (ShoreZ(px) + 0.5f);
                 var p = new Vector3(px, LandY - 0.012f, -deckTo - 0.5f - (float)scenery.NextDouble() * Mathf.Max(0f, room));
                 if (Mathf.Abs(p.x - 3.3f) < 0.6f || room < 0.1f) continue;
-                var umbrella = shirtMats[scenery.Next(shirtMats.Length)];
-                world.Cylinder(white, p, 0.008f, 0.12f, false);
-                world.Add(ConeMesh, umbrella, Matrix4x4.TRS(p + Vector3.up * 0.12f, Quaternion.identity, new Vector3(0.16f, 0.035f, 0.16f)));
+                int shade = scenery.Next(shirtMats.Length);
+                if (!WorldModel("Umbrella" + shade % 4, Matrix4x4.Translate(p)))
+                {
+                    world.Cylinder(white, p, 0.008f, 0.12f, false);
+                    world.Add(ConeMesh, shirtMats[shade], Matrix4x4.TRS(p + Vector3.up * 0.12f, Quaternion.identity, new Vector3(0.16f, 0.035f, 0.16f)));
+                }
                 float towelYaw = (float)scenery.NextDouble() * 60f - 30f;
                 world.Box(shirtMats[scenery.Next(shirtMats.Length)], p + new Vector3(0.08f, 0.002f, 0.02f), new Vector3(0.05f, 0.003f, 0.11f), towelYaw, false);
                 towels.Add((p + new Vector3(0.08f, 0.0035f, 0.02f), towelYaw));
@@ -365,21 +373,26 @@ namespace Monopoly.Game
             const float pierX = 3.3f, pierTo = 19f;
             worldDeck.WorldQuad(pierX - 0.45f, pierX + 0.45f, -pierTo, -deckTo, PromenadeY + 0.006f, 0.4f);
             for (float z = -deckTo - 0.5f; z > -pierTo; z -= 0.8f)
-                foreach (float s in new[] { -0.4f, 0.4f })
-                    world.Cylinder(woodMat, new Vector3(pierX + s, SeaY - 0.2f, z), 0.06f, PromenadeY - SeaY + 0.2f);
-            for (float z = -deckTo; z > -pierTo; z -= 0.25f)
-                foreach (float s in new[] { -0.44f, 0.44f })
-                    world.Box(copingMat, new Vector3(pierX + s, PromenadeY + 0.035f, z), new Vector3(0.014f, 0.06f, 0.014f), castShadows: false);
+                if (!WorldModel("PierBent", Matrix4x4.Translate(new Vector3(pierX, PromenadeY, z))))
+                    foreach (float s in new[] { -0.4f, 0.4f })
+                        world.Cylinder(woodMat, new Vector3(pierX + s, SeaY - 0.2f, z), 0.06f, PromenadeY - SeaY + 0.2f);
+            foreach (float s in new[] { -0.44f, 0.44f })
+                if (!RailingModel(new Vector3(pierX + s, PromenadeY + 0.005f, -deckTo), new Vector3(pierX + s, PromenadeY + 0.005f, -pierTo), 9))
+                    for (float z = -deckTo; z > -pierTo; z -= 0.25f)
+                        world.Box(copingMat, new Vector3(pierX + s, PromenadeY + 0.035f, z), new Vector3(0.014f, 0.06f, 0.014f), castShadows: false);
             FerrisWheel(new Vector3(pierX, PromenadeY, -17.2f), 1.5f);
             // A lighthouse at the end of a breakwater to the east.
             worldPave.WorldQuad(16f, 16.6f, -22f, -Shore, LandY - 0.01f, PaveTile);
             var lh = new Vector3(16.3f, LandY, -21.6f);
-            world.Cylinder(white, lh, 0.5f, 1.6f);
-            world.Cylinder(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), lh + Vector3.up * 0.5f, 0.505f, 0.3f);
-            world.Cylinder(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), lh + Vector3.up * 1.1f, 0.505f, 0.3f);
-            world.Cylinder(darkGreenMat, lh + Vector3.up * 1.6f, 0.62f, 0.05f);
-            world.Cylinder(lampGlobeMat, lh + Vector3.up * 1.65f, 0.32f, 0.22f);
-            world.Add(ConeMesh, kit.Lit(new Color(0.85f, 0.15f, 0.12f)), Matrix4x4.TRS(lh + Vector3.up * 1.87f, Quaternion.identity, new Vector3(0.42f, 0.2f, 0.42f)));
+            if (!WorldModel("Lighthouse", Matrix4x4.Translate(lh)))
+            {
+                world.Cylinder(white, lh, 0.5f, 1.6f);
+                world.Cylinder(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), lh + Vector3.up * 0.5f, 0.505f, 0.3f);
+                world.Cylinder(kit.Lit(new Color(0.85f, 0.15f, 0.12f)), lh + Vector3.up * 1.1f, 0.505f, 0.3f);
+                world.Cylinder(darkGreenMat, lh + Vector3.up * 1.6f, 0.62f, 0.05f);
+                world.Cylinder(lampGlobeMat, lh + Vector3.up * 1.65f, 0.32f, 0.22f);
+                world.Add(ConeMesh, kit.Lit(new Color(0.85f, 0.15f, 0.12f)), Matrix4x4.TRS(lh + Vector3.up * 1.87f, Quaternion.identity, new Vector3(0.42f, 0.2f, 0.42f)));
+            }
 
             // Boats crossing the bay.
             for (int n = 0; n < 6; n++)
@@ -541,45 +554,54 @@ namespace Monopoly.Game
             for (int n = 0; n < 3; n++)
             {
                 var p = new Vector3(sidingX, LandY + 0.1f, -RailHalf + 0.5f + n * 0.5f);
+                if (WorldModel("Wagon" + n, Matrix4x4.Translate(new Vector3(sidingX, LandY, p.z)))) continue;
                 world.Box(wagonMats[n % wagonMats.Length], p, new Vector3(0.18f, 0.15f, 0.46f));
                 world.Box(roofDarkMat, p + Vector3.up * 0.085f, new Vector3(0.19f, 0.02f, 0.47f));
             }
 
             // The platform and its canopy along the west side of the main line.
             float px0 = mainX - 0.17f, px1 = mainX - 0.62f;
-            world.Box(copingMat, new Vector3((px0 + px1) / 2f, LandY + 0.03f, 0f), new Vector3(px0 - px1, 0.06f, 3.6f));
-            world.Box(kit.Lit(new Color(0.95f, 0.8f, 0.2f)), new Vector3(px0 - 0.02f, LandY + 0.061f, 0f), new Vector3(0.015f, 0.002f, 3.6f), castShadows: false);
-            var canopy = kit.Lit(new Color(0.2f, 0.42f, 0.32f), 0.3f, 0.4f);
-            for (float z = -1.5f; z <= 1.51f; z += 0.5f)
-                world.Cylinder(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.06f, z), 0.025f, 0.24f);
-            world.Box(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.31f, 0f), new Vector3(0.62f, 0.02f, 3.4f), Quaternion.Euler(0f, 0f, 6f));
+            if (!WorldModel("Platform", Matrix4x4.Translate(new Vector3((px0 + px1) / 2f, LandY, 0f))))
+            {
+                world.Box(copingMat, new Vector3((px0 + px1) / 2f, LandY + 0.03f, 0f), new Vector3(px0 - px1, 0.06f, 3.6f));
+                world.Box(kit.Lit(new Color(0.95f, 0.8f, 0.2f)), new Vector3(px0 - 0.02f, LandY + 0.061f, 0f), new Vector3(0.015f, 0.002f, 3.6f), castShadows: false);
+                var canopy = kit.Lit(new Color(0.2f, 0.42f, 0.32f), 0.3f, 0.4f);
+                for (float z = -1.5f; z <= 1.51f; z += 0.5f)
+                    world.Cylinder(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.06f, z), 0.025f, 0.24f);
+                world.Box(canopy, new Vector3((px0 + px1) / 2f, LandY + 0.31f, 0f), new Vector3(0.62f, 0.02f, 3.4f), Quaternion.Euler(0f, 0f, 6f));
+            }
+            // A signal beside the main line where it leaves the square (model only).
+            WorldModel("Signal", Matrix4x4.Translate(new Vector3(mainX - 0.2f, LandY, 2f)));
             for (int n = 0; n < 5; n++) Bench(new Vector3((px0 + px1) / 2f - 0.05f, LandY + 0.06f, -1.2f + n * 0.6f), Vector3.forward);
 
             // The station hall: brick with arched windows, a slate roof and a clock gable facing the line.
             float hx = mainX - 1.35f;
             var hall = new Vector3(hx, LandY, 0f);
-            world.Box(brickWorldMat, hall + Vector3.up * 0.2f, new Vector3(0.9f, 0.4f, 2.6f));
-            world.Box(copingMat, hall + Vector3.up * 0.41f, new Vector3(0.96f, 0.025f, 2.66f));
-            var slate = kit.Lit(new Color(0.36f, 0.4f, 0.47f), 0f, 0.3f);
-            foreach (float s in new[] { -1f, 1f })
-                world.Box(slate, hall + new Vector3(s * 0.24f, 0.52f, 0f), new Vector3(0.56f, 0.025f, 2.7f), Quaternion.Euler(0f, 0f, -s * 25f));
-            world.Box(slate, hall + Vector3.up * 0.635f, new Vector3(0.04f, 0.03f, 2.7f));
-            var glass = kit.Lit(new Color(0.22f, 0.3f, 0.4f), 0.4f, 0.8f);
-            foreach (float s in new[] { -1f, 1f })
-                for (float z = -1.05f; z <= 1.06f; z += 0.35f)
-                {
-                    world.Box(glass, hall + new Vector3(s * 0.452f, 0.19f, z), new Vector3(0.006f, 0.17f, 0.14f), castShadows: false);
-                    world.Ball(glass, hall + new Vector3(s * 0.452f, 0.275f, z), new Vector3(0.006f, 0.14f, 0.14f), false);
-                    world.Box(copingMat, hall + new Vector3(s * 0.455f, 0.1f, z), new Vector3(0.01f, 0.012f, 0.17f), castShadows: false);
-                }
-            // The clock gable over the middle of the platform side.
-            var gable = hall + new Vector3(0.42f, 0f, 0f);
-            world.Box(brickWorldMat, gable + Vector3.up * 0.55f, new Vector3(0.12f, 0.3f, 0.5f));
-            world.Box(slate, gable + new Vector3(0f, 0.74f, -0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(30f, 0f, 0f));
-            world.Box(slate, gable + new Vector3(0f, 0.74f, 0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(-30f, 0f, 0f));
-            world.Add(BoxMesh, white, Matrix4x4.TRS(gable + new Vector3(0.065f, 0.56f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.22f, 0.006f, 0.22f)));
-            world.Box(BlackMat, gable + new Vector3(0.07f, 0.6f, 0f), new Vector3(0.004f, 0.08f, 0.012f), castShadows: false);
-            world.Box(BlackMat, gable + new Vector3(0.07f, 0.56f, 0.03f), new Vector3(0.004f, 0.012f, 0.06f), castShadows: false);
+            if (!WorldModel("StationHall", Matrix4x4.Translate(hall)))
+            {
+                world.Box(brickWorldMat, hall + Vector3.up * 0.2f, new Vector3(0.9f, 0.4f, 2.6f));
+                world.Box(copingMat, hall + Vector3.up * 0.41f, new Vector3(0.96f, 0.025f, 2.66f));
+                var slate = kit.Lit(new Color(0.36f, 0.4f, 0.47f), 0f, 0.3f);
+                foreach (float s in new[] { -1f, 1f })
+                    world.Box(slate, hall + new Vector3(s * 0.24f, 0.52f, 0f), new Vector3(0.56f, 0.025f, 2.7f), Quaternion.Euler(0f, 0f, -s * 25f));
+                world.Box(slate, hall + Vector3.up * 0.635f, new Vector3(0.04f, 0.03f, 2.7f));
+                var glass = kit.Lit(new Color(0.22f, 0.3f, 0.4f), 0.4f, 0.8f);
+                foreach (float s in new[] { -1f, 1f })
+                    for (float z = -1.05f; z <= 1.06f; z += 0.35f)
+                    {
+                        world.Box(glass, hall + new Vector3(s * 0.452f, 0.19f, z), new Vector3(0.006f, 0.17f, 0.14f), castShadows: false);
+                        world.Ball(glass, hall + new Vector3(s * 0.452f, 0.275f, z), new Vector3(0.006f, 0.14f, 0.14f), false);
+                        world.Box(copingMat, hall + new Vector3(s * 0.455f, 0.1f, z), new Vector3(0.01f, 0.012f, 0.17f), castShadows: false);
+                    }
+                // The clock gable over the middle of the platform side.
+                var gable = hall + new Vector3(0.42f, 0f, 0f);
+                world.Box(brickWorldMat, gable + Vector3.up * 0.55f, new Vector3(0.12f, 0.3f, 0.5f));
+                world.Box(slate, gable + new Vector3(0f, 0.74f, -0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(30f, 0f, 0f));
+                world.Box(slate, gable + new Vector3(0f, 0.74f, 0.13f), new Vector3(0.14f, 0.02f, 0.3f), Quaternion.Euler(-30f, 0f, 0f));
+                world.Add(BoxMesh, white, Matrix4x4.TRS(gable + new Vector3(0.065f, 0.56f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.22f, 0.006f, 0.22f)));
+                world.Box(BlackMat, gable + new Vector3(0.07f, 0.6f, 0f), new Vector3(0.004f, 0.08f, 0.012f), castShadows: false);
+                world.Box(BlackMat, gable + new Vector3(0.07f, 0.56f, 0.03f), new Vector3(0.004f, 0.012f, 0.06f), castShadows: false);
+            }
 
             // The girder bridge where the line crosses the river.
             for (int k = 1; k < railLine.Count; k++)
@@ -592,6 +614,12 @@ namespace Monopoly.Game
                 float yaw = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
                 var rot = Quaternion.Euler(0f, yaw, 0f);
                 float len = Vector3.Distance(a, b) + 0.02f;
+                // World.fbx's span is 0.4 long, stretched to each segment.
+                if (WorldModel("GirderSpan", Matrix4x4.TRS(mid + Vector3.up * LandY, rot, new Vector3(1f, 1f, len / 0.4f))))
+                {
+                    if (k % 2 == 0) WorldModel("BridgePier", Matrix4x4.TRS(mid + Vector3.up * LandY, rot, Vector3.one));
+                    continue;
+                }
                 world.Box(SteelMat, mid + Vector3.up * (LandY + 0.03f), new Vector3(0.36f, 0.04f, len), rot);
                 foreach (float s in new[] { -1f, 1f })
                 {
@@ -604,14 +632,27 @@ namespace Monopoly.Game
             // The train: a locomotive and four coaches, out along the line to the haze and back into the square.
             var train = new GameObject("Train").transform;
             train.SetParent(root, false);
+            bool modeled = library.Spawn("World", "Loco", train) != null;
             var coach = kit.Lit(new Color(0.85f, 0.85f, 0.88f), 0.3f, 0.5f);
             var stripe = kit.Lit(new Color(0.85f, 0.2f, 0.15f), 0.2f, 0.5f);
-            kit.Box(train, stripe, new Vector3(0f, 0.11f, -0.25f), new Vector3(0.19f, 0.17f, 0.5f));
-            kit.Box(train, coach, new Vector3(0f, 0.13f, 0.02f), new Vector3(0.18f, 0.13f, 0.06f)).transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
-            kit.Box(train, windowMat, new Vector3(0f, 0.16f, -0.02f), new Vector3(0.17f, 0.05f, 0.03f));
+            if (!modeled)
+            {
+                kit.Box(train, stripe, new Vector3(0f, 0.11f, -0.25f), new Vector3(0.19f, 0.17f, 0.5f));
+                kit.Box(train, coach, new Vector3(0f, 0.13f, 0.02f), new Vector3(0.18f, 0.13f, 0.06f)).transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                kit.Box(train, windowMat, new Vector3(0f, 0.16f, -0.02f), new Vector3(0.17f, 0.05f, 0.03f));
+            }
             for (int n = 0; n < 4; n++)
             {
                 float z = -0.8f - n * 0.56f;
+                if (modeled)
+                {
+                    // Each coach is its own child of the train, which the mover drives as one.
+                    var car = new GameObject("Coach").transform;
+                    car.SetParent(train, false);
+                    car.localPosition = new Vector3(0f, 0f, z);
+                    library.Spawn("World", "Coach", car);
+                    continue;
+                }
                 kit.Box(train, coach, new Vector3(0f, 0.11f, z), new Vector3(0.18f, 0.16f, 0.52f));
                 kit.Box(train, stripe, new Vector3(0f, 0.09f, z), new Vector3(0.185f, 0.025f, 0.52f));
                 kit.Box(train, windowMat, new Vector3(0f, 0.14f, z), new Vector3(0.185f, 0.04f, 0.46f));
@@ -688,6 +729,7 @@ namespace Monopoly.Game
             foreach (float bx in new[] { -4f, 5.5f })
             {
                 float bz = 13.5f + Mathf.Sin(bx * 0.35f) * 1.2f + Mathf.Sin(bx * 0.11f) * 0.8f;
+                if (WorldModel("Footbridge", Matrix4x4.Translate(new Vector3(bx, LandY, bz)))) continue;
                 for (int n = 0; n < 8; n++)
                 {
                     float t = (n + 0.5f) / 8f, y = Mathf.Sin(t * Mathf.PI) * 0.18f;
@@ -699,13 +741,16 @@ namespace Monopoly.Game
             for (float t = -x; t <= x; t += 0.5f) path.Add(new Vector3(t, LandY + 0.001f, 10.6f + Mathf.Sin(t * 0.5f) * 0.3f));
             pathTop.Strip(path, 0.3f);
             var stand = new Vector3(-8f, LandY, 11.3f);
-            world.Cylinder(copingMat, stand, 1.1f, 0.08f);
-            for (int n = 0; n < 8; n++)
+            if (!WorldModel("Bandstand", Matrix4x4.Translate(stand)))
             {
-                float a = n * Mathf.PI / 4f;
-                world.Cylinder(white, stand + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.48f + Vector3.up * 0.08f, 0.03f, 0.35f);
+                world.Cylinder(copingMat, stand, 1.1f, 0.08f);
+                for (int n = 0; n < 8; n++)
+                {
+                    float a = n * Mathf.PI / 4f;
+                    world.Cylinder(white, stand + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.48f + Vector3.up * 0.08f, 0.03f, 0.35f);
+                }
+                world.Add(ConeMesh, kit.Lit(new Color(0.2f, 0.55f, 0.45f), 0.3f, 0.4f), Matrix4x4.TRS(stand + Vector3.up * 0.43f, Quaternion.identity, new Vector3(1.25f, 0.35f, 1.25f)));
             }
-            world.Add(ConeMesh, kit.Lit(new Color(0.2f, 0.55f, 0.45f), 0.3f, 0.4f), Matrix4x4.TRS(stand + Vector3.up * 0.43f, Quaternion.identity, new Vector3(1.25f, 0.35f, 1.25f)));
             worldWater.Disc(new Vector3(9f, LandY + 0.004f, 11.4f), 1.1f, 0.6f, 24, 15f);
             for (int n = 0; n < 14; n++) Bench(new Vector3(-14f + n * 2.1f, LandY, 10.25f), Vector3.right);
             // Trees: real ones near the board, simple lollipops further back.
@@ -798,6 +843,8 @@ namespace Monopoly.Game
                 if (h > 0.9f) WorldModel("MidGear" + pick % 3, Matrix4x4.TRS(foot + Vector3.up * h, Quaternion.Euler(0f, pick % 4 * 90f, 0f), Vector3.one), shadows);
                 return;
             }
+            // The skyline's roofs: World.fbx's parapet roof (with rooftop plant on the taller ones), stretched to the block.
+            if (WorldModel(h > 1f ? "FarRoof1" : "FarRoof0", Matrix4x4.TRS(foot + Vector3.up * h, Quaternion.identity, stretch), false)) return;
             world.Box(roofDarkMat, foot + Vector3.up * (h + 0.01f), new Vector3(w * 1.02f, 0.02f, d * 1.02f), castShadows: false);
             if (h > 1f) world.Box(roofDarkMat, foot + new Vector3(w * 0.15f, h + 0.06f, 0f), new Vector3(w * 0.3f, 0.1f, d * 0.3f), castShadows: false);
         }
@@ -890,6 +937,16 @@ namespace Monopoly.Game
             return true;
         }
 
+        /// <summary>World.fbx's 1 unit Railing laid in <paramref name="sections"/> equal sections from a to b; false when the model is missing.</summary>
+        bool RailingModel(Vector3 a, Vector3 b, int sections)
+        {
+            var step = (b - a) / sections;
+            var turn = Matrix4x4.TRS(Vector3.zero, Quaternion.FromToRotation(Vector3.right, step), new Vector3(step.magnitude, 1f, 1f));
+            for (int i = 0; i < sections; i++)
+                if (!WorldModel("Railing", Matrix4x4.Translate(a + step * i) * turn, false)) return false;
+            return true;
+        }
+
         /// <summary>The palms' bark and frond materials, shared by every palm (made with the first one).</summary>
         Material[] palmMats;
 
@@ -919,6 +976,7 @@ namespace Monopoly.Game
 
         void WorldLamp(Vector3 p)
         {
+            if (WorldModel("WorldLamp", Matrix4x4.Translate(p), false)) return;
             world.Cylinder(darkGreenMat, p, 0.025f, 0.32f, false);
             world.Box(darkGreenMat, p + new Vector3(0f, 0.32f, 0f), new Vector3(0.12f, 0.012f, 0.02f), castShadows: false);
             foreach (float s in new[] { -0.055f, 0.055f })
@@ -930,6 +988,7 @@ namespace Monopoly.Game
         {
             blimp = new GameObject("Blimp").transform;
             blimp.SetParent(root, false);
+            if (library.Spawn("World", "Blimp", blimp) != null) return;
             var body = kit.Lit(new Color(0.95f, 0.82f, 0.25f), 0.2f, 0.6f);
             var red = kit.Lit(new Color(0.85f, 0.15f, 0.12f), 0.1f, 0.5f);
             kit.Ball(blimp, body, Vector3.zero, new Vector3(0.7f, 0.7f, 2.2f));

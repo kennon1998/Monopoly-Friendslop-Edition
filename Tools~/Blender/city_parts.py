@@ -223,7 +223,7 @@ def shopfront(b, x, z, w, h, frame=DARK, glass=GLASS_LIGHT, door_x=None):
     for k in range(int(w / 0.08) + 1):
         b.box((x - w / 2 + k * w / max(1, int(w / 0.08)), h / 2, z - 0.004), (0.005, h, 0.006), frame)
     if door_x is not None:
-        b.box((door_x, h * 0.42, z - 0.005), (0.035, h * 0.84, 0.004), DOOR)
+        b.box((door_x, h * 0.42, z - 0.0055), (0.035, h * 0.84, 0.004), DOOR)  # just proud of the mullions: no z-fight
 
 
 # ---- rooftop and details ----

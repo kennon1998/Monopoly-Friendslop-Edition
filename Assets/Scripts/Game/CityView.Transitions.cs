@@ -125,7 +125,8 @@ namespace Monopoly.Game
         /// <summary>A FOR SALE board hanging from the arm of a post at the front left of the lot, clear of porches.</summary>
         void Sign(Transform holder, float w)
         {
-            float x = -w * 0.4f, z = -w * 0.52f;
+            // At least 0.235 out so the arm clears the casino's canopy on the small corner lots.
+            float x = -w * 0.4f, z = -Mathf.Max(w * 0.52f, 0.235f);
             var post = library.Spawn(LotFx, "SignPost", holder);
             if (post != null) post.transform.localPosition = new Vector3(x, 0f, z);
             else
@@ -154,6 +155,8 @@ namespace Monopoly.Game
         void MortgageBanner(Transform holder, float w, float top)
         {
             float y = Mathf.Clamp(top * 0.55f, 0.13f, 0.32f) + 0.05f, z = -w * 0.47f, bw = w * 0.85f;
+            // Pushed out in front of the few models whose eaves or canopies reach past it at banner height.
+            if (BannerFronts.TryGetValue(LotIndex(holder), out float front)) z = Mathf.Min(z, front - 0.02f);
             var pivot = new GameObject("Banner").transform;
             pivot.SetParent(holder, false);
             pivot.localPosition = new Vector3(0f, y, z);
@@ -441,26 +444,10 @@ namespace Monopoly.Game
             crate.rotation = Quaternion.LookRotation(lot.Inward, Vector3.up);
             var plank = kit.Lit(new Color(0.66f, 0.47f, 0.28f), 0f, 0.2f);
             var frame = kit.Lit(new Color(0.45f, 0.30f, 0.17f), 0f, 0.2f);
-            var band = kit.Lit(owner, 0.1f, 0.5f);
-            var gold = kit.Lit(new Color(1f, 0.82f, 0.25f), 0.7f, 0.7f);
-            kit.Box(crate, plank, new Vector3(0f, size / 2f, 0f), Vector3.one * size);
-            // Frame battens on every edge, a band in the owner's color round the middle, and a $ on the front.
-            for (int e = 0; e < 4; e++)
-            {
-                float x = (e % 2 == 0 ? -0.5f : 0.5f) * size, z = (e / 2 == 0 ? -0.5f : 0.5f) * size;
-                kit.Box(crate, frame, new Vector3(x, size / 2f, z), new Vector3(0.025f, size + 0.01f, 0.025f));
-            }
-            foreach (float y in new[] { 0.01f, size - 0.01f })
-            {
-                kit.Box(crate, frame, new Vector3(0f, y, -size / 2f), new Vector3(size, 0.025f, 0.025f));
-                kit.Box(crate, frame, new Vector3(0f, y, size / 2f), new Vector3(size, 0.025f, 0.025f));
-                kit.Box(crate, frame, new Vector3(-size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
-                kit.Box(crate, frame, new Vector3(size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
-            }
-            kit.Box(crate, band, new Vector3(0f, size / 2f, 0f), new Vector3(size + 0.012f, size * 0.16f, size + 0.012f));
-            kit.Box(crate, gold, new Vector3(0f, size * 0.5f, -size / 2f - 0.008f), new Vector3(size * 0.1f, size * 0.42f, 0.006f));
-            foreach (float y in new[] { 0.36f, 0.5f, 0.64f })
-                kit.Box(crate, gold, new Vector3((y - 0.5f) * size * -0.5f, size * y, -size / 2f - 0.009f), new Vector3(size * 0.26f, size * 0.07f, 0.006f));
+            // The LotFx crate is modeled 0.5 on a side with its strap in "paint", scaled to the lot.
+            var model = library.Spawn(LotFx, "Crate", crate, accent: owner);
+            if (model != null) model.transform.localScale = Vector3.one * (size / 0.5f);
+            else CrateBoxes(crate, size, plank, frame, kit.Lit(owner, 0.1f, 0.5f));
 
             var ground = lot.Center + Vector3.up * LotTop;
             // The drop: falling from high above, a little spin as it comes.
@@ -486,11 +473,45 @@ namespace Monopoly.Game
             for (int i = 0; i < 10; i++)
             {
                 var outward = Quaternion.Euler(0f, i * 36f, 0f) * Vector3.forward;
-                AddBit(i % 3 == 0 ? frame : plank, center + outward * size * 0.4f, new Vector3(size * 0.8f, size * 0.1f, 0.02f),
-                    outward * UnityEngine.Random.Range(0.6f, 1.1f) + Vector3.up * UnityEngine.Random.Range(0.6f, 1.1f), 1.1f, 3f, false);
+                var at = center + outward * size * 0.4f;
+                var velocity = outward * UnityEngine.Random.Range(0.6f, 1.1f) + Vector3.up * UnityEngine.Random.Range(0.6f, 1.1f);
+                // The LotFx board is 0.4 long (0.8 of the 0.5 crate), so it scales with the crate.
+                var board = library.Spawn(LotFx, "CratePlank", root);
+                if (board == null)
+                {
+                    AddBit(i % 3 == 0 ? frame : plank, at, new Vector3(size * 0.8f, size * 0.1f, 0.02f), velocity, 1.1f, 3f, false);
+                    continue;
+                }
+                board.transform.SetPositionAndRotation(at, Quaternion.LookRotation(outward, Vector3.up));
+                foreach (var r in board.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                bits.Add(new Bit { T = board.transform, Velocity = velocity, Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(200f, 720f), Scale = Vector3.one * (size / 0.5f), Life = 1.1f, Gravity = 3f });
             }
             Dust(lot.Center, lot.Width, 14, 0.9f);
             Destroy(crate.gameObject);
+        }
+
+        /// <summary>The primitive crate, used when LotFx.fbx has no Crate.</summary>
+        void CrateBoxes(Transform crate, float size, Material plank, Material frame, Material band)
+        {
+            var gold = kit.Lit(new Color(1f, 0.82f, 0.25f), 0.7f, 0.7f);
+            kit.Box(crate, plank, new Vector3(0f, size / 2f, 0f), Vector3.one * size);
+            // Frame battens on every edge, a band in the owner's color round the middle, and a $ on the front.
+            for (int e = 0; e < 4; e++)
+            {
+                float x = (e % 2 == 0 ? -0.5f : 0.5f) * size, z = (e / 2 == 0 ? -0.5f : 0.5f) * size;
+                kit.Box(crate, frame, new Vector3(x, size / 2f, z), new Vector3(0.025f, size + 0.01f, 0.025f));
+            }
+            foreach (float y in new[] { 0.01f, size - 0.01f })
+            {
+                kit.Box(crate, frame, new Vector3(0f, y, -size / 2f), new Vector3(size, 0.025f, 0.025f));
+                kit.Box(crate, frame, new Vector3(0f, y, size / 2f), new Vector3(size, 0.025f, 0.025f));
+                kit.Box(crate, frame, new Vector3(-size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
+                kit.Box(crate, frame, new Vector3(size / 2f, y, 0f), new Vector3(0.025f, 0.025f, size));
+            }
+            kit.Box(crate, band, new Vector3(0f, size / 2f, 0f), new Vector3(size + 0.012f, size * 0.16f, size + 0.012f));
+            kit.Box(crate, gold, new Vector3(0f, size * 0.5f, -size / 2f - 0.008f), new Vector3(size * 0.1f, size * 0.42f, 0.006f));
+            foreach (float y in new[] { 0.36f, 0.5f, 0.64f })
+                kit.Box(crate, gold, new Vector3((y - 0.5f) * size * -0.5f, size * y, -size / 2f - 0.009f), new Vector3(size * 0.26f, size * 0.07f, 0.006f));
         }
 
         static Vector3 Spread(float up, float out_) => new Vector3(UnityEngine.Random.Range(-out_, out_), up, UnityEngine.Random.Range(-out_, out_));

@@ -45,6 +45,14 @@ namespace Monopoly.Game
         /// </summary>
         readonly Dictionary<string, (Mesh mesh, int sub, Material mat, Matrix4x4 local)[]> props = new Dictionary<string, (Mesh, int, Material, Matrix4x4)[]>();
         static readonly string[] PropNames = { "Lamp", "Hydrant", "Bench", "Kiosk", "Bin", "Mailbox", "BusStop", "Planter0", "Planter1", "Planter2", "Shrub0", "Shrub1", "Shrub2" };
+        /// <summary>The Blender park and ground pieces (Parks.fbx, from Tools~/Blender/city_parks.py), batched the same way.</summary>
+        static readonly string[] ParkNames =
+        {
+            "Curb", "PlinthEdge", "Rim", "Balustrade", "Gazebo", "Playground", "SandPit", "Obelisk", "Stone", "Reeds",
+            "LilyPad0", "LilyPad1", "JetBase", "PlazaPlanter", "Bloom0", "Bloom1", "Bloom2", "Bloom3", "Bloom4", "Bloom5",
+        };
+        /// <summary>How far the Curb strip reaches in from a block's edge.</summary>
+        const float CurbW = 0.022f;
 
         void BeginGround()
         {
@@ -90,9 +98,15 @@ namespace Monopoly.Game
         void LoadProps()
         {
             props.Clear();
-            foreach (var name in PropNames)
+            LoadProps("StreetProps", PropNames);
+            LoadProps("Parks", ParkNames);
+        }
+
+        void LoadProps(string file, string[] names)
+        {
+            foreach (var name in names)
             {
-                var model = library.Spawn("StreetProps", name, root);
+                var model = library.Spawn(file, name, root);
                 if (model == null) continue;
                 var toProp = model.transform.worldToLocalMatrix;
                 var parts = new List<(Mesh, int, Material, Matrix4x4)>();
@@ -108,13 +122,39 @@ namespace Monopoly.Game
         }
 
         /// <summary>Adds Blender prop <paramref name="name"/> at <paramref name="p"/>, turned and scaled; false when it isn't loaded.</summary>
-        bool Prop(string name, Vector3 p, float yaw = 0f, float scale = 1f, bool castShadows = false)
+        bool Prop(string name, Vector3 p, float yaw = 0f, float scale = 1f, bool castShadows = false) =>
+            Prop(name, Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale), castShadows);
+
+        /// <summary>Adds Blender prop <paramref name="name"/> placed by <paramref name="m"/>; false when it isn't loaded.</summary>
+        bool Prop(string name, Matrix4x4 m, bool castShadows = false)
         {
             if (!props.TryGetValue(name, out var parts)) return false;
-            var m = Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale);
             foreach (var (mesh, sub, mat, local) in parts) ground.Add(mesh, mat, m * local, castShadows, sub);
             return true;
         }
+
+        /// <summary>
+        /// Lays edge strip <paramref name="name"/> (one unit long on X, outer face toward -Z, <paramref name="width"/>
+        /// deep) round the rectangle x0..x1, z0..z1 at height <paramref name="y"/>, stretched to each edge; the south
+        /// and north strips run <paramref name="overrun"/> past the corners, the west and east ones fit between them.
+        /// <paramref name="edges"/>: 1 south, 2 north, 4 west, 8 east. False when the strip isn't loaded.
+        /// </summary>
+        bool EdgeStrips(string name, float x0, float x1, float z0, float z1, float y, float width, float overrun, int edges = 15, bool castShadows = false)
+        {
+            if (!props.ContainsKey(name)) return false;
+            bool south = (edges & 1) != 0, north = (edges & 2) != 0;
+            float cx = (x0 + x1) / 2f, lx = x1 - x0 + 2f * overrun;
+            if (south) Prop(name, Matrix4x4.TRS(new Vector3(cx, y, z0), Quaternion.identity, new Vector3(lx, 1f, 1f)), castShadows);
+            if (north) Prop(name, Matrix4x4.TRS(new Vector3(cx, y, z1), Quaternion.Euler(0f, 180f, 0f), new Vector3(lx, 1f, 1f)), castShadows);
+            float za = south ? z0 + width : z0 - overrun, zb = north ? z1 - width : z1 + overrun;
+            var side = new Vector3(zb - za, 1f, 1f);
+            if ((edges & 4) != 0) Prop(name, Matrix4x4.TRS(new Vector3(x0, y, (za + zb) / 2f), Quaternion.Euler(0f, 90f, 0f), side), castShadows);
+            if ((edges & 8) != 0) Prop(name, Matrix4x4.TRS(new Vector3(x1, y, (za + zb) / 2f), Quaternion.Euler(0f, -90f, 0f), side), castShadows);
+            return true;
+        }
+
+        /// <summary>The chamfered curb round a raised block, its top just proud of the paving.</summary>
+        void Curbs(float x0, float x1, float z0, float z1, int edges = 15) => EdgeStrips("Curb", x0, x1, z0, z1, Base, CurbW, 0.0008f, edges);
 
         /// <summary>The frontage band along each side, the board-edge balustrade and the lamps between lots.</summary>
         void BuildFrontageBand()
@@ -123,8 +163,9 @@ namespace Monopoly.Game
             // Top and bottom bands run corner to corner; the side bands fill in between them.
             Walk(-Half, Half, -Half, -Half + depth);
             Walk(-Half, Half, Half - depth, Half);
-            Walk(-Half, -Half + depth, -Half + depth, Half - depth);
-            Walk(Half - depth, Half, -Half + depth, Half - depth);
+            // No curb across the joins with the top and bottom bands.
+            Walk(-Half, -Half + depth, -Half + depth, Half - depth, edges: 12);
+            Walk(Half - depth, Half, -Half + depth, Half - depth, edges: 12);
 
             for (int side = 0; side < 4; side++)
             {
@@ -137,15 +178,19 @@ namespace Monopoly.Game
                 for (int k = 0; k < 9; k++)
                 {
                     var cellStart = start + along * (k * TileW) + inward * 0.03f;
-                    for (int n = 0; n <= 8; n++)
+                    // The Blender balustrade runs one lot along local X from cellStart.
+                    if (!Prop("Balustrade", cellStart + Vector3.up * WalkTop, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg - 90f))
                     {
-                        if (n == 4) continue;
-                        ground.Box(copingMat, cellStart + along * (TileW * (n + 0.5f) / 9f) + Vector3.up * (WalkTop + 0.016f), new Vector3(0.016f, 0.032f, 0.016f), castShadows: false);
-                    }
-                    foreach (var (a, b) in new[] { (0.06f, 0.42f), (0.58f, 0.94f) })
-                    {
-                        var mid = cellStart + along * (TileW * (a + b) / 2f);
-                        ground.Box(copingMat, mid + Vector3.up * (WalkTop + 0.034f), Flat(along, TileW * (b - a), 0.022f, 0.007f), castShadows: false);
+                        for (int n = 0; n <= 8; n++)
+                        {
+                            if (n == 4) continue;
+                            ground.Box(copingMat, cellStart + along * (TileW * (n + 0.5f) / 9f) + Vector3.up * (WalkTop + 0.016f), new Vector3(0.016f, 0.032f, 0.016f), castShadows: false);
+                        }
+                        foreach (var (a, b) in new[] { (0.06f, 0.42f), (0.58f, 0.94f) })
+                        {
+                            var mid = cellStart + along * (TileW * (a + b) / 2f);
+                            ground.Box(copingMat, mid + Vector3.up * (WalkTop + 0.034f), Flat(along, TileW * (b - a), 0.022f, 0.007f), castShadows: false);
+                        }
                     }
                     // Lamp posts between the lots, alternating with a fire hydrant or a bench.
                     if (k > 0)
@@ -159,16 +204,20 @@ namespace Monopoly.Game
             }
         }
 
-        /// <summary>A raised concrete sidewalk slab over x0..x1, z0..z1 with a curb on its edges.</summary>
-        void Walk(float x0, float x1, float z0, float z1, float top = WalkTop)
+        /// <summary>A raised concrete sidewalk slab over x0..x1, z0..z1 with a curb on its <paramref name="edges"/> (see <see cref="EdgeStrips"/>).</summary>
+        void Walk(float x0, float x1, float z0, float z1, int edges = 15)
         {
-            ground.Box(curbMat, new Vector3((x0 + x1) / 2f, (Base + top) / 2f - 0.0005f, (z0 + z1) / 2f), new Vector3(x1 - x0, top - Base - 0.001f, z1 - z0), castShadows: false);
-            paveTop.WorldQuad(x0, x1, z0, z1, top, PaveTile);
+            ground.Box(curbMat, new Vector3((x0 + x1) / 2f, (Base + WalkTop) / 2f - 0.0005f, (z0 + z1) / 2f), new Vector3(x1 - x0, WalkTop - Base - 0.001f, z1 - z0), castShadows: false);
+            paveTop.WorldQuad(x0, x1, z0, z1, WalkTop, PaveTile);
+            Curbs(x0, x1, z0, z1, edges);
         }
 
         /// <summary>The curbed base of a square downtown cell <paramref name="size"/> across, up to sidewalk height.</summary>
-        void CurbBlock(Vector3 center, float size) =>
+        void CurbBlock(Vector3 center, float size)
+        {
             ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(size, WalkTop - Base - 0.001f, size), castShadows: false);
+            Curbs(center.x - size / 2f, center.x + size / 2f, center.z - size / 2f, center.z + size / 2f);
+        }
 
         /// <summary>
         /// A square lawn <paramref name="size"/> across at sidewalk height with a paved border round it (four strips
@@ -257,6 +306,7 @@ namespace Monopoly.Game
             float halfLong = Vector3.Distance(a, b) / 2f + pad / 2f, halfShort = pad / 2f;
             float hx = alongX ? halfLong : halfShort, hz = alongX ? halfShort : halfLong;
             ground.Box(curbMat, new Vector3(center.x, (Base + WalkTop) / 2f, center.z), new Vector3(hx * 2f, WalkTop - Base - 0.001f, hz * 2f), castShadows: false);
+            Curbs(center.x - hx, center.x + hx, center.z - hz, center.z + hz);
             OrganicLawn(center, hx, hz, seed);
             var top = center + Vector3.up * WalkTop;
             var along = alongX ? Vector3.right : Vector3.forward;
@@ -275,15 +325,7 @@ namespace Monopoly.Game
             // The gazebo in the middle: a round floor, six slim columns and a green dome with a gold finial.
             var g = top + across * (S * 0.2f);
             pathTop.Disc(g + Vector3.up * 0.001f, 0.12f, 0.12f, 20);
-            ground.Cylinder(copingMat, g, 0.2f, 0.012f);
-            for (int n = 0; n < 6; n++)
-            {
-                float ang = n * Mathf.PI / 3f;
-                ground.Cylinder(white, g + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 0.085f + Vector3.up * 0.012f, 0.012f, 0.1f);
-            }
-            ground.Cylinder(white, g + Vector3.up * 0.112f, 0.21f, 0.012f);
-            ground.Ball(kit.Lit(new Color(0.25f, 0.55f, 0.45f), 0.3f, 0.5f), g + Vector3.up * 0.124f, new Vector3(0.2f, 0.12f, 0.2f));
-            ground.Ball(kit.Lit(new Color(1f, 0.8f, 0.25f), 0.8f, 0.7f), g + Vector3.up * 0.19f, Vector3.one * 0.018f);
+            Gazebo(g, 1f);
 
             // A pond at one end with stepping stones and reeds; flower beds at the other.
             var pond = top + along * (-L * 0.62f) - across * (S * 0.25f) + Vector3.up * 0.0012f;
@@ -291,8 +333,9 @@ namespace Monopoly.Game
             var water = new MeshData();
             water.Disc(pond + Vector3.up * 0.001f, 0.17f, 0.115f, 24, alongX ? 15f : 105f);
             Mesh(water, "Pond", library.Water);
-            for (int n = 0; n < 5; n++)
-                ground.Box(shrub2Mat, pond + across * 0.1f + along * (n * 0.012f - 0.02f) + Vector3.up * 0.02f, new Vector3(0.004f, 0.04f, 0.004f), n * 17f, false);
+            if (!Prop("Reeds", pond + across * 0.1f + along * 0.004f, alongX ? 0f : 90f, 0.8f))
+                for (int n = 0; n < 5; n++)
+                    ground.Box(shrub2Mat, pond + across * 0.1f + along * (n * 0.012f - 0.02f) + Vector3.up * 0.02f, new Vector3(0.004f, 0.04f, 0.004f), n * 17f, false);
             var beds = top + along * (L * 0.6f) + across * (S * 0.3f);
             mulchTop.Disc(beds + Vector3.up * 0.001f, 0.1f, 0.07f, 16);
             FlowerRing(beds, 0.06f, 9);
@@ -324,11 +367,13 @@ namespace Monopoly.Game
             ground.Box(plinthMat, new Vector3(center.x, (WalkTop + LotTop) / 2f - 0.0005f, center.z), new Vector3(size.x, LotTop - WalkTop - 0.001f, size.z));
             // Coping: a thin pale rim standing just proud of the lawn.
             const float c = 0.018f;
+            grassTop.WorldQuad(x0 + c, x1 - c, z0 + c, z1 - c, LotTop, LawnTile);
+            // Blender sides: base course, stone face and a bullnosed coping, 0.018 deep like the boxes below.
+            if (EdgeStrips("PlinthEdge", x0, x1, z0, z1, WalkTop, c, 0.003f, castShadows: true)) return;
             ground.Box(copingMat, new Vector3(center.x, LotTop + 0.002f, z0 + c / 2f), new Vector3(size.x + 0.006f, 0.008f, c), castShadows: false);
             ground.Box(copingMat, new Vector3(center.x, LotTop + 0.002f, z1 - c / 2f), new Vector3(size.x + 0.006f, 0.008f, c), castShadows: false);
             ground.Box(copingMat, new Vector3(x0 + c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
             ground.Box(copingMat, new Vector3(x1 - c / 2f, LotTop + 0.002f, center.z), new Vector3(c, 0.008f, size.z - 2f * c), castShadows: false);
-            grassTop.WorldQuad(x0 + c, x1 - c, z0 + c, z1 - c, LotTop, LawnTile);
         }
 
         /// <summary>
@@ -365,10 +410,16 @@ namespace Monopoly.Game
             cobbleTop.WorldQuad(x0, x1, z0, z1, WalkTop + 0.0008f, 0.5f);
             var p = cornerPoint + (along + inward) * (d * 0.8f);
             p.y = WalkTop;
-            ground.Cylinder(copingMat, p, 0.2f, 0.035f);
             var soil = p + Vector3.up * 0.0355f;
-            mulchTop.Disc(soil, 0.085f, 0.085f, 14);
+            // The Blender planter brings its own soil and flowers.
+            bool modeled = Prop("PlazaPlanter", p, 0f, 1f, true);
+            if (!modeled)
+            {
+                ground.Cylinder(copingMat, p, 0.2f, 0.035f);
+                mulchTop.Disc(soil, 0.085f, 0.085f, 14);
+            }
             Tree(soil, 0.2f, 1f);
+            if (modeled) return;
             for (int n = 0; n < 6; n++)
             {
                 float a = n * Mathf.PI / 3f;
@@ -442,8 +493,11 @@ namespace Monopoly.Game
                     pathTop.Ring(top + Vector3.up * 0.0009f, 0.12f, 0.17f, 24);
                     mulchTop.Disc(top + Vector3.up * 0.001f, 0.12f, 0.12f, 20);
                     FlowerRing(top, 0.09f, 12);
-                    ground.Box(copingMat, top + Vector3.up * 0.015f, new Vector3(0.05f, 0.03f, 0.05f));
-                    ground.Box(copingMat, top + Vector3.up * 0.07f, new Vector3(0.025f, 0.08f, 0.025f), 45f);
+                    if (!Prop("Obelisk", top, 45f, 1f, true))
+                    {
+                        ground.Box(copingMat, top + Vector3.up * 0.015f, new Vector3(0.05f, 0.03f, 0.05f));
+                        ground.Box(copingMat, top + Vector3.up * 0.07f, new Vector3(0.025f, 0.08f, 0.025f), 45f);
+                    }
                     for (int c = 0; c < 4; c++)
                         Tree(top + CornerOffset(c, g * 0.62f), Range2(0.16f, 0.21f), 1f);
                     break;
@@ -452,20 +506,24 @@ namespace Monopoly.Game
                 {
                     // Playground: a sandpit with a slide, swings and a climbing frame, trees behind, benches in front.
                     SandPit(top + new Vector3(-0.08f, 0f, 0.05f), 0.22f, 0.18f);
-                    var red = kit.Lit(new Color(0.9f, 0.22f, 0.18f), 0f, 0.5f);
-                    var blue = kit.Lit(new Color(0.2f, 0.45f, 0.9f), 0f, 0.5f);
-                    var yellow = kit.Lit(new Color(1f, 0.8f, 0.15f), 0f, 0.5f);
-                    var slide = top + new Vector3(-0.16f, 0f, 0.1f);
-                    ground.Box(blue, slide + new Vector3(0f, 0.035f, 0f), new Vector3(0.035f, 0.07f, 0.035f));
-                    ground.Box(yellow, slide + new Vector3(0.055f, 0.035f, 0f), new Vector3(0.11f, 0.008f, 0.03f), Quaternion.Euler(0f, 0f, -32f));
-                    var swing = top + new Vector3(0.0f, 0f, -0.02f);
-                    foreach (float s in new[] { -0.06f, 0.06f })
-                        ground.Box(red, swing + new Vector3(s, 0.04f, 0f), new Vector3(0.008f, 0.08f, 0.008f));
-                    ground.Box(red, swing + new Vector3(0f, 0.08f, 0f), new Vector3(0.13f, 0.008f, 0.008f));
-                    ground.Box(woodMat, swing + new Vector3(0f, 0.025f, 0f), new Vector3(0.03f, 0.004f, 0.015f));
-                    var frame = top + new Vector3(0.06f, 0f, 0.12f);
-                    ground.Box(yellow, frame + Vector3.up * 0.03f, new Vector3(0.07f, 0.06f, 0.07f));
-                    ground.Box(red, frame + Vector3.up * 0.065f, new Vector3(0.08f, 0.008f, 0.08f));
+                    // The Blender playground keeps the same spots: slide tower, swings, climbing frame.
+                    if (!Prop("Playground", top, 0f, 1f, true))
+                    {
+                        var red = kit.Lit(new Color(0.9f, 0.22f, 0.18f), 0f, 0.5f);
+                        var blue = kit.Lit(new Color(0.2f, 0.45f, 0.9f), 0f, 0.5f);
+                        var yellow = kit.Lit(new Color(1f, 0.8f, 0.15f), 0f, 0.5f);
+                        var slide = top + new Vector3(-0.16f, 0f, 0.1f);
+                        ground.Box(blue, slide + new Vector3(0f, 0.035f, 0f), new Vector3(0.035f, 0.07f, 0.035f));
+                        ground.Box(yellow, slide + new Vector3(0.055f, 0.035f, 0f), new Vector3(0.11f, 0.008f, 0.03f), Quaternion.Euler(0f, 0f, -32f));
+                        var swing = top + new Vector3(0.0f, 0f, -0.02f);
+                        foreach (float s in new[] { -0.06f, 0.06f })
+                            ground.Box(red, swing + new Vector3(s, 0.04f, 0f), new Vector3(0.008f, 0.08f, 0.008f));
+                        ground.Box(red, swing + new Vector3(0f, 0.08f, 0f), new Vector3(0.13f, 0.008f, 0.008f));
+                        ground.Box(woodMat, swing + new Vector3(0f, 0.025f, 0f), new Vector3(0.03f, 0.004f, 0.015f));
+                        var frame = top + new Vector3(0.06f, 0f, 0.12f);
+                        ground.Box(yellow, frame + Vector3.up * 0.03f, new Vector3(0.07f, 0.06f, 0.07f));
+                        ground.Box(red, frame + Vector3.up * 0.065f, new Vector3(0.08f, 0.008f, 0.08f));
+                    }
                     Tree(top + new Vector3(0.6f * g, 0f, 0.65f * g), 0.2f, 1f);
                     Tree(top + new Vector3(-0.7f * g, 0f, 0.7f * g), 0.17f, 1f);
                     Tree(top + new Vector3(0.7f * g, 0f, -0.2f * g), 0.19f, 1f);
@@ -485,10 +543,11 @@ namespace Monopoly.Game
                     {
                         float a = n * 0.7f + 0.3f;
                         var stone = pond + new Vector3(Mathf.Cos(a) * 0.26f, 0.004f, Mathf.Sin(a) * 0.19f);
-                        ground.Ball(copingMat, stone, new Vector3(0.035f, 0.014f, 0.03f), false);
+                        SteppingStone(stone, new Vector3(0.035f, 0.014f, 0.03f), a * Mathf.Rad2Deg);
                     }
-                    for (int n = 0; n < 7; n++)
-                        ground.Box(shrub2Mat, pond + new Vector3(-0.2f + n * 0.012f, 0.02f, 0.12f + (n % 2) * 0.01f), new Vector3(0.004f, 0.04f, 0.004f), n * 13f, false);
+                    if (!Prop("Reeds", pond + new Vector3(-0.164f, 0f, 0.125f)))
+                        for (int n = 0; n < 7; n++)
+                            ground.Box(shrub2Mat, pond + new Vector3(-0.2f + n * 0.012f, 0.02f, 0.12f + (n % 2) * 0.01f), new Vector3(0.004f, 0.04f, 0.004f), n * 13f, false);
                     Tree(top + new Vector3(-0.72f * g, 0f, -0.6f * g), 0.22f, 1.2f);
                     Tree(top + new Vector3(0.72f * g, 0f, 0.68f * g), 0.18f, 1f);
                     Bench(top + new Vector3(0.1f, 0f, -0.72f * g), Vector3.right);
@@ -610,19 +669,30 @@ namespace Monopoly.Game
             }
         }
 
+        /// <summary>A faceted Blender stepping stone (or a squashed ball) the size of the ball <paramref name="size"/>.</summary>
+        void SteppingStone(Vector3 p, Vector3 size, float yaw)
+        {
+            if (!Prop("Stone", Matrix4x4.TRS(p, Quaternion.Euler(0f, yaw, 0f), size)))
+                ground.Ball(copingMat, p, size, false);
+        }
+
         void FlowerRing(Vector3 center, float radius, int count)
         {
             int color = decor.Next(flowerMats.Length);
             for (int n = 0; n < count; n++)
             {
                 float a = n * Mathf.PI * 2f / count;
+                int kind = (color + n % 2) % flowerMats.Length;
+                if (Prop("Bloom" + kind, center + new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius), n * 47f)) continue;
                 ground.Ball(flowerMats[(color + n % 2) % flowerMats.Length], center + new Vector3(Mathf.Cos(a) * radius, 0.008f, Mathf.Sin(a) * radius), Vector3.one * 0.022f, false);
             }
         }
 
         void SandPit(Vector3 center, float w, float d)
         {
-            ground.Box(woodMat, center + Vector3.up * 0.004f, new Vector3(w + 0.012f, 0.008f, d + 0.012f), castShadows: false);
+            // The Blender timber frame is modeled for 0.22 x 0.18 and stretched to fit.
+            if (!Prop("SandPit", Matrix4x4.TRS(center, Quaternion.identity, new Vector3(w / 0.22f, 1f, d / 0.18f))))
+                ground.Box(woodMat, center + Vector3.up * 0.004f, new Vector3(w + 0.012f, 0.008f, d + 0.012f), castShadows: false);
             var sand = new MeshData();
             sand.WorldQuad(center.x - w / 2f, center.x + w / 2f, center.z - d / 2f, center.z + d / 2f, center.y + 0.0085f, 0.5f);
             Mesh(sand, "Sandpit", sandMat);

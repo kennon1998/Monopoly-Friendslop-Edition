@@ -79,6 +79,14 @@ BRONZE = C((0.36, 0.26, 0.16), 0.6, 0.5)
 WARM_GLOW = E((1.0, 0.86, 0.55))
 
 
+def arch_head(b, x, y, z, w, h, mat, segs=8):
+    """A flat half-ellipse w wide and h/2 tall on a wall at depth z, facing -Z (a window's arched head)."""
+    pts = [(x + math.cos(math.pi * k / segs) * w / 2, y + math.sin(math.pi * k / segs) * h / 2, z) for k in range(segs + 1)]
+    f = b.poly(pts, mat)
+    if f.normal.dot(b.offset.to_3x3() @ Vector((0, 0, -1))) < 0:
+        f.normal_flip()
+
+
 def stone_base(b, w, h, stone, glass=GLASS, canopy=True):
     """
     A two-storey stone base on a granite plinth: tall arched shop windows with bronze sills on every side, and on
@@ -91,7 +99,7 @@ def stone_base(b, w, h, stone, glass=GLASS, canopy=True):
         for k in range(n):
             x = -w / 2 + w * (k + 0.5) / n
             b.box((x, h * 0.42, -w / 2 - 0.002), (w / n * 0.6, h * 0.62, 0.004), glass)
-            b.ball((x, h * 0.73, -w / 2 - 0.002), (w / n * 0.6, w / n * 0.4, 0.004), glass, segs=10, rings=6, half=True)
+            arch_head(b, x, h * 0.73, -w / 2 - 0.004, w / n * 0.6, w / n * 0.4, glass)
             b.box((x, h * 0.11, -w / 2 - 0.004), (w / n * 0.68, 0.006, 0.008), BRONZE)
     each_side(b, side)
     band(b, 0, 0, w, w, h, C(stone), out=0.01, h=0.016)
@@ -165,7 +173,7 @@ def one_wtc(b, t, H):
     b.chunk("Base")
     walls(b, w, pod, P("metal", (0.85, 0.87, 0.9)))
     each_side(b, lambda s: [b.box((-w / 2 + w * (k + 0.5) / 14, pod / 2, -w / 2 - 0.003), (0.004, pod, 0.006), METAL) for k in range(14)])
-    b.box((0, pod * 0.3, -w / 2 - 0.004), (w * 0.4, pod * 0.5, 0.004), GLASS)
+    b.box((0, pod * 0.3, -w / 2 - 0.0035), (w * 0.4, pod * 0.5, 0.003), GLASS)
     b.chunk("Shaft")
     top = H * 0.86
     s0, s1 = w, w * 0.56
@@ -300,7 +308,7 @@ def wedding_cake(b, t, H, crown_kind=0):
                 b.box((0, y + 0.02 + k * 0.05, 0), (fs * 0.6, 0.026, fs + 0.004), WARM_GLOW)
                 b.box((0, y + 0.02 + k * 0.05, 0), (fs + 0.004, 0.026, fs * 0.6), WARM_GLOW)
             _finials(b, fs, y + 0.045 + k * 0.05, GOLD, base=0.012, h=0.03)
-        b.cyl((0, y + 0.22, 0), s * 0.3, max(0.1, H - y - 0.2), GOLD, segs=4, dia_top=0.004, smooth=False, r=rot(0, 45, 0))
+        b.cyl((0, y + 0.195, 0), s * 0.3, max(0.1, H - y - 0.2) + 0.025, GOLD, segs=4, dia_top=0.004, smooth=False, r=rot(0, 45, 0))
     elif crown_kind == 3:
         # An Art Deco lantern: an octagonal drum glowing between gold fins, a gold dome and a needle.
         y0 = y + 0.012
@@ -397,7 +405,7 @@ def rock_slab(b, t, H):
     b.chunk("Base")
     walls(b, w, 0.11, P("stone", (0.8, 0.77, 0.7)), d=w * 0.8)
     b.box((0, 0.06, -w * 0.4 - 0.003), (w * 0.7, 0.08, 0.004), GLASS)
-    b.box((0, 0.11, -w * 0.4 - 0.004), (w * 0.3, 0.012, 0.004), GOLD)
+    b.box((0, 0.11, -w * 0.4 - 0.002), (w * 0.3, 0.012, 0.004), GOLD)
     steps_ = [(1.0, 0.45), (0.86, 0.68), (0.74, 0.86), (0.64, 1.0)]
     y = 0.11
     for i, (f, frac) in enumerate(steps_):
@@ -537,12 +545,12 @@ def ornate_clock(b, center, r, side=0):
     _pediment(b, x, z - 0.006, y + r * 1.25, r * 2.6, r * 0.45, 0.012, stone)
     for sx in (-1, 1):
         b.ball((x + sx * r * 1.3, y - r * 1.05, z - 0.01), (0.014, 0.022, 0.01), stone, segs=8, rings=6)
-    b.torus((x, y, z - 0.012), r * 1.04, r * 0.08, GOLD, segs=32, tube_segs=6, r=rot(90, 0, 0))
+    b.torus((x, y, z - 0.012), r * 1.04, r * 0.08, GOLD, segs=24, tube_segs=6, r=rot(90, 0, 0))
     b.cyl((x, y, z - 0.012), r * 2.0, 0.004, dial, segs=32, r=rot(90, 0, 0), smooth=False)
     for k in range(24):
         a = math.radians(k * 15)
-        b.ball((x + math.sin(a) * r * 1.16, y + math.cos(a) * r * 1.16, z - 0.014), (0.006, 0.006, 0.004), GOLD, segs=6, rings=4)
-    for k in range(60):
+        b.ball((x + math.sin(a) * r * 1.16, y + math.cos(a) * r * 1.16, z - 0.0095), (0.006, 0.006, 0.004), GOLD, segs=4, rings=3)
+    for k in range(0, 60, 5):
         a = math.radians(k * 6)
         quarter, hour = k % 15 == 0, k % 5 == 0
         length = r * (0.22 if quarter else 0.14 if hour else 0.05)
@@ -553,7 +561,7 @@ def ornate_clock(b, center, r, side=0):
     for k in range(12):
         a = math.radians(k * 30)
         b.box((x + math.sin(a) * r * 0.66, y + math.cos(a) * r * 0.66, z - 0.0168), (r * 0.09, r * 0.13, 0.002), GOLD, r=rot(0, 0, -math.degrees(a)))
-    b.torus((x, y, z - 0.0165), r * 0.55, 0.0018, BLACK, segs=32, tube_segs=4, r=rot(90, 0, 0))
+    b.torus((x, y, z - 0.0165), r * 0.55, 0.0018, BLACK, segs=24, tube_segs=3, r=rot(90, 0, 0))
     # Hands: a slightly different time on each face (the city's clocks never quite agree).
     hours = math.radians(-(side * 95 + 70))
     minutes = math.radians(-(side * 140 + 30))
@@ -593,7 +601,7 @@ def oval_tower(b, t, H):
     b.chunk("Crown")
     y2 = y1 + H * 0.08
     b.prism(ellipse(rx * 0.78, rz * 0.8), y1, y2, glass, top=GRAVEL)
-    b.loft(ellipse(rx * 0.8, rz * 0.82), ellipse(rx * 0.8, rz * 0.82), y2 - 0.012, y2, E((0.85, 0.95, 1.0)))
+    b.loft(ellipse(rx * 0.8, rz * 0.82), ellipse(rx * 0.8, rz * 0.82), y2 - 0.012, y2 + 0.002, E((0.85, 0.95, 1.0)))
     y3 = y2 + H * 0.06
     b.prism(ellipse(rx * 0.52, rz * 0.56), y2, y3, glass, top=GRAVEL)
     b.loft(ellipse(rx * 0.54, rz * 0.58), ellipse(rx * 0.3, rz * 0.32), y3, y3 + H * 0.025, white)
@@ -613,7 +621,7 @@ def glass_tower(b, t, H, n):
     walls(b, w - 0.024, lob, GLASS)
     each_side(b, lambda s: [b.box((-w / 2 + 0.012 + (w - 0.024) * k / 6, lob / 2, -w / 2 + 0.009), (0.008, lob, 0.008), frame) for k in range(7)])
     b.box((0, lob + 0.006, 0), (w, 0.012, w), frame)
-    b.box((0, lob * 0.75, -w / 2 - 0.03), (w * 0.45, 0.008, 0.06), frame)
+    b.box((0, lob * 0.75, -w / 2 - 0.024), (w * 0.45, 0.008, 0.072), frame)
     b.chunk("Shaft")
     y1 = H * 0.7 if tall else H
     walls(b, w, y1 - lob - 0.012, glass, y=lob + 0.012)
@@ -622,7 +630,7 @@ def glass_tower(b, t, H, n):
     top_w, y = w, H
     if tall:
         band(b, 0, 0, w, w, y1 + 0.004, frame, out=0.006, h=0.012)
-        b.box((0, y1 + 0.006, 0), (w - 0.004, 0.008, w - 0.004), GRAVEL)
+        b.box((0, y1 + 0.007, 0), (w - 0.004, 0.008, w - 0.004), GRAVEL)
         top_w = w * 0.72
         b.chunk("Upper")
         walls(b, top_w, H - y1, glass, y=y1)
@@ -679,7 +687,7 @@ def office_tower(b, t, H, n):
         # A lit glass crown: a narrower glass storey in metal fins, glowing under its coping.
         cw = top_w * 0.7
         y = H + 0.022
-        walls(b, cw, 0.06, glass, y=y)
+        walls(b, cw, 0.06, mat_name("G", "grid", tint(t)), y=y)
         piers(b, cw, y, y + 0.06, METAL, n=2, size=0.01, out=0.004)
         band(b, 0, 0, cw, cw, y + 0.05, E((0.8, 0.92, 1.0)), out=0.003, h=0.012)
         b.box((0, y + 0.064, 0), (cw + 0.014, 0.008, cw + 0.014), METAL)
@@ -728,7 +736,10 @@ def prewar(b, t, H, n):
     ground = 0.1
     b.chunk("Base")
     walls(b, w, ground, P("stucco", (0.32, 0.3, 0.3)))
-    each_side(b, lambda s: shopfront(b, 0, -w / 2, w * 0.8, ground - 0.01, frame=C((0.18, 0.18, 0.2)), door_x=w * 0.25))
+    def shop(s):
+        shopfront(b, 0, -w / 2, w * 0.8, ground - 0.01, frame=C((0.18, 0.18, 0.2)))
+        b.box((w * 0.25, (ground - 0.01) * 0.42, -w / 2 - 0.0085), (0.035, (ground - 0.01) * 0.84, 0.003), DOOR)
+    each_side(b, shop)
     awning(b, 0, ground + 0.004, -w / 2, w * 0.8, 0.07, C(awn[0]), awn[1], stripes=7)
     b.chunk("Shaft")
     walls(b, w, H - ground, mat_name("T", "tiled", tint(t)), y=ground)
@@ -900,12 +911,12 @@ def community_chest(b, y, w):
         b.box((x * (w / 2 + 0.0015), y + h / 2, 0), (0.003, h * 0.62, d * 0.7), blue_dark)
     # Gold: two bands round the body, a rim along the top edge, caps on the corners, studs along the front.
     for x in (-0.3, 0.3):
-        b.box((x * w, y + h / 2, 0), (w * 0.05, h + 0.004, d + 0.006), gold)
+        b.box((x * w, y + h / 2, 0), (w * 0.05, h + 0.004, d + 0.008), gold)  # proud of the inset panels
     b.box((0, y + 0.006, 0), (w + 0.006, 0.012, d + 0.006), gold)
     for z in (-1, 1):
-        b.box((0, y + h - 0.003, z * (d / 2 - t / 2)), (w + 0.006, 0.006, t + 0.006), gold)
+        b.box((0, y + h - 0.002, z * (d / 2 - t / 2)), (w + 0.006, 0.006, t + 0.006), gold)
     for x in (-1, 1):
-        b.box((x * (w / 2 - t / 2), y + h - 0.003, 0), (t + 0.006, 0.006, d), gold)
+        b.box((x * (w / 2 - t / 2), y + h - 0.002, 0), (t + 0.006, 0.006, d), gold)
     for sx in (-1, 1):
         for sz in (-1, 1):
             b.box((sx * w / 2, y + h / 2, sz * d / 2), (0.014, h + 0.006, 0.014), gold, bevel=0.002)
@@ -940,7 +951,7 @@ def community_chest(b, y, w):
     prev = b.push((0, top, d / 2), 0)
     b.offset = b.offset @ rot(70, 0, 0)
     b.ball((0, 0, -d / 2), (w, d * 0.75, d), blue, segs=24, rings=12, half=True)
-    b.box((0, 0.002, -d / 2), (w - 0.004, 0.004, d - 0.004), lining)
+    b.box((0, 0.0025, -d / 2), (w - 0.004, 0.003, d - 0.004), lining)  # recessed behind the gold rim
     for x in (-0.3, 0.3):
         b.ball((x * w, 0, -d / 2), (w * 0.05, d * 0.77, d * 1.02), gold, segs=16, rings=10, half=True)
     # A thin gold rim round the open edge (the inside stays dark).
@@ -992,9 +1003,9 @@ def sweep(b, pts, radius, mat, segs=10):
 def onion_dome(b, x, y, z, dia, c1, c2):
     """A striped onion dome (alternating gores) with a gold finial and a little pennant."""
     h = dia * 1.25
-    b.ball((x, y + h * 0.45, z), (dia, h, dia), c1, segs=16, rings=12)
+    b.ball((x, y + h * 0.45, z), (dia, h, dia), c1, segs=12, rings=8)
     for k in range(4):
-        b.ball((x, y + h * 0.45, z), (dia * 1.015, h * 1.01, dia * 0.2), c2, segs=12, rings=10, r=rot(0, k * 45, 0))
+        b.ball((x, y + h * 0.45, z), (dia * 1.015, h * 1.01, dia * 0.2), c2, segs=8, rings=8, r=rot(0, k * 45, 0))
     b.cyl((x, y + h * 0.9, z), dia * 0.22, dia * 0.5, GOLD, segs=8, dia_top=0.002)
     b.ball((x, y + h * 0.96, z), (dia * 0.18, dia * 0.18, dia * 0.18), GOLD, segs=8, rings=6)
 
@@ -1041,12 +1052,12 @@ def fortune(b, t, H):
         b.pop(prev)
     # Side windows: three arched windows a side, each under a striped awning.
     for s in (-1, 1):
-        prev = b.push((s * w / 2, 0, 0), s * 90)
+        prev = b.push((s * w / 2, 0, 0), -s * 90)  # local -Z points out of this side wall
         for k in (-1, 0, 1):
             z = 0.0
             x = k * d * 0.28
             b.box((x, hh * 0.45, z - 0.002), (d * 0.14, hh * 0.38, 0.004), C((0.25, 0.15, 0.35), 0.2, 0.7))
-            b.ball((x, hh * 0.64, z - 0.002), (d * 0.14, d * 0.14, 0.004), C((0.25, 0.15, 0.35), 0.2, 0.7), segs=12, rings=6, half=True)
+            arch_head(b, x, hh * 0.64, z - 0.004, d * 0.14, d * 0.14, C((0.25, 0.15, 0.35), 0.2, 0.7), segs=10)
             awning(b, x, hh * 0.78, z, d * 0.2, 0.04, red, yellow, stripes=4)
         b.pop(prev)
 
@@ -1071,13 +1082,13 @@ def fortune(b, t, H):
     bw = w * 0.46
     fz = front - 0.025
     top = hh + w * 0.22
-    b.box((0, top / 2, front - 0.0125), (bw, top, 0.05), magenta)
+    b.box((0, top / 2, front - 0.0125), (bw, top, 0.025), magenta)  # front at fz (it buried the door and arch)
     for sx in (-1, 1):
         b.box((sx * (bw / 2 + 0.006), top / 2, fz + 0.012), (0.014, top, 0.06), gold)
     b.box((0, top, fz + 0.012), (bw + 0.03, 0.016, 0.07), gold)
     # The crown: a half-round panel over the bay, rimmed in gold and lined with bulbs.
     r = bw / 2
-    b.cyl((0, top, front - 0.0125), bw, 0.05, magenta, segs=24, r=rot(90, 0, 0), smooth=False)
+    b.cyl((0, top, fz), bw, 0.05, magenta, segs=24, r=rot(90, 0, 0), smooth=False)
     b.torus((0, top, fz - 0.002), r, 0.008, gold, segs=24, tube_segs=6, r=rot(90, 0, 0))
     for k in range(13):
         a = math.pi * k / 12
@@ -1094,7 +1105,7 @@ def fortune(b, t, H):
     # The doorway: an arch in the bay with a dark door, under a marquee carried on two gold posts.
     dh = hh * 0.42
     b.box((0, dh / 2, fz - 0.001), (bw * 0.42, dh, 0.004), C((0.2, 0.08, 0.25)))
-    b.ball((0, dh, fz - 0.001), (bw * 0.42, bw * 0.42, 0.004), C((0.2, 0.08, 0.25)), segs=12, rings=6, half=True)
+    arch_head(b, 0, dh, fz - 0.003, bw * 0.42, bw * 0.42, C((0.2, 0.08, 0.25)), segs=10)
     for k in range(9):
         a = math.pi * k / 8
         b.box((math.cos(a) * bw * 0.23, dh + math.sin(a) * bw * 0.23, fz - 0.004), (0.012, 0.014, 0.008), gold, r=rot(0, 0, math.degrees(a) - 90))
@@ -1108,14 +1119,16 @@ def fortune(b, t, H):
         b.ball((x, my + 0.018, fz - 0.1), (0.01, 0.01, 0.01), LAMP, segs=6, rings=4)
     for k in range(2):
         b.box((0, 0.03 - 0.012 - k * 0.012, fz - 0.03 - k * 0.025), (bw * 0.6 + k * 0.03, 0.012, 0.03), purple)
-    b.box((0, 0.0315, fz - 0.06), (bw * 0.3, 0.003, 0.09), red)
+        # The red carpet lies on each step (it used to float over them).
+        b.box((0, 0.0255 - k * 0.012, fz - 0.03 - k * 0.025), (bw * 0.3, 0.003, 0.03), red)
 
     b.chunk("Turrets")
     # Round turrets built into the front corners, rising a little above the cornice, with onion domes.
     tr = w0 * 0.085
     for sx in (-1, 1):
         x, z = sx * (w / 2 - tr * 0.35), front + tr * 0.35
-        b.cyl((x, 0, z), tr * 2, hh + 0.04, stucco, segs=16)
+        # Plain stucco: on 16 narrow facets the window texture became thin dark slits.
+        b.cyl((x, 0, z), tr * 2, hh + 0.04, P("stucco", (0.97, 0.56, 0.16)), segs=16)
         b.torus((x, hh + 0.04, z), tr * 1.05, 0.008, red, segs=16, tube_segs=6)
         b.torus((x, hh * 0.5, z), tr * 1.02, 0.005, yellow, segs=16, tube_segs=4)
         onion_dome(b, x, hh + 0.04, z, tr * 2, red, yellow)
