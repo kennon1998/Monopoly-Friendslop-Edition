@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-19: Build the city one house at a time in Explore City
+
+### Added
+- **B in Explore City** builds one house at a time, every 0.4 seconds, always on the least built lot, so the whole city goes up evenly from owned lots to hotels with the usual build animations. B again pauses; the number keys and U still set every lot at once. Starting from for sale, every lot is bought first.
+
 ## 2026-11-16: Trees, parks, rail yard and a textured check of every model
 
 Every new model falls back to the old one if its file is missing.

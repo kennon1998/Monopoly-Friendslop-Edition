@@ -16,7 +16,8 @@ namespace Monopoly.Game
     /// the waterfront, the rail yard, the park, the boulevard); Left / Right step through them, O orbits slowly.</item>
     /// </list>
     /// F (or Tab) switches between them, starting free look from wherever the viewpoint was. The number keys show
-    /// every property at a development level (U: for sale, 0: owned, 1 to 4 houses, 5 hotels), M mortgages them all,
+    /// every property at a development level (U: for sale, 0: owned, 1 to 4 houses, 5 hotels), B builds one house at
+    /// a time across every lot up to hotels (B again pauses), M mortgages them all,
     /// C cycles the owner, H hides the help, Esc goes back to the menu. Nothing here touches a real game.
     /// </summary>
     public sealed class CityExplorer : MonoBehaviour
@@ -50,7 +51,9 @@ namespace Monopoly.Game
         float yaw, pitch, speed = 3f, orbitAngle;
         Vector3 eyeVelocity, lookVelocity, eye, look;
         int level = -1, owner;
-        bool mortgaged;
+        bool mortgaged, building;
+        const float BuildInterval = 0.4f;
+        float buildTimer;
         GUIStyle text, heading;
 
         void Start()
@@ -185,6 +188,9 @@ namespace Monopoly.Game
                 if (kb[Key.Digit0 + n].wasPressedThisFrame || kb[Key.Numpad0 + n].wasPressedThisFrame) level = n;
             if (kb.mKey.wasPressedThisFrame) mortgaged = !mortgaged;
             if (kb.cKey.wasPressedThisFrame) owner = (owner + 1) % engine.State.Players.Count;
+            if (kb.bKey.wasPressedThisFrame) building = !building;
+            if (was != level) building = false;
+            if (building) { BuildNext(); was = level; wasMortgaged = mortgaged; } // BuildNext already dressed the lots
             if (was == level && wasMortgaged == mortgaged && wasOwner == owner) return;
 
             foreach (var d in engine.State.Deeds)
@@ -194,6 +200,38 @@ namespace Monopoly.Game
                 d.Buildings = level < 0 || kind != SpaceType.Property ? 0 : level;
                 d.Mortgaged = level >= 0 && mortgaged && d.Buildings == 0;
             }
+            view.ShowDeeds();
+        }
+
+        /// <summary>
+        /// B: adds one house at a time, every <see cref="BuildInterval"/> seconds, to the least built lot (board order
+        /// breaks ties), so the whole city goes up evenly from owned lots to hotels; B again pauses.
+        /// </summary>
+        void BuildNext()
+        {
+            buildTimer -= Time.unscaledDeltaTime;
+            if (buildTimer > 0f) return;
+            buildTimer = BuildInterval;
+            mortgaged = false;
+            if (level < 0)
+            {
+                // From for sale: every lot is bought first, then building starts on the next step.
+                level = 0;
+                foreach (var d in engine.State.Deeds) { d.Owner = owner; d.Buildings = 0; d.Mortgaged = false; }
+                view.ShowDeeds();
+                return;
+            }
+            DeedState next = null;
+            foreach (var d in engine.State.Deeds)
+                if (engine.Data.Deed(d.Index).Kind == SpaceType.Property && d.Buildings < 5 && (next == null || d.Buildings < next.Buildings))
+                    next = d;
+            if (next == null) { building = false; return; }
+            next.Mortgaged = false;
+            next.Buildings++;
+            int lowest = 5;
+            foreach (var d in engine.State.Deeds)
+                if (engine.Data.Deed(d.Index).Kind == SpaceType.Property) lowest = Mathf.Min(lowest, d.Buildings);
+            level = lowest;
             view.ShowDeeds();
         }
 
@@ -212,12 +250,13 @@ namespace Monopoly.Game
             GUI.Label(new Rect(r.x + 16f, r.y + 10f, r.width - 32f, 26f), "Explore City", heading);
             GUI.Label(new Rect(r.x + 16f, r.y + 38f, r.width - 32f, 22f), mode, text);
             string lots = level < 0 ? "for sale" : level == 0 ? "owned" : level == 5 ? "hotels" : $"{level} house{(level > 1 ? "s" : "")}";
-            GUI.Label(new Rect(r.x + 16f, r.y + 60f, r.width - 32f, 22f), $"Lots: {lots}{(mortgaged && level >= 0 ? ", mortgaged" : "")}", text);
+            string lotState = building ? $"building one by one, at least {lots}" : lots + (mortgaged && level >= 0 ? ", mortgaged" : "");
+            GUI.Label(new Rect(r.x + 16f, r.y + 60f, r.width - 32f, 22f), "Lots: " + lotState, text);
             string help = free
                 ? "Right mouse: look   WASD: move   Q/E: down/up\nShift: fast   Scroll: speed   F: viewpoints"
                 : "Left/Right: next view   O: orbit   F: free look";
             GUI.Label(new Rect(r.x + 16f, r.y + 90f, r.width - 32f, 44f), help, text);
-            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nM: mortgage   C: owner color   K: ride along\nH: hide this   Esc: back to menu", text);
+            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nB: build one by one   M: mortgage   C: owner\nK: ride along   H: hide this   Esc: menu", text);
         }
     }
 }
