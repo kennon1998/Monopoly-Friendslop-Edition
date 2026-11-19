@@ -106,6 +106,7 @@ namespace Monopoly.Game
             if (view == null) return;
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+            if (engine != null && UpdateRoam(kb)) return;
             if (kb != null && kb.escapeKey.wasPressedThisFrame && confirmBankrupt >= 0 && !showProperties) confirmBankrupt = -1;
             else if (kb != null && kb.escapeKey.wasPressedThisFrame && !showProperties && !showTrade && engine != null) OnEscape();
             // Enter presses a dialog's first button, like the confirm button on a controller (the intro uses it itself).
@@ -209,6 +210,7 @@ namespace Monopoly.Game
         {
             if (view != null)
             {
+                StopRoam();
                 view.Teardown();
                 Destroy(view);
             }
@@ -292,6 +294,7 @@ namespace Monopoly.Game
                 if (net != null) DrawWaitingForHost();
                 else DrawSetup();
             }
+            else if (Roaming) DrawRoam();
             else
             {
                 // Property management and the purchase card have a tip banner across the top, so the log and toolbar step aside.
@@ -653,7 +656,13 @@ namespace Monopoly.Game
 
             float x = 18f;
             x += Prompt(x, bar, "P", "Properties", free, () => OpenProperties(me));
-            Prompt(x, bar, "T", "Trade", free && !S.Player(me).Bankrupt, () => OpenTrade(me));
+            x += Prompt(x, bar, "T", "Trade", free && !S.Player(me).Bankrupt, () => OpenTrade(me));
+            // Bankrupt: roam the city as one of its citizens, or in one of its cars (HotSeatGame.Roam).
+            if (RoamAllowed)
+            {
+                x += Prompt(x, bar, "V", "Roam", true, () => StartRoam(false));
+                Prompt(x, bar, "C", "Drive", true, () => StartRoam(true));
+            }
 
             float right = W - 18f;
             right -= PromptWidth("Esc", "Menu");

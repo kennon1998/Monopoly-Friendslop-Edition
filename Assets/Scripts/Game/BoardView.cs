@@ -232,6 +232,9 @@ namespace Monopoly.Game
         /// <summary>The board camera (Explore City switches it off and flies the camera itself).</summary>
         public CameraDirector Director => director;
 
+        /// <summary>The living city (roam mode takes over its citizens and cars).</summary>
+        public CityView City => city;
+
         /// <summary>
         /// The city flyover once turn order is settled (about 11 seconds, skippable): a swoop down past GO onto the
         /// boardwalk, low along the promenade with the skyline rising, round the jail corner over the rail yard, up

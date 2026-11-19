@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace Monopoly.Game
 {
@@ -11,9 +12,9 @@ namespace Monopoly.Game
     /// <item>For sale: a FOR SALE board hanging from a post arm, swaying in the breeze.</item>
     /// <item>Bought (or traded): the sign flies off, the old building sinks and the new one pops up in a burst of
     /// confetti in the owner's color.</item>
-    /// <item>A house or hotel built: scaffolding goes up, a tower crane rises beside the lot with its jib swinging,
-    /// and the building grows floor by floor in puffs of dust, then the crane and scaffold come down. A hotel
-    /// finishes with fireworks.</item>
+    /// <item>A house or hotel built: scaffolding springs up with builders on it, a tower crane climbs beside the lot
+    /// and swings a load over the roof for each floor, which rises with a squash and stretch in puffs of dust and
+    /// sparks; it ends in a pop of confetti and the site packs up. A hotel finishes with a big fireworks show.</item>
     /// <item>A house sold: the building lowers back down in a cloud of dust.</item>
     /// <item>Mortgaged: the building goes gray and a red MORTGAGED banner unrolls across its front, crossed with
     /// chains and a padlock that swings. Mortgage lifted: a burst of gold sparkles and a little bounce.</item>
@@ -39,6 +40,14 @@ namespace Monopoly.Game
 
         /// <summary>A fountain's droplets: (drop, fountain, top height, phase, heading).</summary>
         readonly List<(Transform drop, Transform fountain, float top, float phase, float heading)> drops = new List<(Transform, Transform, float, float, float)>();
+
+        /// <summary>Each lot's construction site while it stands, so a newer change on the lot clears it at once.</summary>
+        readonly Dictionary<Lot, GameObject> sites = new Dictionary<Lot, GameObject>();
+
+        /// <summary>Firework shows and flash lights playing now; past a few, new ones are trimmed so a city of hotels stays smooth.</summary>
+        int fireworkShows, flashes;
+
+        enum Burst { Peony, Ring, Willow, Crackle }
 
         Change Classify(Lot lot, int level, int owner, bool mortgaged)
         {
@@ -72,6 +81,12 @@ namespace Monopoly.Game
             var t = building.transform;
             float top = Height(building);
             var owner = lot.Owner >= 0 ? BoardView.PlayerColors[lot.Owner] : Color.white;
+            // A build still going up here is superseded: its crane and scaffolding go now, not after it finishes.
+            if (sites.TryGetValue(lot, out var stale))
+            {
+                if (stale != null) Destroy(stale);
+                sites.Remove(lot);
+            }
             switch (change)
             {
                 case Change.Appear:
@@ -111,7 +126,7 @@ namespace Monopoly.Game
                     break;
                 case Change.Built:
                     Destroy(old);
-                    yield return Construct(lot, t, oldTop, top, lot.Level == 5);
+                    yield return Construct(lot, t, oldTop, top, lot.Level == 5, owner);
                     break;
                 case Change.Demolished:
                     Destroy(old);
@@ -234,22 +249,34 @@ namespace Monopoly.Game
         // ---- building and selling ----
 
         /// <summary>
-        /// Scaffolding and a tower crane go up, the building grows from its old height a floor at a time with puffs
-        /// of dust while the crane's jib swings, then the crane and scaffolding come down. A hotel ends in fireworks.
+        /// Scaffolding springs up and a tower crane climbs its mast beside the lot, slewing its jib in. Then, a floor at
+        /// a time, the jib swings its load over the roof and the new floor goes up: it dips first, stretches thin as it
+        /// rises, overshoots and lands with a squash and a wobble, in a puff of dust and welding sparks, while builders
+        /// in hard hats hammer away on the scaffold, climbing as the building grows. On completion the building settles
+        /// with a last squash, confetti in the owner's color pops off the roof, the scaffold drops and the crane swings
+        /// away and climbs back down. A hotel ends in fireworks. About 2.6 seconds for a house, 3.5 for a hotel.
         /// </summary>
-        IEnumerator Construct(Lot lot, Transform building, float oldTop, float newTop, bool hotel)
+        IEnumerator Construct(Lot lot, Transform building, float oldTop, float newTop, bool hotel, Color owner)
         {
             float from = Mathf.Clamp(oldTop / Mathf.Max(0.01f, newTop), 0.05f, 1f);
             building.localScale = new Vector3(1f, from, 1f);
             var site = new GameObject("Construction").transform;
             site.SetParent(root, false);
             site.SetPositionAndRotation(building.position, building.rotation);
+            var siteObject = site.gameObject;
+            sites[lot] = siteObject;
             float w = lot.Width;
-            var scaffold = Scaffold(site, w * 0.98f, w * 0.82f, newTop + 0.04f);
+            float scaffoldHeight = newTop + 0.04f;
+            var scaffold = Scaffold(site, w * 0.98f, w * 0.82f, scaffoldHeight).transform;
+            // The scaffold's lift height (as ScaffoldModules stretches it), so the builders stand on its planks.
+            float lift = scaffoldHeight / Mathf.Max(1, Mathf.RoundToInt(scaffoldHeight / 0.11f));
+            var (crew, arms) = Crew(site, w * 0.49f + 0.025f, w * 0.41f + 0.025f);
+
             Transform jib = null;
             var mastHolder = new GameObject("Crane").transform;
             mastHolder.SetParent(site, false);
-            mastHolder.localPosition = new Vector3(w * 0.62f, 0f, w * 0.15f);
+            var mastAt = new Vector3(w * 0.62f, 0f, w * 0.15f);
+            mastHolder.localPosition = mastAt;
             float mastHeight = newTop + 0.3f;
             // The LotFx mast is stacked from lattice sections (baked into one mesh); the older Vehicles mast is stretched.
             bool sections = FxParts("CraneSection") != null;
@@ -267,7 +294,7 @@ namespace Monopoly.Game
                 if (!sections) mastHolder.localScale = new Vector3(1f, mastHeight, 1f);
                 var topHolder = new GameObject("Crane Top").transform;
                 topHolder.SetParent(site, false);
-                topHolder.localPosition = mastHolder.localPosition + Vector3.up * mastHeight;
+                topHolder.localPosition = mastAt + Vector3.up * mastHeight;
                 topHolder.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 jib = topHolder;
                 // The LotFx top carries its own trolley, hook and beam load at 0.3 along the jib.
@@ -278,41 +305,167 @@ namespace Monopoly.Game
                     Box(topHolder, kit.Lit(new Color(0.85f, 0.55f, 0.15f)), new Vector3(0.3f, -0.31f, 0f), new Vector3(0.06f, 0.012f, 0.016f));
                 }
             }
+            var mastScale = mastHolder.localScale;
 
-            // Everything rises out of the lot together.
-            for (float k = 0f; k < 1f; k += Step / 0.35f)
+            // How far (degrees) the jib swings off the building between loads; it alternates sides floor by floor.
+            const float slewOut = 65f;
+            static float Side(int floor) => floor % 2 == 0 ? 1f : -1f;
+
+            // Sets the site: the scaffold's height (0 to 1, may overshoot), how far up its mast the crane has climbed
+            // (the jib rides up with it, unfolding) and the jib's swing off the building.
+            void Pose(float scaffoldUp, float craneUp, float slew)
             {
+                scaffold.localScale = new Vector3(1f, Mathf.Max(0.01f, scaffoldUp), 1f);
+                float crewSize = Mathf.Clamp01(scaffoldUp);
+                for (int i = 0; i < crew.Length; i++) crew[i].localScale = Vector3.one * Mathf.Max(0.01f, crewSize);
+                mastHolder.localScale = new Vector3(mastScale.x, mastScale.y * Mathf.Max(0.01f, craneUp), mastScale.z);
+                if (jib == null) return;
+                jib.localPosition = mastAt + Vector3.up * (mastHeight * craneUp);
+                jib.localScale = Vector3.one * Mathf.Max(0.01f, Ease.OutBack(Mathf.Clamp01(craneUp * 1.25f)));
+                jib.localRotation = Quaternion.Euler(0f, 180f + slew, 0f);
+            }
+
+            // The builders hammer, and each climbs to the plank just under the growing roof (lower ones a lift lower).
+            void Work(float height, float time)
+            {
+                for (int i = 0; i < crew.Length; i++)
+                {
+                    float plank = Mathf.Max(0f, (Mathf.Floor((height - 0.05f) / lift) - (i == 1 ? 1 : 0)) * lift);
+                    var p = crew[i].localPosition;
+                    p.y = Mathf.MoveTowards(p.y, plank, 0.6f * Step);
+                    crew[i].localPosition = p;
+                    arms[i].localRotation = Quaternion.Euler(-70f + Mathf.Abs(Mathf.Sin(time * 9f + i * 2.1f)) * 80f, 0f, 0f);
+                }
+            }
+
+            try
+            {
+                // Scaffolding springs up; the crane climbs a beat behind it, swinging its jib round from the back.
+                for (float k = 0f; k < 1f; k += Step / 0.5f)
+                {
+                    if (site == null) yield break;
+                    float crane = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k * 1.4f - 0.3f));
+                    Pose(Ease.OutBack(Mathf.Clamp01(k * 1.4f)), crane, Mathf.Lerp(160f, slewOut * Side(0), crane));
+                    yield return null;
+                }
                 if (site == null) yield break;
-                site.localScale = new Vector3(1f, Mathf.Max(0.01f, Ease.OutBack(k)), 1f);
-                yield return null;
-            }
-            if (site == null) yield break;
-            site.localScale = Vector3.one;
+                Pose(1f, 1f, slewOut * Side(0));
 
-            int floors = Mathf.Max(2, Mathf.RoundToInt((1f - from) * newTop / 0.11f));
-            float duration = hotel ? 2.2f : 1.4f;
-            for (float k = 0f; k < 1f; k += Step / duration)
-            {
-                if (building == null) break;
-                // A floor at a time: each floor eases up, then holds while the next is set.
-                float f = k * floors, done = Mathf.Floor(f), part = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((f - done) * 1.6f));
-                building.localScale = new Vector3(1f, Mathf.Lerp(from, 1f, (done + part) / floors), 1f);
-                if (jib != null) jib.localRotation = Quaternion.Euler(0f, 180f + Mathf.Sin(k * Mathf.PI * 3f) * 50f, 0f);
-                if (Mathf.Repeat(f, 1f) < Step / duration * floors) Dust(lot.Center, w, 5, 0.5f);
-                yield return null;
-            }
-            if (building != null) building.localScale = Vector3.one;
-            Dust(lot.Center, w, 10, 0.8f);
-            if (hotel) StartCoroutine(Fireworks(lot.Center + Vector3.up * (Base + newTop)));
+                int floors = Mathf.Max(2, Mathf.RoundToInt((1f - from) * newTop / 0.11f));
+                float duration = hotel ? 2.4f : 1.5f, time = 0f;
+                int landed = -1;
+                for (float k = 0f; k < 1f; k += Step / duration)
+                {
+                    if (site == null || building == null) yield break;
+                    time += Step;
+                    float f = k * floors, q = f - Mathf.Floor(f);
+                    int n = Mathf.Min(floors - 1, (int)f);
+                    // Each floor: the jib swings the load in (first fifth), the floor goes up (to 0.7), then it settles
+                    // while the jib swings out to the other side for the next load.
+                    float rise = Mathf.Clamp01((q - 0.2f) / 0.5f);
+                    float level = Mathf.Lerp(from, 1f, (n + BackInOut(rise)) / floors);
+                    float wobble = q > 0.7f ? Mathf.Sin((q - 0.7f) / 0.3f * Mathf.PI * 2f) * 0.045f * (1f - (q - 0.7f) / 0.3f) : 0f;
+                    float thin = Mathf.Sin(rise * Mathf.PI) * 0.05f;
+                    building.localScale = new Vector3(1f - thin + wobble, level * (1f - wobble), 1f - thin + wobble);
+                    float slew = slewOut * (Side(n) * (1f - Mathf.SmoothStep(0f, 1f, q / 0.2f)) + Side(n + 1) * Mathf.SmoothStep(0f, 1f, (q - 0.75f) / 0.25f));
+                    Pose(1f, 1f, slew);
+                    Work(newTop * level, time);
+                    if (q >= 0.7f && landed < n)
+                    {
+                        landed = n;
+                        Landing(building.position + Vector3.up * (newTop * level), site, w);
+                        Dust(lot.Center, w, 3, 0.5f);
+                    }
+                    yield return null;
+                }
+                if (site == null || building == null) yield break;
 
-            for (float k = 0f; k < 1f; k += Step / 0.45f)
-            {
-                if (site == null) yield break;
-                site.localScale = new Vector3(1f, Mathf.Max(0.01f, 1f - k * k), 1f);
-                yield return null;
+                // Done: one last squash and settle, a pop of confetti off the roof, and the site packs up.
+                var roofTop = building.position + Vector3.up * newTop;
+                Dust(lot.Center, w, hotel ? 16 : 10, 0.8f);
+                Confetti(roofTop + Vector3.up * 0.05f, owner, hotel ? 48 : 22);
+                Sparkle(roofTop, hotel ? 20 : 10);
+                if (hotel) StartCoroutine(Fireworks(roofTop, owner));
+                float park = slewOut * Side(floors);
+                for (float k = 0f; k < 1f; k += Step / 0.6f)
+                {
+                    if (site == null) yield break;
+                    if (building != null)
+                    {
+                        float s = 1f - Mathf.Sin(k * Mathf.PI * 2f) * 0.08f * (1f - k);
+                        building.localScale = new Vector3(1f / Mathf.Sqrt(s), s, 1f / Mathf.Sqrt(s));
+                    }
+                    float crane = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k * 1.4f - 0.3f));
+                    Pose(1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k * 1.3f)), crane, Mathf.Lerp(park, park * 2.4f, 1f - crane));
+                    Work(newTop, time += Step);
+                    yield return null;
+                }
+                if (building != null) building.localScale = Vector3.one;
             }
-            if (site != null) Destroy(site.gameObject);
-            if (scaffold != null) Destroy(scaffold);
+            finally
+            {
+                // However it ends (finished, superseded, or its building replaced), nothing of the site is left.
+                if (site != null) Destroy(site.gameObject);
+                if (sites.TryGetValue(lot, out var current) && ReferenceEquals(current, siteObject)) sites.Remove(lot);
+            }
+        }
+
+        /// <summary>Ease in and out that pulls back a little before it starts and overshoots a little before it settles.</summary>
+        static float BackInOut(float t)
+        {
+            const float c = 1.70158f * 1.525f;
+            if (t < 0.5f) return 2f * t * t * ((c + 1f) * 2f * t - c);
+            float u = 2f * t - 2f;
+            return (u * u * ((c + 1f) * u + c) + 2f) / 2f;
+        }
+
+        /// <summary>
+        /// Three builders in orange vests, jeans and yellow hard hats on the front of the scaffold (a <paramref name="hw"/>
+        /// by <paramref name="hd"/> half footprint), facing the wall, each with a hammering arm. Returns them and their arms.
+        /// </summary>
+        (Transform[] crew, Transform[] arms) Crew(Transform site, float hw, float hd)
+        {
+            var vest = kit.Lit(new Color(1f, 0.45f, 0.08f), 0f, 0.3f);
+            var hat = kit.Lit(new Color(1f, 0.84f, 0.12f), 0f, 0.6f);
+            var skin = kit.Lit(new Color(0.84f, 0.63f, 0.48f), 0f, 0.3f);
+            var jeans = kit.Lit(new Color(0.2f, 0.27f, 0.45f), 0f, 0.2f);
+            var crew = new Transform[3];
+            var arms = new Transform[3];
+            for (int i = 0; i < crew.Length; i++)
+            {
+                var man = new GameObject("Builder").transform;
+                man.SetParent(site, false);
+                man.localPosition = new Vector3((i - 1) * hw * 0.6f, 0f, -hd - 0.012f);
+                Box(man, jeans, new Vector3(0f, 0.009f, 0f), new Vector3(0.012f, 0.018f, 0.008f));
+                Box(man, vest, new Vector3(0f, 0.026f, 0f), new Vector3(0.016f, 0.017f, 0.01f));
+                kit.Ball(man, skin, new Vector3(0f, 0.04f, 0f), Vector3.one * 0.011f);
+                kit.Ball(man, hat, new Vector3(0f, 0.045f, 0f), new Vector3(0.014f, 0.007f, 0.014f));
+                var arm = new GameObject("Arm").transform;
+                arm.SetParent(man, false);
+                arm.localPosition = new Vector3(0.0105f, 0.032f, 0f);
+                Box(arm, vest, new Vector3(0f, -0.007f, 0f), new Vector3(0.005f, 0.015f, 0.005f));
+                foreach (var r in man.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                crew[i] = man;
+                arms[i] = arm;
+            }
+            return (crew, arms);
+        }
+
+        /// <summary>A floor lands at <paramref name="roof"/>: dust puffs out over the edges and welding sparks spray.</summary>
+        void Landing(Vector3 roof, Transform site, float w)
+        {
+            var dust = kit.Lit(new Color(0.72f, 0.68f, 0.62f), 0f, 0f);
+            var spark = kit.Lit(new Color(1f, 0.72f, 0.25f), 0.6f, 0.9f);
+            for (int i = 0; i < 8; i++)
+            {
+                var out_ = site.rotation * (Quaternion.Euler(0f, i * 45f + Random.Range(-15f, 15f), 0f) * Vector3.forward);
+                AddBit(dust, roof + out_ * w * 0.4f, Vector3.one * Random.Range(0.03f, 0.05f), out_ * Random.Range(0.12f, 0.25f) + Vector3.up * 0.05f, Random.Range(0.4f, 0.6f), -0.05f, true, 1.3f);
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                var at = roof + site.rotation * new Vector3(Random.Range(-0.4f, 0.4f) * w, 0f, -0.4f * w);
+                AddBit(spark, at, Vector3.one * 0.008f, Random.onUnitSphere * Random.Range(0.2f, 0.45f) + Vector3.up * 0.35f, Random.Range(0.3f, 0.5f), 2.2f, false);
+            }
         }
 
         /// <summary>Scaffolding around a w x d footprint: poles at the corners and along the faces, planks every floor.</summary>
@@ -424,12 +577,14 @@ namespace Monopoly.Game
 
         // ---- effects ----
 
-        void AddBit(Material m, Vector3 position, Vector3 size, Vector3 velocity, float life, float gravity, bool ball, float grow = 0f)
+        Bit AddBit(Material m, Vector3 position, Vector3 size, Vector3 velocity, float life, float gravity, bool ball, float grow = 0f)
         {
             var g = ball ? kit.Ball(root, m, Vector3.zero, size) : kit.Box(root, m, Vector3.zero, size);
             g.transform.position = position;
             g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            bits.Add(new Bit { T = g.transform, Velocity = velocity, Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(200f, 720f) * (ball ? 0f : 1f), Scale = size, Life = life, Gravity = gravity, Grow = grow });
+            var bit = new Bit { T = g.transform, Velocity = velocity, Spin = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(200f, 720f) * (ball ? 0f : 1f), Scale = size, Life = life, Gravity = gravity, Grow = grow };
+            bits.Add(bit);
+            return bit;
         }
 
         /// <summary>
@@ -541,19 +696,175 @@ namespace Monopoly.Game
                 AddBit(gold, at, Vector3.one * 0.018f, UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(0.3f, 0.7f) + Vector3.up * 0.3f, 0.9f, 0.6f, true);
         }
 
-        IEnumerator Fireworks(Vector3 top)
+        /// <summary>Firework star colors besides the owner's: red, sky blue, gold, green, magenta, silver.</summary>
+        static readonly Color[] FireworkColors =
         {
-            var colors = new[] { new Color(1f, 0.3f, 0.3f), new Color(0.3f, 0.7f, 1f), new Color(1f, 0.85f, 0.3f), new Color(0.5f, 1f, 0.5f), new Color(1f, 0.5f, 1f) };
-            for (int b = 0; b < 4; b++)
+            new Color(1f, 0.25f, 0.22f), new Color(0.3f, 0.7f, 1f), new Color(1f, 0.82f, 0.3f),
+            new Color(0.4f, 1f, 0.45f), new Color(1f, 0.4f, 0.95f), new Color(0.92f, 0.94f, 1f),
+        };
+
+        /// <summary>
+        /// A hotel's grand finale over its roof <paramref name="top"/>: seven shells climb on sparkling trails and burst
+        /// high over the city in turn (peony, ring, gold willow with falling glitter, crackle), the first and last in
+        /// the owner's color, each flashing light over the rooftops; then a ragged volley of five and one big shell in
+        /// the owner's color. About 6 seconds. Past a few shows at once (every lot dressed as a hotel at a key press),
+        /// later ones fire a single shell, so the frame rate holds.
+        /// </summary>
+        IEnumerator Fireworks(Vector3 top, Color owner)
+        {
+            if (fireworkShows >= 8) yield break;
+            bool small = fireworkShows >= 3;
+            fireworkShows++;
+            try
             {
-                var burst = top + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), UnityEngine.Random.Range(0.5f, 0.9f), UnityEngine.Random.Range(-0.3f, 0.3f));
-                var m = kit.Lit(colors[(b + UnityEngine.Random.Range(0, 5)) % colors.Length], 0f, 0.9f);
-                // The rocket, then the burst where it pops.
-                AddBit(m, top, Vector3.one * 0.02f, (burst - top) / 0.35f, 0.35f, 0f, true);
-                for (float d = 0f; d < 0.35f; d += Step) yield return null;
-                for (int i = 0; i < 28; i++)
-                    AddBit(m, burst, Vector3.one * 0.022f, UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(0.4f, 0.65f), 1.1f, 0.5f, true);
-                for (float d = 0f; d < 0.25f; d += Step) yield return null;
+                // Small shows (many hotels finishing together) launch at scattered moments rather than in one frame.
+                if (small) for (float d = 0f, wait = Random.Range(0f, 1.2f); d < wait; d += Step) yield return null;
+                int shells = small ? 1 : 7;
+                for (int i = 0; i < shells; i++)
+                {
+                    var color = i == 0 || i == shells - 1 ? owner : FireworkColors[Random.Range(0, FireworkColors.Length)];
+                    StartCoroutine(Shell(top, color, small ? Burst.Peony : (Burst)(i % 4), !small, small ? 0.75f : 1f));
+                    for (float d = 0f, gap = Random.Range(0.35f, 0.55f); d < gap; d += Step) yield return null;
+                }
+                if (small) yield break;
+                for (float d = 0f; d < 0.5f; d += Step) yield return null;
+                for (int i = 0; i < 5; i++)
+                {
+                    StartCoroutine(Shell(top, FireworkColors[(i * 2 + 1) % FireworkColors.Length], (Burst)Random.Range(0, 4), i % 2 == 0, 0.9f));
+                    for (float d = 0f, gap = Random.Range(0.08f, 0.16f); d < gap; d += Step) yield return null;
+                }
+                for (float d = 0f; d < 0.45f; d += Step) yield return null;
+                StartCoroutine(Shell(top, owner, Burst.Peony, true, 1.4f));
+            }
+            finally { fireworkShows--; }
+        }
+
+        /// <summary>
+        /// One shell: it whistles up from the roof on a trail of sparks, wobbling a little and slowing at the top, and
+        /// bursts as <paramref name="kind"/> with a white pop and (if <paramref name="flash"/>) a flash of light.
+        /// <paramref name="size"/> scales its height and spread; everything scales with the board.
+        /// </summary>
+        IEnumerator Shell(Vector3 top, Color color, Burst kind, bool flash, float size)
+        {
+            float u = BoardLayout.Scale * size;
+            var launch = top + new Vector3(Random.Range(-0.12f, 0.12f), 0.02f, Random.Range(-0.12f, 0.12f));
+            var burst = top + new Vector3(Random.Range(-0.6f, 0.6f) * BoardLayout.Scale, Random.Range(1.0f, 1.5f) * u, Random.Range(-0.6f, 0.6f) * BoardLayout.Scale);
+            // Over-bright base colors so the stars read as glowing against the sunlit city.
+            var star = kit.Lit(color * 1.5f, 0f, 0.9f);
+            var hot = kit.Lit(Color.Lerp(color, Color.white, 0.6f) * 1.5f, 0f, 0.9f);
+            var gold = kit.Lit(new Color(1.5f, 1.15f, 0.5f), 0.3f, 0.9f);
+            var pop = kit.Lit(new Color(1.6f, 1.6f, 1.6f), 0f, 0.9f);
+
+            var head = kit.Ball(root, hot, Vector3.zero, Vector3.one * 0.03f * u).transform;
+            head.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            float climb = Random.Range(0.55f, 0.7f), phase = Random.Range(0f, 6f), trail = 0f;
+            for (float k = 0f; k < 1f; k += Step / climb)
+            {
+                if (head == null) yield break;
+                float e = 1f - (1f - k) * (1f - k);
+                head.position = Vector3.Lerp(launch, burst, e) + new Vector3(Mathf.Sin(k * 20f + phase), 0f, Mathf.Cos(k * 17f + phase)) * (0.02f * u * (1f - k));
+                // The trail: a spark left behind about 50 times a second (whatever the frame rate), drifting down and dying fast.
+                if ((trail -= Step) <= 0f)
+                {
+                    trail = 0.02f;
+                    AddBit(gold, head.position, Vector3.one * 0.012f * u, Spread(-0.1f * u, 0.05f * u), Random.Range(0.25f, 0.45f), 0.6f * u, false);
+                }
+                yield return null;
+            }
+            if (head == null) yield break;
+            Destroy(head.gameObject);
+
+            AddBit(pop, burst, Vector3.one * 0.14f * u, Vector3.zero, 0.16f, 0f, true, 1.8f);
+            if (flash) StartCoroutine(Flash(burst, Color.Lerp(color, Color.white, 0.35f), 5f * u));
+            float speed = 0.7f * u, g = 0.3f * u, starSize = 0.04f * u;
+            // Star counts grow with the shell's size squared: small shells are sparse, the big closing one is dense.
+            float many = size * size;
+            switch (kind)
+            {
+                case Burst.Peony:
+                    // A sphere of stars with a hot white core.
+                    for (int i = 0, n = Mathf.RoundToInt(56 * many); i < n; i++)
+                        AddBit(star, burst, Vector3.one * starSize, Random.onUnitSphere * speed * Random.Range(0.92f, 1.05f), Random.Range(1.2f, 1.6f), g, true);
+                    for (int i = 0; i < 14; i++)
+                        AddBit(hot, burst, Vector3.one * starSize * 0.7f, Random.onUnitSphere * speed * 0.45f, 0.9f, g, true);
+                    break;
+                case Burst.Ring:
+                {
+                    // A ring on a tilted plane, with a few stars in the middle.
+                    var axis = Quaternion.Euler(Random.Range(-55f, 55f), Random.Range(0f, 360f), 0f) * Vector3.up;
+                    var spoke = Vector3.Cross(axis, Vector3.right).normalized;
+                    int ring = Mathf.RoundToInt(40 * many);
+                    for (int i = 0; i < ring; i++)
+                        AddBit(star, burst, Vector3.one * starSize, Quaternion.AngleAxis(i * 360f / ring, axis) * spoke * speed, Random.Range(1.3f, 1.5f), g * 0.6f, true);
+                    for (int i = 0; i < 10; i++)
+                        AddBit(pop, burst, Vector3.one * starSize * 0.6f, Random.onUnitSphere * speed * 0.3f, 0.8f, g, true);
+                    break;
+                }
+                case Burst.Willow:
+                {
+                    // Slow gold stars that droop and leave falling glitter behind them like willow branches.
+                    var stars = new Bit[Mathf.RoundToInt(36 * many)];
+                    for (int i = 0; i < stars.Length; i++)
+                        stars[i] = AddBit(gold, burst, Vector3.one * starSize * 0.8f, Random.onUnitSphere * speed * 0.6f + Vector3.up * 0.15f * u, Random.Range(2f, 2.4f), g * 1.3f, true);
+                    for (int i = 0; i < 10; i++)
+                        AddBit(star, burst, Vector3.one * starSize, Random.onUnitSphere * speed * 0.5f, 1.2f, g, true);
+                    for (float d = 0f, next = 0f; d < 1.8f; d += Step)
+                    {
+                        if ((next -= Step) <= 0f)
+                        {
+                            next = 0.06f;
+                            for (int n = 0; n < 8; n++)
+                            {
+                                var s = stars[Random.Range(0, stars.Length)];
+                                if (s.T != null && s.Age < s.Life * 0.9f)
+                                    AddBit(gold, s.T.position, Vector3.one * 0.01f * u, Vector3.down * 0.05f * u, Random.Range(0.5f, 0.8f), 0.15f * u, false);
+                            }
+                        }
+                        yield return null;
+                    }
+                    break;
+                }
+                case Burst.Crackle:
+                    // A quick burst, then the air around it crackles with white and gold pops in waves.
+                    for (int i = 0, n = Mathf.RoundToInt(32 * many); i < n; i++)
+                        AddBit(star, burst, Vector3.one * starSize, Random.onUnitSphere * speed * Random.Range(0.8f, 1f), Random.Range(0.6f, 0.8f), g, true);
+                    for (float d = 0f; d < 0.55f; d += Step) yield return null;
+                    for (int wave = 0; wave < 4; wave++)
+                    {
+                        var center = burst + Vector3.down * (0.12f * u * wave);
+                        for (int i = 0; i < 14; i++)
+                            AddBit(i % 3 == 0 ? gold : pop, center + Random.insideUnitSphere * 0.55f * u, Vector3.one * 0.022f * u, Random.onUnitSphere * 0.15f * u, Random.Range(0.18f, 0.3f), 0f, false);
+                        for (float d = 0f; d < 0.1f; d += Step) yield return null;
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>A point light at a burst that lights the rooftops below and fades fast (at most four at once).</summary>
+        IEnumerator Flash(Vector3 at, Color color, float range)
+        {
+            if (flashes >= 4) yield break;
+            flashes++;
+            var light = new GameObject("Firework Flash").AddComponent<Light>();
+            light.transform.SetParent(root, false);
+            light.transform.position = at;
+            light.type = LightType.Point;
+            light.shadows = LightShadows.None;
+            light.color = color;
+            light.range = range;
+            try
+            {
+                for (float k = 0f; k < 1f; k += Step / 0.45f)
+                {
+                    if (light == null) yield break;
+                    light.intensity = 8f * (1f - k) * (1f - k);
+                    yield return null;
+                }
+            }
+            finally
+            {
+                flashes--;
+                if (light != null) Destroy(light.gameObject);
             }
         }
 

@@ -2,6 +2,15 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-19: Roam the city once bankrupt, bigger fireworks, livelier building
+
+### Added
+- **Roam once bankrupt.** While your seat is bankrupt and the game goes on, the prompt bar shows **V Roam** and **C Drive**. V takes over the citizen nearest the camera: WASD walks, hold right mouse to look, scroll zooms, Shift runs, Space jumps. C puts you in the nearest downtown car: W accelerates, S brakes then reverses, A/D steer, Shift boosts, Space handbrakes. E gets into a car within reach or out of the one you drive. You can go anywhere: the city, the board and the world around it (soft limit 80 units out). V or Esc goes back to the game; the citizen and cars return to their routes. A ticker shows whose turn it is and the latest events while you roam, and the game keeps running underneath. In hot seat it is offered when any seat is bankrupt.
+
+### Changed
+- **Hotel fireworks are much bigger:** about 6 seconds of shells on sparkling trails bursting high over the city, about 2.5 times wider than before, in four styles (peony, ring, gold willow, crackle), opening and closing in the owner's color, with a volley and a big closing shell. Bursts briefly light the rooftops. When many hotels finish at once, only the first few get the full show.
+- **Building up:** scaffolding springs up with builders in hard hats hammering on it and climbing as it grows. The crane climbs in, unfolds its jib and swings each load over the roof. Each new floor dips, stretches up, overshoots and lands with a squash, dust and welding sparks. When it's finished, confetti in the owner's color pops off the roof, then the scaffold and crane come down. A house takes about 2.6 seconds and a hotel 3.5, and a lot that changes again mid-build is cleaned up at once.
+
 ## 2026-11-19: Build the city one house at a time in Explore City
 
 ### Added

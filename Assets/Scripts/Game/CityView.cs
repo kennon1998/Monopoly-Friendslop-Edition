@@ -58,6 +58,8 @@ namespace Monopoly.Game
             public float Speed, Distance;
             /// <summary>The path segment the car was on last frame (where the next segment search starts).</summary>
             public int Segment;
+            /// <summary>Taken off its loop by a roaming player (CityView.Roam): driven, or parked where they left it.</summary>
+            public bool Driven;
         }
 
         ModelKit kit;
@@ -497,9 +499,11 @@ namespace Monopoly.Game
         void Update()
         {
             float dt = Time.deltaTime, time = Time.time;
+            UpdateRoam();
             for (int n = 0; n < cars.Count; n++)
             {
                 var car = cars[n];
+                if (car.Driven) continue;
                 float total = car.Cumulative[car.Path.Length];
                 car.Distance = (car.Distance + car.Speed * dt) % total;
                 int seg = car.Segment = PathSegment(car.Cumulative, car.Path.Length - 1, car.Distance, car.Segment);

@@ -28,6 +28,8 @@ namespace Monopoly.Game
             public bool Spectator;
             /// <summary>An inmate in the jail cell, only drawn while the cell is down; wears the jail's own colors.</summary>
             public bool Inmate;
+            /// <summary>Taken over by a roaming bankrupt player (CityView.Roam); Hidden while they drive a car.</summary>
+            public bool Possessed, Hidden;
             public Material ShirtMat, SkinMat;
         }
 
@@ -230,10 +232,11 @@ namespace Monopoly.Game
             {
                 var c = citizens[n];
                 if (c.Inmate && cellDrop < 0.9f) continue;
-                if (c.Path != null) c.Position = c.Path.Position;
+                if (c.Hidden) continue;
+                if (c.Path != null && !c.Possessed) c.Position = c.Path.Position;
                 if ((c.Position - eye).sqrMagnitude > DrawDistance * DrawDistance) continue;
                 // Walkers face along their path; only the ones being drawn need it worked out.
-                if (c.Path != null) c.Yaw = Mathf.Atan2(c.Path.Heading.x, c.Path.Heading.z) * Mathf.Rad2Deg;
+                if (c.Path != null && !c.Possessed) c.Yaw =Mathf.Atan2(c.Path.Heading.x, c.Path.Heading.z) * Mathf.Rad2Deg;
                 Pose(c, t);
             }
             foreach (var pair in batches)
