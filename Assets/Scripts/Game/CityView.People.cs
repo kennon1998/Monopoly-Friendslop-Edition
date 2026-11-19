@@ -30,7 +30,9 @@ namespace Monopoly.Game
             public bool Inmate;
             /// <summary>Taken over by a roaming bankrupt player (CityView.Roam); Hidden while they drive a car.</summary>
             public bool Possessed, Hidden;
-            public Material ShirtMat, SkinMat;
+            public Material ShirtMat, SkinMat, PantsMat;
+            /// <summary>Inmates only: drawn while this is below the number <see cref="inmatesShown"/> picked for the drop.</summary>
+            public int InmateSlot;
         }
 
         /// <summary>The colosseum empties once the game starts: its spectators are dropped (fewer people to draw).</summary>
@@ -105,10 +107,10 @@ namespace Monopoly.Game
             peopleHair = new[] { Instanced(new Color(0.15f, 0.1f, 0.07f)), Instanced(new Color(0.45f, 0.28f, 0.14f)), Instanced(new Color(0.9f, 0.78f, 0.45f)), Instanced(new Color(0.6f, 0.6f, 0.62f)) };
             dogMat = Instanced(new Color(0.62f, 0.44f, 0.28f));
             inmateShirt = Instanced(new Color(1f, 0.45f, 0.05f));
-            // Tan through to black.
+            // Pale through to black.
             inmateSkin = new[]
             {
-                Instanced(new Color(0.80f, 0.60f, 0.42f)), Instanced(new Color(0.64f, 0.44f, 0.29f)), Instanced(new Color(0.47f, 0.31f, 0.20f)),
+                Instanced(new Color(0.98f, 0.86f, 0.76f)), Instanced(new Color(0.93f, 0.76f, 0.62f)), Instanced(new Color(0.80f, 0.60f, 0.42f)), Instanced(new Color(0.64f, 0.44f, 0.29f)), Instanced(new Color(0.47f, 0.31f, 0.20f)),
                 Instanced(new Color(0.32f, 0.21f, 0.14f)), Instanced(new Color(0.18f, 0.12f, 0.08f)),
             };
         }
@@ -231,7 +233,7 @@ namespace Monopoly.Game
             for (int n = 0; n < citizens.Count; n++)
             {
                 var c = citizens[n];
-                if (c.Inmate && cellDrop < 0.9f) continue;
+                if (c.Inmate && (cellDrop < 0.9f || c.InmateSlot >= inmatesShown)) continue;
                 if (c.Hidden) continue;
                 if (c.Path != null && !c.Possessed) c.Position = c.Path.Position;
                 if ((c.Position - eye).sqrMagnitude > DrawDistance * DrawDistance) continue;
@@ -345,7 +347,7 @@ namespace Monopoly.Game
             // The batches for this citizen's colors, looked up once (in the order the parts first add to them).
             var shirtMat = c.ShirtMat != null ? c.ShirtMat : peopleShirts[c.Shirt];
             var skinMat = c.SkinMat != null ? c.SkinMat : peopleSkin[c.Skin];
-            var pants = Batch(legMesh, peoplePants[c.Pants]);
+            var pants = Batch(legMesh, c.PantsMat != null ? c.PantsMat : peoplePants[c.Pants]);
             var sleeve = Batch(armMesh, shirtMat);
             var hand = Batch(handMesh, skinMat);
             Leg(root, -1f, legSwing - legsForward, pants);

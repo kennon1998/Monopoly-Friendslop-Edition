@@ -5,7 +5,7 @@ namespace Monopoly.Game
 {
     /// <summary>
     /// The jail, souped up like Monopoly Plus's: a tall barred cell that drops over the In Jail square while anyone is
-    /// in jail (open between the bars, so the pieces stay in view), with inmates in orange shirts along its walls, a brick guard tower on the board's corner with a
+    /// in jail (open between the bars, so the pieces stay in view), with 7 to 10 inmates in orange jumpsuits along its walls, a brick guard tower on the board's corner with a
     /// searchlight that sweeps its beam round and red and blue lights flashing on its roof, two smaller towers at the ends of
     /// the corner, and chain-link fences topped with barbed wire along the promenade.
     /// </summary>
@@ -87,33 +87,43 @@ namespace Monopoly.Game
         }
 
         /// <summary>
-        /// Inmates in orange shirts, skin tan to black, in the bands along the cell's two long walls (clear of the
-        /// pieces' jail spots): a pair talking, two loners, one pacing and one doing jumping jacks.
+        /// Ten inmates in all-orange jumpsuits, skin pale to black, in the bands along the cell's two long walls
+        /// (clear of the pieces' jail spots): talkers, wavers, one pacing and some doing jumping jacks. Each time the
+        /// cell drops, 7 to 10 of them show (<see cref="inmatesShown"/>); they vanish when it lifts.
         /// </summary>
         void Inmates(Vector3 cell, float half)
         {
             var rng = new System.Random(1961);
             float wall = half - 0.11f;
+            int slot = 0;
             Citizen Inmate(Activity kind, float x, float z, float yaw)
             {
                 var c = new Citizen
                 {
-                    Kind = kind, Position = cell + new Vector3(x, 0f, z), Yaw = yaw, Inmate = true,
+                    Kind = kind, Position = cell + new Vector3(x, 0f, z), Yaw = yaw, Inmate = true, InmateSlot = slot++,
                     Scale = 0.95f + 0.12f * (float)rng.NextDouble(), Phase = (float)rng.NextDouble() * 10f,
-                    Pants = rng.Next(2) == 0 ? 1 : 3, Hair = rng.Next(3) == 0 ? -1 : 0,
-                    ShirtMat = inmateShirt, SkinMat = inmateSkin[rng.Next(inmateSkin.Length)],
+                    Hair = rng.Next(3) == 0 ? -1 : 0,
+                    ShirtMat = inmateShirt, PantsMat = inmateShirt, SkinMat = inmateSkin[slot % inmateSkin.Length],
                 };
                 citizens.Add(c);
                 return c;
             }
+            // The first seven always show; slots 7 to 9 only when the drop picks 8 to 10.
+            var pace = new[] { cell + new Vector3(-0.55f, 0f, -wall), cell + new Vector3(0.15f, 0f, -wall) };
+            Inmate(Activity.Walk, pace[0].x - cell.x, -wall, 90f).Path = AddMover(null, pace, 0.05f, 0.3f);
             Inmate(Activity.Chat, -0.42f, wall, 90f);
             Inmate(Activity.Chat, -0.33f, wall, -90f);
             Inmate(Activity.Chat, 0.12f, wall, 180f);
             Inmate(Activity.Wave, 0.5f, wall, 180f);
             Inmate(Activity.Jump, 0.45f, -wall, 0f);
-            var pace = new[] { cell + new Vector3(-0.55f, 0f, -wall), cell + new Vector3(0.15f, 0f, -wall) };
-            Inmate(Activity.Walk, pace[0].x - cell.x, -wall, 90f).Path = AddMover(null, pace, 0.05f, 0.3f);
+            Inmate(Activity.Chat, 0.28f, -wall, 0f);
+            Inmate(Activity.Jump, -0.1f, wall, 180f);
+            Inmate(Activity.Wave, 0.62f, -wall, 0f);
+            Inmate(Activity.Chat, 0.32f, wall, 180f);
         }
+
+        /// <summary>How many inmates (by <see cref="Citizen.InmateSlot"/>) show this time the cell is down.</summary>
+        int inmatesShown = 10;
 
         void GuardTower(Batcher b, Vector3 foot, float height, float width, string model, Material stone, Material roofMat, Material steel)
         {
@@ -260,7 +270,12 @@ namespace Monopoly.Game
         /// The big barred cell over In Jail drops down (with a bounce) while anyone is in jail and lifts away when the
         /// last prisoner leaves.
         /// </summary>
-        public void SetJailOccupied(bool occupied) => jailOccupied = occupied;
+        public void SetJailOccupied(bool occupied)
+        {
+            // A fresh drop (the cell is up) brings a new crowd of 7 to 10; topping up an occupied cell keeps it.
+            if (occupied && !jailOccupied && cellDrop < 0.9f) inmatesShown = Random.Range(7, 11);
+            jailOccupied = occupied;
+        }
 
         float alarmUntil;
 

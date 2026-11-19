@@ -2,6 +2,10 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-19: A fuller jail cell
+
+### Changed
+- **When the jail cell drops over someone going to jail, 7 to 10 inmates appear inside** (a new count each drop), all in orange jumpsuits (shirts and pants), with skin from pale to black. They talk, wave, pace and do jumping jacks along the walls, and vanish when the cell lifts.
 ## 2026-11-19: Roam the city once bankrupt, bigger fireworks, livelier building
 
 ### Added

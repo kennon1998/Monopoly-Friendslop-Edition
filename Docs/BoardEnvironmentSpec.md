@@ -2,7 +2,7 @@
 
 Reference: Monopoly Plus (Ubisoft / Asobo Studio, 2014) "Living Board" mode.
 
-This document describes the look and feel of the 3D environment surrounding and inside the board. Claude Code should read this alongside FigmaKitReference.md when building the board scene.
+This document describes the look and feel of the 3D environment surrounding and inside the board. Read it alongside FigmaKitReference.md when building the board scene.
 
 ## Concept
 
