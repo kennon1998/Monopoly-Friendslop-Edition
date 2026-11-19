@@ -2,6 +2,11 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-19: Jail cell key in Explore City
+
+### Added
+- **J in Explore City** drops the jail cell with its inmates, and J again lifts it.
+
 ## 2026-11-19: A fuller jail cell
 
 ### Changed

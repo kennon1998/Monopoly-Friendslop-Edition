@@ -17,7 +17,7 @@ namespace Monopoly.Game
     /// </list>
     /// F (or Tab) switches between them, starting free look from wherever the viewpoint was. The number keys show
     /// every property at a development level (U: for sale, 0: owned, 1 to 4 houses, 5 hotels), B builds one house at
-    /// a time across every lot up to hotels (B again pauses), M mortgages them all,
+    /// a time across every lot up to hotels (B again pauses), J drops or lifts the jail cell with its inmates, M mortgages them all,
     /// C cycles the owner, H hides the help, Esc goes back to the menu. Nothing here touches a real game.
     /// </summary>
     public sealed class CityExplorer : MonoBehaviour
@@ -51,7 +51,7 @@ namespace Monopoly.Game
         float yaw, pitch, speed = 3f, orbitAngle;
         Vector3 eyeVelocity, lookVelocity, eye, look;
         int level = -1, owner;
-        bool mortgaged, building;
+        bool mortgaged, building, jailDown;
         const float BuildInterval = 0.4f;
         float buildTimer;
         GUIStyle text, heading;
@@ -105,6 +105,7 @@ namespace Monopoly.Game
             if (kb.leftArrowKey.wasPressedThisFrame) GoTo(viewpoint - 1, false);
             if (kb.oKey.wasPressedThisFrame && !free) { orbit = !orbit; orbitAngle = 0f; }
             ReadDevelopment(kb);
+            if (kb.jKey.wasPressedThisFrame) view.City.SetJailOccupied(jailDown = !jailDown);
             if (kb.kKey.wasPressedThisFrame)
             {
                 // The ride-along cameras use the board camera, which Explore City otherwise keeps switched off.
@@ -256,7 +257,7 @@ namespace Monopoly.Game
                 ? "Right mouse: look   WASD: move   Q/E: down/up\nShift: fast   Scroll: speed   F: viewpoints"
                 : "Left/Right: next view   O: orbit   F: free look";
             GUI.Label(new Rect(r.x + 16f, r.y + 90f, r.width - 32f, 44f), help, text);
-            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nB: build one by one   M: mortgage   C: owner\nK: ride along   H: hide this   Esc: menu", text);
+            GUI.Label(new Rect(r.x + 16f, r.y + 138f, r.width - 32f, 66f), "U: for sale   0: owned   1-4: houses   5: hotels\nB: build one by one   M: mortgage   C: owner\nJ: jail cell   K: ride along   H: hide   Esc: menu", text);
         }
     }
 }
