@@ -436,30 +436,7 @@ namespace Monopoly.Game
             var r = Panel(620f, 640f, "Settings");
             float y = r.y + 66f;
 
-            Section(r, ref y, "Display");
-            var sizes = GameSettings.Resolutions;
-            int res = GameSettings.ResolutionIndex;
-            string resLabel = res >= 0 && res < sizes.Length ? $"{sizes[res].width} x {sizes[res].height}" : $"{Screen.width} x {Screen.height}";
-            int pick = Cycle(r, ref y, "Resolution", resLabel, res, sizes.Length);
-            if (pick != res && sizes.Length > 0) { GameSettings.ResolutionIndex = pick; GameSettings.Apply(); }
-            if (Toggle(r, ref y, "Fullscreen", GameSettings.Fullscreen, out bool full)) { GameSettings.Fullscreen = full; GameSettings.Apply(); }
-            if (Toggle(r, ref y, "VSync", GameSettings.VSync, out bool vsync)) { GameSettings.VSync = vsync; GameSettings.Apply(); }
-            GUI.enabled = !GameSettings.VSync;
-            int fps = Cycle(r, ref y, "Frame rate cap", GameSettings.FpsLabel(GameSettings.FpsIndex), GameSettings.FpsIndex, GameSettings.FpsOptions.Length);
-            if (fps != GameSettings.FpsIndex) { GameSettings.FpsIndex = fps; GameSettings.Apply(); }
-            GUI.enabled = true;
-            var names = QualitySettings.names;
-            int quality = Cycle(r, ref y, "Graphics quality", names.Length > 0 ? names[GameSettings.Quality] : "Default", GameSettings.Quality, names.Length);
-            if (quality != GameSettings.Quality) { GameSettings.Quality = quality; GameSettings.Apply(); }
-
-            Section(r, ref y, "Sound");
-            GameSettings.MasterVolume = Slider(r, ref y, "Master volume", GameSettings.MasterVolume);
-            GameSettings.MusicVolume = Slider(r, ref y, "Music", GameSettings.MusicVolume);
-            GameSettings.EffectsVolume = Slider(r, ref y, "Effects", GameSettings.EffectsVolume);
-
-            Section(r, ref y, "Gameplay");
-            int speed = Cycle(r, ref y, "Animation speed", GameSettings.AnimationSpeed + "x", GameSettings.SpeedIndex, GameSettings.SpeedOptions.Length);
-            if (speed != GameSettings.SpeedIndex) GameSettings.SpeedIndex = speed;
+            SettingsRows(r, ref y, label, center, GUI.skin.button, Style(label, font: FontStyle.Bold, color: Gold));
 
             if (BigButton(new Rect(r.center.x - 80f, r.yMax - 58f, 160f, 42f), "Back", Red))
             {
@@ -504,43 +481,6 @@ namespace Monopoly.Game
             var style = buttonText.CalcSize(new GUIContent(text)).x > r.width - 20f ? Style(buttonText, 19) : buttonText;
             ShadowLabel(r, text, style, 0.35f);
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
-        }
-
-        void Section(Rect r, ref float y, string heading)
-        {
-            GUI.Label(new Rect(r.x + 30f, y, r.width - 60f, 30f), heading, Style(label, font: FontStyle.Bold, color: Gold));
-            y += 32f;
-        }
-
-        int Cycle(Rect r, ref float y, string name, string value, int index, int count)
-        {
-            GUI.Label(new Rect(r.x + 40f, y, 220f, 32f), name, label);
-            int result = index;
-            if (count > 0)
-            {
-                if (GUI.Button(new Rect(r.xMax - 300f, y, 36f, 32f), "<")) result = ((index < 0 ? 0 : index) - 1 + count) % count;
-                if (GUI.Button(new Rect(r.xMax - 76f, y, 36f, 32f), ">")) result = ((index < 0 ? -1 : index) + 1) % count;
-            }
-            GUI.Label(new Rect(r.xMax - 264f, y, 188f, 32f), value, center);
-            y += 38f;
-            return result;
-        }
-
-        bool Toggle(Rect r, ref float y, string name, bool value, out bool result)
-        {
-            GUI.Label(new Rect(r.x + 40f, y, 220f, 32f), name, label);
-            result = GUI.Toggle(new Rect(r.xMax - 300f, y, 260f, 32f), value, value ? "On" : "Off", "button");
-            y += 38f;
-            return result != value;
-        }
-
-        float Slider(Rect r, ref float y, string name, float value)
-        {
-            GUI.Label(new Rect(r.x + 40f, y, 220f, 32f), name, label);
-            float result = GUI.HorizontalSlider(new Rect(r.xMax - 300f, y + 10f, 200f, 20f), value, 0f, 1f);
-            GUI.Label(new Rect(r.xMax - 92f, y, 52f, 32f), Mathf.RoundToInt(result * 100f) + "%", center);
-            y += 34f;
-            return result;
         }
 
         void Banner(string text, Color color)

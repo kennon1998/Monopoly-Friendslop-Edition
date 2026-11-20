@@ -39,7 +39,7 @@ namespace Monopoly.Game
             spider = new GameObject("Web Swinger").transform;
             spider.SetParent(root, false);
             spider.localScale = Vector3.one * SpiderScale;
-            // The skinned body (Swinger.fbx) when it's there: the joints below are then its bones and carry no meshes.
+            // The skinned body (Swinger.fbx): the joints below are its bones and carry no meshes.
             // (Unity folds the file's single root into the asset, so the body mesh is a direct child.)
             var body = library.Spawn("Swinger", "Swinger_Body", spider);
             Transform Part(string name, Transform parent, Vector3 at)
@@ -47,15 +47,9 @@ namespace Monopoly.Game
                 var joint = new GameObject(name).transform;
                 joint.SetParent(parent, false);
                 joint.localPosition = at;
-                return body != null || library.Spawn("Vehicles", name, joint) != null ? joint : null;
+                return joint;
             }
             pelvis = Part("Sp_Pelvis", spider, Vector3.zero);
-            if (pelvis == null)
-            {
-                Destroy(spider.gameObject);
-                spider = null;
-                return;
-            }
             torso = Part("Sp_Torso", pelvis, new Vector3(0f, 0.004f, 0f));
             head = Part("Sp_Head", torso, new Vector3(0f, 0.05f, 0f));
             for (int s = 0; s < 2; s++)
@@ -66,7 +60,7 @@ namespace Monopoly.Game
                 hips[s] = Part("Sp_Thigh", pelvis, new Vector3(0.009f * side, -0.004f, 0f));
                 knees[s] = Part("Sp_Shin", hips[s], new Vector3(0f, -0.034f, 0f));
             }
-            if (body != null) SkinBody(body);
+            SkinBody(body);
             web = kit.Primitive(PrimitiveType.Cylinder, kit.Lit(new Color(0.95f, 0.95f, 0.95f), 0f, 0.6f), root).transform;
             web.name = "Web";
             PlanSwingRoute();

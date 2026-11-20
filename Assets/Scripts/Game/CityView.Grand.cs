@@ -74,8 +74,7 @@ namespace Monopoly.Game
             for (float x = cx0 + 0.25f; x < cx1 - 0.2f; x += 0.42f)
             {
                 if (Mathf.Abs(x - center.x) < 0.5f) continue;
-                if (!Prop("JetBase", new Vector3(x, WalkTop + 0.016f, zc)))
-                    ground.Cylinder(copingMat, new Vector3(x, WalkTop + 0.016f, zc), 0.03f, 0.012f, false);
+                Prop("JetBase", new Vector3(x, WalkTop + 0.016f, zc));
                 var jet = new GameObject("Jet").transform;
                 jet.SetParent(root, false);
                 jet.position = new Vector3(x, WalkTop + 0.03f, zc);
@@ -90,7 +89,7 @@ namespace Monopoly.Game
             fountain.position = plaza + Vector3.up * 0.002f;
             fountain.localScale = Vector3.one * 0.95f;
             var model = library.Spawn("Specials", "Fountain", fountain);
-            if (model != null) Spray(fountain, CityModels.Top(model, fountain, "Tiers") - 0.03f);
+            Spray(fountain, CityModels.Top(model, fountain, "Tiers") - 0.03f);
             for (int n = 0; n < 4; n++)
             {
                 float ang = n * Mathf.PI / 2f + Mathf.PI / 4f;
@@ -123,8 +122,7 @@ namespace Monopoly.Game
                 float ang = n * 0.9f;
                 var lily = pond + new Vector3(Mathf.Cos(ang) * 0.28f, 0f, Mathf.Sin(ang) * (hz - 0.2f));
                 // Lily pads, every third one flowering.
-                if (!Prop(n % 3 == 0 ? "LilyPad1" : "LilyPad0", lily, n * 61f))
-                    ground.Cylinder(shrub2Mat, lily, 0.03f, 0.008f, false);
+                Prop(n % 3 == 0 ? "LilyPad1" : "LilyPad0", lily, n * 61f);
             }
             for (int n = 0; n < 6; n++)
                 SteppingStone(pond + new Vector3(0.18f + n * 0.05f, 0.002f, 0.02f * (n % 2)), new Vector3(0.03f, 0.01f, 0.026f), n * 37f);
@@ -153,17 +151,7 @@ namespace Monopoly.Game
         /// <summary>A round gazebo: a stone floor, six slim columns and a green dome with a gold finial.</summary>
         void Gazebo(Vector3 g, float scale)
         {
-            if (Prop("Gazebo", g, 0f, scale, true)) return;
-            float s = scale;
-            ground.Cylinder(copingMat, g, 0.2f * s, 0.012f);
-            for (int n = 0; n < 6; n++)
-            {
-                float ang = n * Mathf.PI / 3f;
-                ground.Cylinder(white, g + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 0.085f * s + Vector3.up * 0.012f, 0.012f * s, 0.1f * s);
-            }
-            ground.Cylinder(white, g + Vector3.up * (0.012f + 0.1f * s), 0.21f * s, 0.012f);
-            ground.Ball(kit.Lit(new Color(0.25f, 0.55f, 0.45f), 0.3f, 0.5f), g + Vector3.up * (0.024f + 0.1f * s), new Vector3(0.2f, 0.12f, 0.2f) * s);
-            ground.Ball(kit.Lit(new Color(1f, 0.8f, 0.25f), 0.8f, 0.7f), g + Vector3.up * (0.09f + 0.1f * s), Vector3.one * 0.018f * s);
+            Prop("Gazebo", g, 0f, scale, true);
         }
 
         /// <summary>The natural history museum and its forecourt, facing the west dice street.</summary>
@@ -188,11 +176,7 @@ namespace Monopoly.Game
             holder.SetParent(root, false);
             holder.SetPositionAndRotation(new Vector3(center.x + 0.22f, WalkTop, center.z), Quaternion.LookRotation(Vector3.right));
             holder.localScale = Vector3.one * 0.9f;
-            if (library.Spawn("Landmarks", "Museum", holder) == null)
-            {
-                kit.Box(holder, kit.Lit(new Color(0.9f, 0.86f, 0.78f)), new Vector3(0f, 0.25f, 0f), new Vector3(1.8f, 0.5f, 0.5f));
-                kit.Ball(holder, kit.Lit(new Color(0.45f, 0.65f, 0.6f), 0.3f, 0.5f), new Vector3(0f, 0.55f, 0f), new Vector3(0.4f, 0.35f, 0.4f));
-            }
+            library.Spawn("Landmarks", "Museum", holder);
             roofs[1, 2] = roofs[1, 3] = WalkTop + CityModels.Top(holder.gameObject, holder);
 
             // The T. rex on the south half of the forecourt, clear of the steps, striding off down the street.

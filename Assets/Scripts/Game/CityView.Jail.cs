@@ -16,20 +16,14 @@ namespace Monopoly.Game
 
         void BuildJail()
         {
-            var jail = new Batcher();
-            var steel = kit.Lit(new Color(0.24f, 0.25f, 0.28f), 0.75f, 0.55f);
-            var stone = kit.Lit(new Color(0.62f, 0.6f, 0.56f), 0f, 0.2f);
-            var roofTile = kit.Lit(new Color(0.42f, 0.24f, 0.18f), 0f, 0.25f);
-
-            // The cell over the orange In Jail square (Jail.fbx JailCell, or primitives without it). It is its own
-            // object so it can drop down only while someone is in jail.
+            // The cell over the orange In Jail square (Jail.fbx JailCell). It is its own object so it can drop down
+            // only while someone is in jail.
             var cell = BoardLayout.PxToWorld(383f, 4413f);
             const float half = 0.68f;
             jailCell = new GameObject("Jail Cell").transform;
             jailCell.SetParent(root, false);
             var cellModel = library.Spawn("Jail", "JailCell", jailCell);
-            if (cellModel != null) cellModel.transform.localPosition = cell;
-            else CellPrimitives(cell, half, steel);
+            cellModel.transform.localPosition = cell;
             jailCell.localPosition = Vector3.up * CellLift;
             jailCell.gameObject.SetActive(false);
             Inmates(cell, half);
@@ -37,53 +31,14 @@ namespace Monopoly.Game
             // The main guard tower on the corner of the promenade, a smaller one at each end of the jail corner.
             float r = (PromenadeFrom + PromenadeTo) / 2f;
             var corner = new Vector3(-r, PromenadeY, -r);
-            GuardTower(jail, corner, 1.7f, 0.42f, "GuardTower", stone, roofTile, steel);
+            GuardTower(corner, 1.7f, 0.42f, "GuardTower");
             float end = BoardLayout.BoardSize / 2f - (609f - 18f) / 4800f * BoardLayout.BoardSize;
-            GuardTower(jail, new Vector3(-r, PromenadeY, -end - 0.15f), 1.1f, 0.3f, "GuardTowerSmall", stone, roofTile, steel);
-            GuardTower(jail, new Vector3(-end - 0.15f, PromenadeY, -r), 1.1f, 0.3f, "GuardTowerSmall", stone, roofTile, steel);
+            GuardTower(new Vector3(-r, PromenadeY, -end - 0.15f), 1.1f, 0.3f, "GuardTowerSmall");
+            GuardTower(new Vector3(-end - 0.15f, PromenadeY, -r), 1.1f, 0.3f, "GuardTowerSmall");
 
             // Chain-link fences between them, along the board's edge, with barbed wire along the top.
-            Fence(jail, new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -end), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
-            Fence(jail, new Vector3(-end, PromenadeY, -PromenadeFrom - 0.05f), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f), steel);
-            jail.Bake(root, "Jail", extraMeshes);
-        }
-
-        /// <summary>
-        /// The fallback cell when Jail.fbx is missing: corner posts, a top frame, a grid of bars across the top and
-        /// vertical bars down every side, baked under <see cref="jailCell"/>.
-        /// </summary>
-        void CellPrimitives(Vector3 cell, float half, Material steel)
-        {
-            var jail = new Batcher();
-            const float height = 0.95f, bar = 0.016f;
-            for (int c = 0; c < 4; c++)
-            {
-                var post = cell + CornerOffset(c, half);
-                jail.Box(steel, post + Vector3.up * (height / 2f), new Vector3(0.05f, height, 0.05f));
-                jail.Box(steel, post + Vector3.up * 0.02f, new Vector3(0.08f, 0.04f, 0.08f));
-                jail.Ball(steel, post + Vector3.up * (height + 0.03f), Vector3.one * 0.07f);
-            }
-            foreach (float s in new[] { -1f, 1f })
-            {
-                jail.Box(steel, cell + new Vector3(0f, height, s * half), new Vector3(half * 2f + 0.05f, 0.04f, 0.04f));
-                jail.Box(steel, cell + new Vector3(s * half, height, 0f), new Vector3(0.04f, 0.04f, half * 2f + 0.05f));
-                jail.Box(steel, cell + new Vector3(0f, 0.03f, s * half), new Vector3(half * 2f, 0.02f, 0.03f));
-                jail.Box(steel, cell + new Vector3(s * half, 0.03f, 0f), new Vector3(0.03f, 0.02f, half * 2f));
-            }
-            for (float t = -half + 0.12f; t < half - 0.05f; t += 0.12f)
-            {
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    jail.Box(steel, cell + new Vector3(t, height / 2f, s * half), new Vector3(bar, height, bar));
-                    jail.Box(steel, cell + new Vector3(s * half, height / 2f, t), new Vector3(bar, height, bar));
-                }
-                jail.Box(steel, cell + new Vector3(t, height + 0.005f, 0f), new Vector3(bar, bar, half * 2f));
-                jail.Box(steel, cell + new Vector3(0f, height + 0.005f, t), new Vector3(half * 2f, bar, bar));
-            }
-            // A JAIL plate on the frame's city-facing top beam.
-            jail.Box(kit.Lit(new Color(0.95f, 0.65f, 0.12f), 0.2f, 0.5f), cell + new Vector3(half * 0.25f, height + 0.08f, half), new Vector3(0.5f, 0.12f, 0.02f));
-
-            jail.Bake(jailCell, "Jail Cell", extraMeshes);
+            Fence(new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -end), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f));
+            Fence(new Vector3(-end, PromenadeY, -PromenadeFrom - 0.05f), new Vector3(-PromenadeFrom - 0.05f, PromenadeY, -PromenadeFrom - 0.05f));
         }
 
         /// <summary>
@@ -125,89 +80,30 @@ namespace Monopoly.Game
         /// <summary>How many inmates (by <see cref="Citizen.InmateSlot"/>) show this time the cell is down.</summary>
         int inmatesShown = 10;
 
-        void GuardTower(Batcher b, Vector3 foot, float height, float width, string model, Material stone, Material roofMat, Material steel)
+        void GuardTower(Vector3 foot, float height, float width, string model)
         {
             float cabinY = height * 0.8f + 0.02f, reach = (width + 0.14f) / 2f + 0.02f;
             // Jail.fbx: a stone tower with a gallery the searchlight sweeps round and a cabin; its siren domes are
             // the chunks SirenRed / SirenBlue.
             var tower = library.Spawn("Jail", model, root);
-            if (tower != null)
-            {
-                tower.transform.localPosition = foot;
-                Searchlight(root, foot + Vector3.up * (cabinY + 0.12f), reach, new Vector3(0f, -0.3f, 1f), 2.4f, 0.7f);
-                foreach (var light in tower.GetComponentsInChildren<Renderer>())
-                {
-                    if (light.name.EndsWith("_SirenRed")) sirens.Add((light, 0));
-                    else if (light.name.EndsWith("_SirenBlue")) sirens.Add((light, 1));
-                }
-                return;
-            }
-
-            // Brick shaft on a stone footing, a stone band and an overhanging cabin with windows, then a hipped roof.
-            b.Box(stone, foot + Vector3.up * 0.04f, new Vector3(width + 0.06f, 0.08f, width + 0.06f));
-            b.Box(brickWorldMat, foot + Vector3.up * (height * 0.4f), new Vector3(width, height * 0.8f, width));
-            b.Box(stone, foot + Vector3.up * (height * 0.8f), new Vector3(width + 0.08f, 0.04f, width + 0.08f));
-            float cabin = width + 0.14f;
-            b.Box(stone, foot + Vector3.up * (cabinY + 0.03f), new Vector3(cabin, 0.06f, cabin));
-            for (int c = 0; c < 4; c++)
-                b.Box(stone, foot + CornerOffset(c, cabin / 2f - 0.02f, cabinY + 0.13f), new Vector3(0.04f, 0.2f, 0.04f));
-            b.Box(windowMat, foot + Vector3.up * (cabinY + 0.13f), new Vector3(cabin - 0.04f, 0.16f, cabin - 0.04f));
-            b.Box(roofMat, foot + Vector3.up * (cabinY + 0.25f), new Vector3(cabin + 0.08f, 0.03f, cabin + 0.08f));
-            b.Add(ConeMesh, roofMat, Matrix4x4.TRS(foot + Vector3.up * (cabinY + 0.265f), Quaternion.Euler(0f, 45f, 0f), new Vector3(cabin * 1.45f, 0.22f, cabin * 1.45f)));
-            // Slit windows down the shaft.
-            for (float y = 0.25f; y < height * 0.75f; y += 0.28f)
-                b.Box(steel, foot + new Vector3(0f, y, -width / 2f - 0.002f), new Vector3(0.03f, 0.1f, 0.004f), castShadows: false);
-
-            // A searchlight on a bracket that sweeps round, and siren lights on the roof that flash red and blue.
+            tower.transform.localPosition = foot;
             Searchlight(root, foot + Vector3.up * (cabinY + 0.12f), reach, new Vector3(0f, -0.3f, 1f), 2.4f, 0.7f);
-            var red = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.9f);
-            var blue = kit.Lit(new Color(0.2f, 0.4f, 1f), 0f, 0.9f);
-            foreach (var (mat, side, group) in new[] { (red, -1f, 0), (blue, 1f, 1) })
+            foreach (var light in tower.GetComponentsInChildren<Renderer>())
             {
-                var siren = kit.Ball(root, mat, foot + new Vector3(side * 0.05f, cabinY + 0.42f, 0f), Vector3.one * 0.05f);
-                sirens.Add((siren.GetComponent<Renderer>(), group));
+                if (light.name.EndsWith("_SirenRed")) sirens.Add((light, 0));
+                else if (light.name.EndsWith("_SirenBlue")) sirens.Add((light, 1));
             }
         }
 
-        /// <summary>A chain-link fence from a to b: posts, rails, a diamond mesh and barbed wire coils on top.</summary>
-        void Fence(Batcher b, Vector3 a, Vector3 c, Material steel)
+        /// <summary>A chain-link fence from a to b with barbed wire on top (Jail.fbx Fence, stretched to fit).</summary>
+        void Fence(Vector3 a, Vector3 c)
         {
-            const float height = 0.32f;
             var dir = c - a;
-            float length = dir.magnitude;
-            var along = dir / length;
-            // Jail.fbx's Fence runs FenceLength along +Z (both C# fences are that long; stretched if that changes).
+            // Jail.fbx's Fence runs FenceLength along +Z (both fences are that long; stretched if that changes).
             var model = library.Spawn("Jail", "Fence", root);
-            if (model != null)
-            {
-                model.transform.localPosition = a;
-                model.transform.localRotation = Quaternion.LookRotation(along);
-                model.transform.localScale = new Vector3(1f, 1f, length / FenceLength);
-                return;
-            }
-            float yaw = Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg;
-            var wire = kit.Lit(new Color(0.62f, 0.64f, 0.66f), 0.8f, 0.5f);
-            for (float t = 0f; t <= length + 0.01f; t += 0.3f)
-                b.Box(steel, a + along * t + Vector3.up * (height / 2f), new Vector3(0.022f, height, 0.022f), castShadows: false);
-            foreach (float y in new[] { 0.02f, height })
-                b.Box(steel, a + along * (length / 2f) + Vector3.up * y, new Vector3(0.012f, 0.012f, length), yaw, false);
-            // The diamond mesh: two sets of thin diagonals.
-            const float step = 0.05f;
-            for (float t = 0f; t < length - step; t += step)
-            {
-                var mid = a + along * (t + step / 2f) + Vector3.up * (height / 2f);
-                foreach (float lean in new[] { -1f, 1f })
-                {
-                    var rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(lean * Mathf.Atan2(step, height) * Mathf.Rad2Deg, 0f, 0f);
-                    b.Box(wire, mid, new Vector3(0.003f, Mathf.Sqrt(height * height + step * step), 0.003f), rot, false);
-                }
-            }
-            // Barbed wire: a coil of small loops along the top.
-            for (float t = 0.02f; t < length; t += 0.035f)
-            {
-                var p = a + along * t + Vector3.up * (height + 0.03f);
-                b.Box(wire, p, new Vector3(0.004f, 0.05f, 0.004f), Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(t * 2400f, 0f, 0f), false);
-            }
+            model.transform.localPosition = a;
+            model.transform.localRotation = Quaternion.LookRotation(dir);
+            model.transform.localScale = new Vector3(1f, 1f, dir.magnitude / FenceLength);
         }
 
         const float FenceLength = 1.83375f;
@@ -224,24 +120,13 @@ namespace Monopoly.Game
             var pivot = new GameObject("Searchlight").transform;
             pivot.SetParent(parent, true);
             pivot.position = at;
-            var steel = kit.Lit(new Color(0.24f, 0.25f, 0.28f), 0.75f, 0.55f);
             var lampAt = new Vector3(0f, 0f, reach);
             var dir = direction.normalized;
-            // Jail.fbx: a lamp barrel (lens at +0.09 along dir) tilting in an upright yoke; primitives without it.
+            // Jail.fbx: a lamp barrel (lens at +0.09 along dir) tilting in an upright yoke.
             var model = library.Spawn("Jail", "SearchlightHead", pivot);
-            if (model != null)
-            {
-                model.transform.localPosition = lampAt;
-                model.transform.localRotation = Quaternion.LookRotation(dir);
-                var yoke = library.Spawn("Jail", "SearchlightYoke", pivot);
-                if (yoke != null) yoke.transform.localPosition = lampAt;
-            }
-            else
-            {
-                var head = kit.Cylinder(pivot, steel, lampAt, 0.07f, 0.09f);
-                head.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
-                kit.Ball(pivot, lampGlobeMat, lampAt + dir * 0.09f, Vector3.one * 0.06f);
-            }
+            model.transform.localPosition = lampAt;
+            model.transform.localRotation = Quaternion.LookRotation(dir);
+            library.Spawn("Jail", "SearchlightYoke", pivot).transform.localPosition = lampAt;
             if (beamMat == null) beamMat = Resources.Load<Material>("Materials/Beam");
             if (beamMat != null)
             {

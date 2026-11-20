@@ -16,7 +16,6 @@ namespace Monopoly.Game
 
         public static readonly Color PanelBody = new Color(0.16f, 0.50f, 0.34f, 0.97f);
         public static readonly Color PanelHeader = new Color(0.09f, 0.36f, 0.23f, 1f);
-        public static readonly Color PanelStrip = new Color(0.27f, 0.66f, 0.43f, 1f);
         public static readonly Color Gold = new Color(1f, 0.82f, 0.25f);
         /// <summary>Red (sell, mortgage, cancel) and green (buy, build, propose) action buttons.</summary>
         public static readonly Color ActionRed = new Color(0.72f, 0.14f, 0.12f);
@@ -214,6 +213,75 @@ namespace Monopoly.Game
             if (wrap.HasValue) style.wordWrap = wrap.Value;
             variants[key] = style;
             return style;
+        }
+
+        /// <summary>
+        /// The Graphics, Sound and Gameplay settings rows (<see cref="GameSettings"/>) from <paramref name="y"/> down
+        /// inside <paramref name="r"/>, shared by the main menu's Settings page and the in-game menu.
+        /// </summary>
+        public static void SettingsRows(Rect r, ref float y, GUIStyle label, GUIStyle centered, GUIStyle button, GUIStyle heading)
+        {
+            float row = y;
+            void Section(string text)
+            {
+                GUI.Label(new Rect(r.x + 30f, row, r.width - 60f, 28f), text, heading);
+                row += 30f;
+            }
+            int Cycle(string name, string value, int index, int count)
+            {
+                GUI.Label(new Rect(r.x + 40f, row, 200f, 32f), name, label);
+                int result = index;
+                if (count > 0)
+                {
+                    if (GUI.Button(new Rect(r.xMax - 290f, row, 36f, 32f), "<", button)) result = ((index < 0 ? 0 : index) - 1 + count) % count;
+                    if (GUI.Button(new Rect(r.xMax - 76f, row, 36f, 32f), ">", button)) result = ((index < 0 ? -1 : index) + 1) % count;
+                }
+                GUI.Label(new Rect(r.xMax - 254f, row, 178f, 32f), value, centered);
+                row += 36f;
+                return result;
+            }
+            bool Toggle(string name, bool value, out bool result)
+            {
+                GUI.Label(new Rect(r.x + 40f, row, 200f, 32f), name, label);
+                result = GUI.Toggle(new Rect(r.xMax - 290f, row, 250f, 32f), value, value ? "On" : "Off", button);
+                row += 36f;
+                return result != value;
+            }
+            float Slider(string name, float value)
+            {
+                GUI.Label(new Rect(r.x + 40f, row, 200f, 32f), name, label);
+                float result = GUI.HorizontalSlider(new Rect(r.xMax - 290f, row + 10f, 190f, 20f), value, 0f, 1f);
+                GUI.Label(new Rect(r.xMax - 92f, row, 52f, 32f), Mathf.RoundToInt(result * 100f) + "%", centered);
+                row += 32f;
+                return result;
+            }
+
+            Section("Graphics");
+            var sizes = GameSettings.Resolutions;
+            int res = GameSettings.ResolutionIndex;
+            string resLabel = res >= 0 && res < sizes.Length ? $"{sizes[res].width} x {sizes[res].height}" : $"{Screen.width} x {Screen.height}";
+            int pick = Cycle("Resolution", resLabel, res, sizes.Length);
+            if (pick != res && sizes.Length > 0) { GameSettings.ResolutionIndex = pick; GameSettings.Apply(); }
+            if (Toggle("Fullscreen", GameSettings.Fullscreen, out bool full)) { GameSettings.Fullscreen = full; GameSettings.Apply(); }
+            if (Toggle("VSync", GameSettings.VSync, out bool vsync)) { GameSettings.VSync = vsync; GameSettings.Apply(); }
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !GameSettings.VSync;
+            int fps = Cycle("Frame rate cap", GameSettings.FpsLabel(GameSettings.FpsIndex), GameSettings.FpsIndex, GameSettings.FpsOptions.Length);
+            if (fps != GameSettings.FpsIndex) { GameSettings.FpsIndex = fps; GameSettings.Apply(); }
+            GUI.enabled = enabled;
+            var names = QualitySettings.names;
+            int quality = Cycle("Graphics quality", names.Length > 0 ? names[GameSettings.Quality] : "Default", GameSettings.Quality, names.Length);
+            if (quality != GameSettings.Quality) { GameSettings.Quality = quality; GameSettings.Apply(); }
+
+            Section("Sound");
+            GameSettings.MasterVolume = Slider("Master volume", GameSettings.MasterVolume);
+            GameSettings.MusicVolume = Slider("Music", GameSettings.MusicVolume);
+            GameSettings.EffectsVolume = Slider("Effects", GameSettings.EffectsVolume);
+
+            Section("Gameplay");
+            int speed = Cycle("Animation speed", GameSettings.AnimationSpeed + "x", GameSettings.SpeedIndex, GameSettings.SpeedOptions.Length);
+            if (speed != GameSettings.SpeedIndex) GameSettings.SpeedIndex = speed;
+            y = row;
         }
 
         static readonly Dictionary<string, Color> groupColors = new Dictionary<string, Color>();

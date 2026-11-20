@@ -68,7 +68,7 @@ namespace Monopoly.Game
         System.Random rng;
         Texture2D facade;
         PropertyModels models;
-        /// <summary>The Blender models (Art/CityModels); every builder below falls back to primitives without them.</summary>
+        /// <summary>The Blender models (Art/CityModels).</summary>
         CityModels library;
         /// <summary>The Blender model library, shared with the colosseum (<see cref="Arena"/>).</summary>
         public CityModels Library => library;
@@ -76,16 +76,11 @@ namespace Monopoly.Game
         int towerCount;
         /// <summary>Roof height of each downtown cell's building (0 for parks and trees), for the swinger's anchors.</summary>
         readonly float[,] roofs = new float[Cells, Cells];
-        Material roof, beacon, metal, water, white, wood;
+        Material beacon, water, white;
         /// <summary>Photo textures from Resources/Art/City (null when missing; the plain colors stand in).</summary>
         Texture2D cobbleTex;
         /// <summary>Wall and roof textures for every building (generated ones are destroyed with the city).</summary>
         BuildingSkins skins;
-        /// <summary>
-        /// The wall finish of a tower: glass curtain wall (Facade005), office windows (glass_office), tiled cladding
-        /// with window bands, brick with windows, or the plain window grid.
-        /// </summary>
-        enum Skin { GlassGrid, GlassOffice, Tiled, Brick, Windows }
         readonly Dictionary<int, Lot> deedLots = new Dictionary<int, Lot>();
         readonly List<Car> cars = new List<Car>();
         readonly List<(Renderer renderer, float phase)> beacons = new List<(Renderer, float)>();
@@ -106,15 +101,12 @@ namespace Monopoly.Game
             facade = MakeFacade();
             skins = new BuildingSkins(facade);
             library = new CityModels(kit, skins);
-            models = new PropertyModels(kit, skins, library);
+            models = new PropertyModels(library);
             cobbleTex = BuildingSkins.City("cobblestone");
 
-            roof = kit.Lit(new Color(0.30f, 0.31f, 0.33f), 0f, 0.3f);
             beacon = kit.Lit(new Color(1f, 0.15f, 0.1f), 0f, 0.8f);
-            metal = kit.Lit(new Color(0.65f, 0.67f, 0.70f), 0.7f, 0.5f);
             water = library.Water;
             white = kit.Lit(new Color(0.97f, 0.97f, 0.95f), 0f, 0.4f);
-            wood = kit.Lit(new Color(0.55f, 0.40f, 0.26f), 0f, 0.2f);
 
             // Street level, flush with the tiles' inner edge; lots and sidewalks sit on top of it. The streets
             // between them get the road surface and markings (BuildStreets) when the road material is there.
@@ -170,7 +162,13 @@ namespace Monopoly.Game
                 Box(root, kit.Lit(DistrictColor(data.Deed(index)), 0f, 0.4f), curb + Vector3.up * ((WalkTop + LotTop) / 2f), Flat(along, corner ? width * 1.45f : Pad * TileW, 0.008f, LotTop - WalkTop - 0.004f));
                 deedLots[index] = new Lot { Center = center, Along = along, Inward = inward, Width = width, Corner = corner };
             }
-            else Tower(center, width * 0.9f, Range(0.25f, 0.5f), Pick(Palette), false, Skin.Tiled);
+            else
+            {
+                // The height and color draws are unused now but keep the seeded sequence (and towers.json) in step.
+                Range(0.25f, 0.5f);
+                Pick(Palette);
+                Tower(center, width * 0.9f, false);
+            }
         }
 
         /// <summary>The inner 7 x 7 cells: towers taller toward the middle, the landmark in the center cell, parks.</summary>
@@ -202,12 +200,9 @@ namespace Monopoly.Game
                 // Ring distance from the center cell: 1 next to the landmark, 3 at the dice street.
                 float ring = Mathf.Max(Mathf.Abs(i - mid), Mathf.Abs(j - mid));
                 float height = Mathf.Lerp(2.6f, 0.7f, (ring - 1f) / 2f) * Range(0.75f, 1.2f);
-                // Skyscrapers alternate the two glass facades; shorter blocks rotate office glass, tiled cladding and
-                // brick. Picked from the cell rather than the random sequence, so the seeded layout stays the same.
-                var skin = height > 1.3f
-                    ? (i + j) % 2 == 0 ? Skin.GlassGrid : Skin.GlassOffice
-                    : (i * 2 + j) % 3 == 0 ? Skin.GlassOffice : (i * 2 + j) % 3 == 1 ? Skin.Tiled : Skin.Brick;
-                roofs[i, j] = Tower(center, pad * Range(0.62f, 0.8f), height, Pick(Palette), height > 1.9f, skin);
+                float width = pad * Range(0.62f, 0.8f);
+                Pick(Palette); // unused, keeps the seeded sequence in step
+                roofs[i, j] = Tower(center, width, height > 1.9f);
             }
             BuildParks(parks, pad);
             GrandPark(pad);
@@ -263,13 +258,13 @@ namespace Monopoly.Game
             float w = lot.Width;
 
             float top;
-            if (deed.Kind == SpaceType.Railroad) top = Built(holder, () => Station(holder, TileW * 0.75f));
+            if (deed.Kind == SpaceType.Railroad) top = Built(holder, () => Station(holder));
             else if (deed.Kind == SpaceType.Utility)
-                top = Built(holder, () => { if (index == 12) PowerPlant(holder, TileW * 0.7f); else WaterTower(holder, TileW * 0.6f); });
+                top = Built(holder, () => { if (index == 12) PowerPlant(holder); else WaterTower(holder); });
             else
             {
                 // The property's own themed building: taller with each house, a tall landmark with a hotel.
-                top = models.Build(holder, index, w, level, mortgaged);
+                top = models.Build(holder, index, level, mortgaged);
                 if (level == 5 && !mortgaged) Beacon(holder, new Vector3(0f, top + 0.04f, 0f), 0.05f);
             }
             // For sale: a sign swinging on its arm. Mortgaged: a red banner across the front with a padlock.
@@ -289,8 +284,8 @@ namespace Monopoly.Game
 
         // ---- buildings ----
 
-        /// <summary>Builds a tower and returns the height of its outer roof edge (the setback on tall ones).</summary>
-        float Tower(Vector3 center, float width, float height, Color color, bool withBeacon, Skin skin)
+        /// <summary>Builds a tower and returns the height of its main shaft's roof.</summary>
+        float Tower(Vector3 center, float width, bool withBeacon)
         {
             var holder = new GameObject("Tower").transform;
             holder.SetParent(root, false);
@@ -298,42 +293,10 @@ namespace Monopoly.Game
             // The models are built from the same seeded sizes (Tools~/Blender/towers.json), one per tower in build
             // order, and made taller for the skyline; the swinger anchors on the model's main shaft.
             var model = library.Spawn("Towers", $"Tower_{towerCount++:00}", holder);
-            if (model != null)
-            {
-                float top = CityModels.Top(model, holder);
-                if (withBeacon) Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.05f);
-                skyline.Add((new Vector2(center.x, center.z), width / 2f, holder.position.y + top));
-                return holder.position.y + CityModels.Top(model, holder, "Shaft");
-            }
-            skyline.Add((new Vector2(center.x, center.z), width / 2f, holder.position.y + height + 0.4f));
-            TowerParts(holder, width, height, color, withBeacon, skin);
-            return holder.position.y + (height > 1.3f ? height * 0.7f : height);
-        }
-
-        /// <summary>A building with setbacks: tall ones get a narrower upper tier and a spire.</summary>
-        void TowerParts(Transform holder, float width, float height, Color color, bool withBeacon, Skin skin)
-        {
-            bool tall = height > 1.3f;
-            float baseHeight = tall ? height * 0.7f : height;
-            Box(holder, Facade(color, width, baseHeight, skin), new Vector3(0f, baseHeight / 2f, 0f), new Vector3(width, baseHeight, width));
-            float y = baseHeight, top = width;
-            if (tall)
-            {
-                // The setback around the upper tier is roof, not wall.
-                Box(holder, FlatRoof(width, width), new Vector3(0f, baseHeight + 0.004f, 0f), new Vector3(width + 0.004f, 0.008f, width + 0.004f));
-                top = width * 0.72f;
-                float upper = height - baseHeight;
-                Box(holder, Facade(color, top, upper, skin), new Vector3(0f, y + upper / 2f, 0f), new Vector3(top, upper, top));
-                y += upper;
-            }
-            Box(holder, FlatRoof(top * 1.05f, top * 1.05f), new Vector3(0f, y + 0.01f, 0f), new Vector3(top * 1.05f, 0.02f, top * 1.05f));
-            Box(holder, kit.Facade(new Color(0.78f, 0.79f, 0.80f), top * 0.3f, 0.05f, skins.Wall(WallStyle.Metal, false)), new Vector3(top * 0.2f, y + 0.045f, -top * 0.15f), new Vector3(top * 0.3f, 0.05f, top * 0.25f));
-            if (height > 1.8f)
-            {
-                kit.Cylinder(holder, metal, new Vector3(0f, y, 0f), 0.025f, 0.36f);
-                y += 0.36f;
-            }
-            if (withBeacon) Beacon(holder, new Vector3(0f, y + 0.03f, 0f), 0.05f);
+            float top = CityModels.Top(model, holder);
+            if (withBeacon) Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.05f);
+            skyline.Add((new Vector2(center.x, center.z), width / 2f, holder.position.y + top));
+            return holder.position.y + CityModels.Top(model, holder, "Shaft");
         }
 
         /// <summary>The three-tier glass landmark in the center cell; returns the height of its second-tier roof edge.</summary>
@@ -343,74 +306,17 @@ namespace Monopoly.Game
             holder.SetParent(root, false);
             holder.position = center + Vector3.up * (Base + 0.024f);
             var model = library.Spawn("Specials", "Landmark", holder);
-            if (model != null)
-            {
-                float top = CityModels.Top(model, holder);
-                Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.06f);
-                skyline.Add((new Vector2(center.x, center.z), lot * 0.45f, holder.position.y + top));
-                return holder.position.y + CityModels.Top(model, holder, "Shaft");
-            }
-            skyline.Add((new Vector2(center.x, center.z), lot * 0.45f, holder.position.y + 3.6f));
-            var glass = new Color(0.55f, 0.72f, 0.90f);
-            float w = lot * 0.9f, y = 0f;
-            foreach (var (fraction, height) in new[] { (1f, 1.3f), (0.78f, 0.9f), (0.55f, 0.6f) })
-            {
-                float tw = w * fraction;
-                Box(holder, Facade(glass, tw, height, Skin.GlassGrid), new Vector3(0f, y + height / 2f, 0f), new Vector3(tw, height, tw));
-                y += height;
-                Box(holder, FlatRoof(tw * 1.03f, tw * 1.03f), new Vector3(0f, y + 0.01f, 0f), new Vector3(tw * 1.03f, 0.02f, tw * 1.03f));
-            }
-            kit.Cylinder(holder, metal, new Vector3(0f, y, 0f), 0.035f, 0.7f);
-            Beacon(holder, new Vector3(0f, y + 0.73f, 0f), 0.06f);
-            return holder.position.y + 1.3f + 0.9f;
+            float top = CityModels.Top(model, holder);
+            Beacon(holder, new Vector3(0f, top + 0.03f, 0f), 0.06f);
+            skyline.Add((new Vector2(center.x, center.z), lot * 0.45f, holder.position.y + top));
+            return holder.position.y + CityModels.Top(model, holder, "Shaft");
         }
 
-        void Station(Transform holder, float w)
-        {
-            if (library.Spawn("Specials", "Station", holder) != null) return;
-            // Brick depot with windows under a slate roof, and a plain brick clock tower.
-            Box(holder, kit.Facade(Color.white, w, 0.26f, skins.Wall(WallStyle.Brick)), new Vector3(0f, 0.13f, 0f), new Vector3(w, 0.26f, w * 0.45f));
-            Box(holder, Roofing(RoofStyle.Slate, new Color(0.62f, 0.66f, 0.72f), w * 1.06f, w * 0.52f), new Vector3(0f, 0.28f, 0f), new Vector3(w * 1.06f, 0.04f, w * 0.52f));
-            Box(holder, Bricks(w * 0.16f, 0.72f), new Vector3(w * 0.3f, 0.36f, 0f), new Vector3(w * 0.16f, 0.72f, w * 0.16f));
-            Box(holder, Roofing(RoofStyle.Slate, new Color(0.62f, 0.66f, 0.72f), w * 0.19f, w * 0.19f), new Vector3(w * 0.3f, 0.73f, 0f), new Vector3(w * 0.19f, 0.03f, w * 0.19f));
-            var clock = kit.Primitive(PrimitiveType.Cylinder, white, holder);
-            clock.transform.localScale = new Vector3(w * 0.11f, 0.004f, w * 0.11f);
-            clock.transform.localPosition = new Vector3(w * 0.3f, 0.6f, -w * 0.082f);
-            clock.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            // A stretch of track along the front.
-            Box(holder, metal, new Vector3(0f, 0.008f, -w * 0.38f), new Vector3(w * 1.2f, 0.008f, 0.012f));
-            Box(holder, metal, new Vector3(0f, 0.008f, -w * 0.44f), new Vector3(w * 1.2f, 0.008f, 0.012f));
-            // A little train waiting on the track: locomotive with boiler and stack, then a coach.
-            float track = -w * 0.41f;
-            var black = kit.Lit(new Color(0.12f, 0.12f, 0.13f), 0.4f, 0.5f);
-            Box(holder, black, new Vector3(-w * 0.28f, 0.045f, track), new Vector3(w * 0.3f, 0.06f, 0.075f));
-            Box(holder, black, new Vector3(-w * 0.17f, 0.09f, track), new Vector3(w * 0.09f, 0.05f, 0.07f));
-            kit.Cylinder(holder, black, new Vector3(-w * 0.37f, 0.075f, track), 0.025f, 0.05f);
-            Box(holder, kit.Lit(new Color(0.55f, 0.12f, 0.12f), 0.2f, 0.5f), new Vector3(w * 0.12f, 0.05f, track), new Vector3(w * 0.38f, 0.07f, 0.075f));
-            Box(holder, roof, new Vector3(w * 0.12f, 0.088f, track), new Vector3(w * 0.4f, 0.01f, 0.08f));
-        }
+        void Station(Transform holder) => library.Spawn("Specials", "Station", holder);
 
-        void PowerPlant(Transform holder, float w)
-        {
-            if (library.Spawn("Specials", "PowerPlant", holder) != null) return;
-            // Corrugated metal turbine hall with a ribbon window and a gravel roof.
-            Box(holder, kit.Facade(new Color(0.80f, 0.80f, 0.78f), w, 0.32f, skins.Wall(WallStyle.Metal)), new Vector3(0f, 0.16f, 0f), new Vector3(w, 0.32f, w * 0.55f));
-            Box(holder, FlatRoof(w, w * 0.55f), new Vector3(0f, 0.324f, 0f), new Vector3(w + 0.004f, 0.008f, w * 0.55f + 0.004f));
-            for (int n = 0; n < 2; n++)
-            {
-                kit.Cylinder(holder, white, new Vector3((n - 0.5f) * w * 0.5f, 0.3f, w * 0.12f), 0.08f, 0.8f);
-                kit.Cylinder(holder, beacon, new Vector3((n - 0.5f) * w * 0.5f, 0.975f, w * 0.12f), 0.082f, 0.05f);
-            }
-        }
+        void PowerPlant(Transform holder) => library.Spawn("Specials", "PowerPlant", holder);
 
-        void WaterTower(Transform holder, float w)
-        {
-            if (library.Spawn("Specials", "WaterTower", holder) != null) return;
-            for (int n = 0; n < 4; n++)
-                kit.Cylinder(holder, metal, new Vector3((n % 2 - 0.5f) * w * 0.45f, 0f, (n / 2 - 0.5f) * w * 0.45f), 0.018f, 0.5f);
-            kit.Cylinder(holder, water, new Vector3(0f, 0.5f, 0f), w * 0.7f, 0.28f);
-            kit.Ball(holder, water, new Vector3(0f, 0.78f, 0f), new Vector3(w * 0.7f, 0.14f, w * 0.7f));
-        }
+        void WaterTower(Transform holder) => library.Spawn("Specials", "WaterTower", holder);
 
         void FountainPark(Vector3 center, float size)
         {
@@ -418,32 +324,10 @@ namespace Monopoly.Game
             park.SetParent(root, false);
             park.position = center + Vector3.up * (WalkTop + 0.002f);
             var fountainModel = library.Spawn("Specials", "Fountain", park);
-            if (fountainModel != null)
-            {
-                Spray(park, CityModels.Top(fountainModel, park, "Tiers") - 0.03f);
-                // The corner trees still draw from the seeded sequence, so the rest of the layout stays the same.
-                for (int n = 0; n < 4; n++)
-                    Trees(center + new Vector3((n % 2 - 0.5f) * size * 0.75f, 0f, (n / 2 - 0.5f) * size * 0.75f), size * 0.18f, 1);
-                return;
-            }
-            Destroy(park.gameObject);
-            var basin = kit.Primitive(PrimitiveType.Cylinder, white, root);
-            basin.transform.localScale = new Vector3(size * 0.42f, 0.04f, size * 0.42f);
-            basin.transform.position = center + Vector3.up * (Base + 0.07f);
-            var pool = kit.Primitive(PrimitiveType.Cylinder, water, root);
-            pool.transform.localScale = new Vector3(size * 0.37f, 0.042f, size * 0.37f);
-            pool.transform.position = center + Vector3.up * (Base + 0.072f);
-            var column = kit.Primitive(PrimitiveType.Cylinder, white, root);
-            column.transform.localScale = new Vector3(0.06f, 0.12f, 0.06f);
-            column.transform.position = center + Vector3.up * (Base + 0.2f);
-            var top = kit.Primitive(PrimitiveType.Sphere, water, root);
-            top.transform.localScale = new Vector3(0.16f, 0.08f, 0.16f);
-            top.transform.position = center + Vector3.up * (Base + 0.34f);
+            Spray(park, CityModels.Top(fountainModel, park, "Tiers") - 0.03f);
+            // The corner trees still draw from the seeded sequence, so the rest of the layout stays the same.
             for (int n = 0; n < 4; n++)
-            {
-                var corner = center + new Vector3((n % 2 - 0.5f) * size * 0.75f, 0f, (n / 2 - 0.5f) * size * 0.75f);
-                Trees(corner, size * 0.18f, 1);
-            }
+                Trees(center + new Vector3((n % 2 - 0.5f) * size * 0.75f, 0f, (n / 2 - 0.5f) * size * 0.75f), size * 0.18f, 1);
         }
 
         void Trees(Vector3 center, float area, int count)
@@ -485,12 +369,7 @@ namespace Monopoly.Game
                     var car = new GameObject("Car").transform;
                     car.SetParent(root, false);
                     var color = CarColors[rng.Next(CarColors.Length)];
-                    if (library.Spawn("Vehicles", CarModels[cars.Count % CarModels.Length], car, accent: color) == null)
-                    {
-                        var paint = kit.Lit(color, 0.3f, 0.7f);
-                        Box(car, paint, new Vector3(0f, 0.02f, 0f), new Vector3(0.08f, 0.035f, 0.16f));
-                        Box(car, paint, new Vector3(0f, 0.05f, -0.01f), new Vector3(0.07f, 0.03f, 0.08f));
-                    }
+                    library.Spawn("Vehicles", CarModels[cars.Count % CarModels.Length], car, accent: color);
                     cars.Add(new Car { Body = car, Path = path, Cumulative = cumulative, Speed = Range(0.35f, 0.55f), Distance = cumulative[path.Length] * (c + Range(0f, 0.5f)) / count });
                 }
             }
@@ -606,40 +485,6 @@ namespace Monopoly.Game
         static Vector3 Flat(Vector3 along, float length, float depth, float height) =>
             Mathf.Abs(along.x) > 0.5f ? new Vector3(length, height, depth) : new Vector3(depth, height, length);
 
-        Material Facade(Color color, float width, float height, Skin skin = Skin.Windows)
-        {
-            if (skin == Skin.GlassGrid && skins.GlassGrid != null)
-            {
-                // Facade005: 32 x 24 glass panels per copy, one copy about 1.3 units across.
-                var panels = new Vector2(Quarter(width / 1.3f), Quarter(height / 1.3f));
-                return kit.Lit(Color.Lerp(color, Color.white, 0.5f), 0.2f, 0.7f, skins.GlassGrid, panels);
-            }
-            if (skin == Skin.GlassOffice && skins.GlassOffice != null)
-            {
-                // glass_office is 14 x 8 window bays; a bay stays about 0.09 x 0.11 units like the window grid's.
-                var bays = new Vector2(Mathf.Max(1f, Mathf.Round(width / 0.09f)) / 14f, Mathf.Max(1f, Mathf.Round(height / 0.11f)) / 8f);
-                return kit.Lit(color, 0.1f, 0.55f, skins.GlassOffice, bays);
-            }
-            if (skin == Skin.Tiled && skins.TiledBands != null)
-            {
-                // tiled_facade has 7 floors (dark window bands) per copy; it is already brown, so the tint is kept light.
-                var floors = new Vector2(Quarter(width / 0.77f), Mathf.Max(1f, Mathf.Round(height / 0.11f)) / 7f);
-                return kit.Lit(Color.Lerp(color, Color.white, 0.55f), 0f, 0.25f, skins.TiledBands, floors);
-            }
-            // Brick with windows keeps the brick's own color, only warmed or cooled a little by the palette.
-            if (skin == Skin.Brick) return kit.Facade(Color.Lerp(color, Color.white, 0.7f), width, height, skins.Wall(WallStyle.Brick));
-            return kit.Facade(color, width, height, facade);
-        }
-
-        static float Quarter(float v) => Mathf.Max(0.25f, Mathf.Round(v * 4f) / 4f);
-
-        /// <summary>A roof covering over a face <paramref name="width"/> by <paramref name="depth"/>.</summary>
-        Material Roofing(RoofStyle style, Color tint, float width, float depth) =>
-            kit.Lit(tint, 0f, 0.2f, skins.Roof(style), new Vector2(Quarter(width / BuildingSkins.RoofTile), Quarter(depth / BuildingSkins.RoofTile)));
-
-        /// <summary>Tar and gravel for a flat roof.</summary>
-        Material FlatRoof(float width, float depth) => Roofing(RoofStyle.Gravel, new Color(0.55f, 0.55f, 0.57f), width, depth);
-
         void OnDestroy()
         {
             skins?.Dispose();
@@ -653,12 +498,6 @@ namespace Monopoly.Game
         /// <summary>Materials and meshes this city made outside the kit's cache, destroyed with it.</summary>
         readonly List<Material> extraMaterials = new List<Material>();
         readonly List<Mesh> extraMeshes = new List<Mesh>();
-
-        /// <summary>A plain brick wall (the Bricks086 photo, about 0.7 x 0.35 units per copy) for a face <paramref name="width"/> by <paramref name="height"/>.</summary>
-        Material Bricks(float width, float height) =>
-            skins.BrickPhoto != null
-                ? kit.Lit(Color.white, 0f, 0.2f, skins.BrickPhoto, new Vector2(Quarter(width / 0.7f), Quarter(height / 0.35f)))
-                : kit.Facade(Color.white, width, height, skins.Wall(WallStyle.Brick, false));
 
         /// <summary>
         /// The window texture for every facade: Resources/Art/Buildings/facade if present (one window bay per tile,

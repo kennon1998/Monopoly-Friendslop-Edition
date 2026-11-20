@@ -75,9 +75,6 @@ namespace Monopoly.Game
             if (volume != null) volume.weight = on ? 1f : 0f;
         }
 
-        /// <summary>True while a <see cref="Cinematic"/> is flying.</summary>
-        public bool InCinematic => mode == Mode.Cinematic;
-
         /// <summary>
         /// Flies a smooth path through the given eye and look-at points over <paramref name="duration"/> seconds,
         /// starting from wherever the camera is, then holds the last view and calls <paramref name="done"/>.

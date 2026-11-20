@@ -56,13 +56,10 @@ namespace Monopoly.Game
                     var p = new Vector3(Mathf.Lerp(-hx, hx, u), 0.012f, Mathf.Lerp(z0, z1, v));
                     if (Mathf.Abs(p.x) < bx && p.z > z0 + 0.06f && p.z < bx) continue;
                     var tilt = Quaternion.Euler(Hash01(seed, n + 9) * 30f - 15f, u * 360f, 0f);
-                    if (!Fx(b, "GrassTuft", Matrix4x4.TRS(new Vector3(p.x, 0f, p.z), tilt, Vector3.one), castShadows: false))
-                        b.Box(shrub2Mat, p, new Vector3(0.006f, 0.024f, 0.006f), tilt, false);
+                    Fx(b, "GrassTuft", Matrix4x4.TRS(new Vector3(p.x, 0f, p.z), tilt, Vector3.one), castShadows: false);
                 }
-                if (!Fx(b, "Bush", Matrix4x4.Translate(new Vector3(-hx + 0.04f, 0f, z1 - 0.04f))))
-                    b.Ball(shrubMat, new Vector3(-hx + 0.04f, 0.02f, z1 - 0.04f), new Vector3(0.06f, 0.04f, 0.05f));
-                if (room && !Fx(b, "Bush", Matrix4x4.TRS(new Vector3(hx - 0.05f, 0f, z0 + 0.05f), Quaternion.Euler(0f, 140f, 0f), Vector3.one * 0.82f), castShadows: false))
-                    b.Ball(shrub2Mat, new Vector3(hx - 0.05f, 0.016f, z0 + 0.05f), new Vector3(0.05f, 0.032f, 0.045f), false);
+                Fx(b, "Bush", Matrix4x4.Translate(new Vector3(-hx + 0.04f, 0f, z1 - 0.04f)));
+                if (room) Fx(b, "Bush", Matrix4x4.TRS(new Vector3(hx - 0.05f, 0f, z0 + 0.05f), Quaternion.Euler(0f, 140f, 0f), Vector3.one * 0.82f), castShadows: false);
                 Bake(b, holder);
                 return;
             }
@@ -70,10 +67,8 @@ namespace Monopoly.Game
             // Owned: clipped shrubs at the front corners, a low hedge (or a white picket fence) along the back,
             // and stepping stones up to the door.
             foreach (float s in new[] { -1f, 1f })
-                if (!Fx(b, "Shrub", Matrix4x4.Translate(new Vector3(s * (hx - 0.035f), 0f, z0 + 0.035f))))
-                    b.Ball(shrubMat, new Vector3(s * (hx - 0.035f), 0.028f, z0 + 0.035f), new Vector3(0.055f, 0.05f, 0.055f));
-            if (room && !FxRun(b, Hash01(seed, 7) < 0.35f ? "PicketFence" : "Hedge", new Vector3(-hx + 0.01f, 0f, z1 - 0.02f), new Vector3(hx - 0.01f, 0f, z1 - 0.02f), 0.1f))
-                b.Box(hedgeMat, new Vector3(0f, 0.018f, z1 - 0.02f), new Vector3(hx * 2f - 0.02f, 0.036f, 0.03f));
+                Fx(b, "Shrub", Matrix4x4.Translate(new Vector3(s * (hx - 0.035f), 0f, z0 + 0.035f)));
+            if (room) FxRun(b, Hash01(seed, 7) < 0.35f ? "PicketFence" : "Hedge", new Vector3(-hx + 0.01f, 0f, z1 - 0.02f), new Vector3(hx - 0.01f, 0f, z1 - 0.02f), 0.1f);
             // The path (or the hotel's carpet) runs up to the model's steps or door, stopping just short of them.
             float door = (DoorFronts.TryGetValue(index, out float f) ? f : -bx) - 0.008f;
             if (garden && level < 5 && door - z0 > 0.045f)
@@ -102,8 +97,7 @@ namespace Monopoly.Game
                         var p = room ? new Vector3(x + (n % 2 == 0 ? -1f : 1f) * margin * 0.18f, 0.012f, zc + t * len)
                                      : new Vector3(t * len, 0.012f, zc + (n % 2 == 0 ? -0.008f : 0.008f));
                         var petals = flowerMats[(flower + n % 2) % flowerMats.Length];
-                        if (!Fx(b, "Flower", Matrix4x4.TRS(new Vector3(p.x, 0f, p.z), Quaternion.Euler(0f, n * 47f, 0f), Vector3.one), petals.color, false))
-                            b.Ball(petals, p, Vector3.one * 0.02f, false);
+                        Fx(b, "Flower", Matrix4x4.TRS(new Vector3(p.x, 0f, p.z), Quaternion.Euler(0f, n * 47f, 0f), Vector3.one), petals.color, false);
                     }
                 }
             }
@@ -123,18 +117,11 @@ namespace Monopoly.Game
                 {
                     var p = new Vector3(s * Mathf.Min(bx * 0.55f, hx - 0.06f), 0f, z0 + 0.03f);
                     var gold = level == 5 ? kit.Lit(new Color(0.95f, 0.78f, 0.3f), 0.8f, 0.6f) : darkGreenMat;
-                    if (!Fx(b, "Lamp", Matrix4x4.Translate(p), gold.color, false))
-                    {
-                        b.Cylinder(gold, p, 0.01f, 0.11f, false);
-                        b.Ball(lampGlobeMat, p + Vector3.up * 0.118f, Vector3.one * 0.022f, false);
-                    }
+                    Fx(b, "Lamp", Matrix4x4.Translate(p), gold.color, false);
                     if (room)
                     {
                         var topiary = new Vector3(s * sx, 0f, z0 + 0.09f);
-                        if (Fx(b, "Topiary", Matrix4x4.Translate(topiary))) continue;
-                        b.Box(copingMat, topiary + Vector3.up * 0.012f, new Vector3(0.04f, 0.024f, 0.04f));
-                        b.Cylinder(woodMat, topiary + Vector3.up * 0.024f, 0.005f, 0.03f, false);
-                        b.Ball(hedgeMat, topiary + Vector3.up * 0.065f, Vector3.one * 0.04f);
+                        Fx(b, "Topiary", Matrix4x4.Translate(topiary));
                     }
                 }
             }
@@ -144,8 +131,7 @@ namespace Monopoly.Game
                 foreach (float s in new[] { -1f, 1f })
                 {
                     float x = s * (hx - 0.012f), zc = (z0 + z1) / 2f + 0.05f, half = (z1 - z0) * 0.35f;
-                    if (!FxRun(b, "HedgeTall", new Vector3(x, 0f, zc - half), new Vector3(x, 0f, zc + half), 0.1f))
-                        b.Box(hedgeMat, new Vector3(x, 0.03f, zc), new Vector3(0.022f, 0.06f, half * 2f));
+                    FxRun(b, "HedgeTall", new Vector3(x, 0f, zc - half), new Vector3(x, 0f, zc + half), 0.1f);
                 }
             }
             if (level == 5 && !mortgaged)
@@ -161,7 +147,7 @@ namespace Monopoly.Game
                 foreach (float s in new[] { -1f, 1f })
                 {
                     var foot = new Vector3(s * (hx - 0.02f), 0f, z0 + 0.02f);
-                    if (!Fx(b, "Flagpole", Matrix4x4.Translate(foot), castShadows: false)) b.Cylinder(lampGlobeMat, foot, 0.008f, 0.3f, false);
+                    Fx(b, "Flagpole", Matrix4x4.Translate(foot), castShadows: false);
                     var pivot = new GameObject("Flag").transform;
                     pivot.SetParent(holder, false);
                     pivot.localPosition = foot + Vector3.up * 0.28f;
@@ -195,11 +181,7 @@ namespace Monopoly.Game
             plaque.localPosition = new Vector3(0f, -(LotTop - WalkTop) / 2f + 0.012f, front - 0.012f);
             var color = BoardView.PlayerColors[owner];
             // A brass frame round a panel in the owner's color.
-            if (library.Spawn(LotFx, "PlaqueFrame", plaque, accent: color) == null)
-            {
-                kit.Box(plaque, kit.Lit(Color.Lerp(color, Color.black, 0.35f), 0.2f, 0.5f), Vector3.zero, new Vector3(0.2f, 0.07f, 0.012f));
-                kit.Box(plaque, kit.Lit(color, 0f, 0.45f), new Vector3(0f, 0f, -0.0035f), new Vector3(0.19f, 0.06f, 0.006f));
-            }
+            library.Spawn(LotFx, "PlaqueFrame", plaque, accent: color);
             var disc = kit.Primitive(PrimitiveType.Cylinder, white, plaque);
             disc.transform.localPosition = new Vector3(0f, 0f, -0.0075f);
             disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -229,7 +211,7 @@ namespace Monopoly.Game
         /// <summary>Each LotFx piece's meshes, materials and offsets, extracted once so repeated pieces can be batched.</summary>
         readonly Dictionary<string, List<(Mesh mesh, Material[] materials, Matrix4x4 local)>> fxParts = new Dictionary<string, List<(Mesh, Material[], Matrix4x4)>>();
 
-        /// <summary>The parts of LotFx model <paramref name="group"/>, or null when the model isn't there.</summary>
+        /// <summary>The parts of LotFx model <paramref name="group"/>.</summary>
         List<(Mesh mesh, Material[] materials, Matrix4x4 local)> FxParts(string group, Color? accent = null)
         {
             string key = accent.HasValue ? group + "#" + ColorUtility.ToHtmlStringRGBA(accent.Value) : group;
@@ -238,42 +220,35 @@ namespace Monopoly.Game
             var stash = new GameObject("LotFx Stash");
             stash.SetActive(false);
             var copy = library.Spawn(LotFx, group, stash.transform, accent: accent);
-            if (copy != null)
-            {
-                parts = new List<(Mesh, Material[], Matrix4x4)>();
-                foreach (var f in copy.GetComponentsInChildren<MeshFilter>(true))
-                    if (f.sharedMesh != null)
-                        parts.Add((f.sharedMesh, f.GetComponent<Renderer>().sharedMaterials, stash.transform.worldToLocalMatrix * f.transform.localToWorldMatrix));
-            }
+            parts = new List<(Mesh, Material[], Matrix4x4)>();
+            foreach (var f in copy.GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh != null)
+                    parts.Add((f.sharedMesh, f.GetComponent<Renderer>().sharedMaterials, stash.transform.worldToLocalMatrix * f.transform.localToWorldMatrix));
             Destroy(stash);
             return fxParts[key] = parts;
         }
 
-        /// <summary>Adds LotFx piece <paramref name="group"/> to a batch at <paramref name="m"/>; false when the model is missing.</summary>
-        bool Fx(Batcher b, string group, Matrix4x4 m, Color? accent = null, bool castShadows = true)
+        /// <summary>Adds LotFx piece <paramref name="group"/> to a batch at <paramref name="m"/>.</summary>
+        void Fx(Batcher b, string group, Matrix4x4 m, Color? accent = null, bool castShadows = true)
         {
-            var parts = FxParts(group, accent);
-            if (parts == null) return false;
-            foreach (var (mesh, materials, local) in parts)
+            foreach (var (mesh, materials, local) in FxParts(group, accent))
                 for (int i = 0; i < materials.Length && i < mesh.subMeshCount; i++)
                     b.Add(mesh, materials[i], m * local, castShadows, i);
-            return true;
         }
 
         /// <summary>
         /// Repeats a piece modeled <paramref name="module"/> long along +X from <paramref name="from"/> to
-        /// <paramref name="to"/> (level), stretched a little so whole pieces fit; false when the model is missing.
+        /// <paramref name="to"/> (level), stretched a little so whole pieces fit.
         /// </summary>
-        bool FxRun(Batcher b, string group, Vector3 from, Vector3 to, float module, bool castShadows = true)
+        void FxRun(Batcher b, string group, Vector3 from, Vector3 to, float module, bool castShadows = true)
         {
             var d = to - from;
             float len = d.magnitude;
-            if (len < 0.001f || FxParts(group) == null) return false;
+            if (len < 0.001f) return;
             int n = Mathf.Max(1, Mathf.RoundToInt(len / module));
             var turn = Quaternion.Euler(0f, Mathf.Atan2(-d.z, d.x) * Mathf.Rad2Deg, 0f);
             var stretch = new Vector3(len / n / module, 1f, 1f);
             for (int i = 0; i < n; i++) Fx(b, group, Matrix4x4.TRS(from + d * ((float)i / n), turn, stretch), null, castShadows);
-            return true;
         }
 
         /// <summary>

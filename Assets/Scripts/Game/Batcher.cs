@@ -10,7 +10,7 @@ namespace Monopoly.Game
     /// </summary>
     public sealed class Batcher
     {
-        static Mesh cube, cylinder, sphere, quad;
+        static Mesh cube, cylinder, sphere;
 
         /// <summary>Everything added with one material, and whether that material's mesh casts shadows.</summary>
         sealed class Group
@@ -38,7 +38,6 @@ namespace Monopoly.Game
             cube = Builtin(PrimitiveType.Cube);
             cylinder = Builtin(PrimitiveType.Cylinder);
             sphere = Builtin(PrimitiveType.Sphere);
-            quad = Builtin(PrimitiveType.Quad);
         }
 
         public Batcher() => EnsureMeshes();
@@ -64,10 +63,6 @@ namespace Monopoly.Game
 
         public void Ball(Material m, Vector3 center, Vector3 size, bool castShadows = true) =>
             Add(sphere, m, Matrix4x4.TRS(center, Quaternion.identity, size), castShadows);
-
-        /// <summary>A flat quad lying face up.</summary>
-        public void Ground(Material m, Vector3 center, Vector2 size, float yaw = 0f) =>
-            Add(quad, m, Matrix4x4.TRS(center, Quaternion.Euler(90f, yaw, 0f), new Vector3(size.x, size.y, 1f)), false);
 
         /// <summary>Bakes everything added so far under <paramref name="parent"/>; the meshes go into <paramref name="owned"/> to destroy later.</summary>
         public void Bake(Transform parent, string name, List<Mesh> owned)

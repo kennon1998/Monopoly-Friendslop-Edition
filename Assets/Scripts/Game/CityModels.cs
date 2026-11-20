@@ -61,15 +61,20 @@ namespace Monopoly.Game
 
         /// <summary>
         /// A copy of model <paramref name="group"/> from <paramref name="file"/>, placed at the origin of
-        /// <paramref name="parent"/>, or null when the model isn't there. <paramref name="tone"/> changes every color;
-        /// <paramref name="accent"/> replaces the "paint" color (a car's body).
+        /// <paramref name="parent"/>. <paramref name="tone"/> changes every color; <paramref name="accent"/> replaces
+        /// the "paint" color (a car's body). A missing model logs an error and gives an empty object.
         /// </summary>
         public GameObject Spawn(string file, string group, Transform parent, Func<Color, Color> tone = null, Color? accent = null)
         {
             if (!files.TryGetValue(file, out var prefab)) files[file] = prefab = Resources.Load<GameObject>(Folder + file);
-            if (prefab == null) return null;
-            var source = prefab.transform.Find(group);
-            if (source == null) return null;
+            var source = prefab != null ? prefab.transform.Find(group) : null;
+            if (source == null)
+            {
+                Debug.LogError($"City model {file}/{group} is missing (Tools~/Blender exports it).");
+                var empty = new GameObject(group);
+                empty.transform.SetParent(parent, false);
+                return empty;
+            }
 
             var copy = UnityEngine.Object.Instantiate(source.gameObject, parent, false);
             copy.name = group;

@@ -27,7 +27,7 @@ namespace Monopoly.Game
         readonly List<Mesh> meshes = new List<Mesh>();
         int players;
 
-        /// <summary>The city's Blender models (Colosseum.fbx), or null to build the colosseum from boxes.</summary>
+        /// <summary>The city's Blender models (Colosseum.fbx).</summary>
         readonly CityModels library;
 
         public Arena(ModelKit modelKit, Transform parent, int playerCount, CityModels models)
@@ -64,23 +64,7 @@ namespace Monopoly.Game
             var holder = new GameObject("Colosseum (far)").transform;
             holder.SetParent(root, false);
             holder.position = Center;
-            if (library != null && library.Spawn("Colosseum", "ColosseumFar", holder) != null) return;
-            var b = new Batcher();
-            var marble = kit.Lit(new Color(0.95f, 0.93f, 0.88f), 0f, 0.35f);
-            var shade = kit.Lit(new Color(0.82f, 0.79f, 0.73f), 0f, 0.25f);
-            b.Cylinder(shade, Center, (OuterRadius + 0.6f) * 2f, FloorY);
-            b.Cylinder(kit.Lit(new Color(0.34f, 0.62f, 0.26f), 0f, 0.1f), Center, FloorRadius * 2f, FloorY + 0.4f);
-            const int bays = 18;
-            for (int i = 0; i < bays; i++)
-            {
-                var dir = Quaternion.Euler(0f, (i + 0.5f) * 360f / bays, 0f) * Vector3.forward;
-                float width = 2f * Mathf.PI * OuterRadius / bays * 1.04f;
-                var rot = Quaternion.LookRotation(dir);
-                b.Box(marble, Center + dir * OuterRadius + Vector3.up * ((FloorY + WallTop) / 2f), new Vector3(width, WallTop - FloorY, 0.3f), rot);
-                b.Box(shade, Center + dir * (OuterRadius + 0.16f) + Vector3.up * (FloorY + 0.45f), new Vector3(width * 0.55f, 0.32f, 0.03f), rot, false);
-                b.Box(shade, Center + dir * (OuterRadius + 0.16f) + Vector3.up * (FloorY + 0.93f), new Vector3(width * 0.55f, 0.32f, 0.03f), rot, false);
-            }
-            b.Bake(root, "Colosseum (far)", meshes);
+            library.Spawn("Colosseum", "ColosseumFar", holder);
         }
 
         /// <summary>Where player <paramref name="slot"/>'s piece stands: on top of its pedestal.</summary>
@@ -110,19 +94,15 @@ namespace Monopoly.Game
             var b = new Batcher();
             var marble = kit.Lit(new Color(0.95f, 0.93f, 0.88f), 0f, 0.35f);
             var shade = kit.Lit(new Color(0.82f, 0.79f, 0.73f), 0f, 0.25f);
-            var seat = kit.Lit(new Color(0.88f, 0.84f, 0.76f), 0f, 0.2f);
             var gold = kit.Lit(new Color(1f, 0.8f, 0.28f), 0.85f, 0.7f);
             var lawn = kit.Lit(new Color(0.34f, 0.62f, 0.26f), 0f, 0.1f);
-            var sand = kit.Lit(new Color(0.92f, 0.82f, 0.6f), 0f, 0.05f);
-            var terracotta = kit.Lit(new Color(0.72f, 0.36f, 0.22f), 0f, 0.3f);
             var c = Center;
 
-            // The architecture: the Blender model (Art/CityModels/Colosseum) or, without it, the same plan in boxes.
+            // The architecture: the Blender model (Art/CityModels/Colosseum).
             var holder = new GameObject("Architecture").transform;
             holder.SetParent(root, false);
             holder.position = c;
-            if (library == null || library.Spawn("Colosseum", "Colosseum", holder) == null)
-                Architecture(b, marble, shade, seat, gold, sand, terracotta);
+            library.Spawn("Colosseum", "Colosseum", holder);
             // The lawn and its gold $ inlay, inside the sand ring.
             b.Cylinder(lawn, c, FloorRadius * 1.45f, FloorY + 0.006f);
             Mosaic(gold, c + Vector3.up * (FloorY + 0.007f));
@@ -190,88 +170,6 @@ namespace Monopoly.Game
             b.Bake(root, "Colosseum", meshes);
         }
 
-        /// <summary>The colosseum in boxes, used when the Blender model is missing.</summary>
-        void Architecture(Batcher b, Material marble, Material shade, Material seat, Material gold, Material sand, Material terracotta)
-        {
-            var c = Center;
-            // Stepped podium: three rounded steps up to the floor.
-            for (int s = 0; s < 3; s++)
-                b.Cylinder(s % 2 == 0 ? marble : shade, c, (OuterRadius + 0.6f - s * 0.2f) * 2f, FloorY - s * 0.1f);
-            // Floor: a sand ring.
-            b.Cylinder(sand, c, FloorRadius * 2f, FloorY + 0.002f);
-            // A low marble kerb round the floor.
-            Ring(b, marble, FloorRadius + 0.05f, FloorY, 0.12f, 0.1f, 40);
-
-            // Three tiers of seats rising toward the outer wall, with stairs every eighth of the way round.
-            for (int t = 0; t < 3; t++)
-            {
-                float r = FloorRadius + 0.35f + t * 0.4f;
-                float top = FloorY + 0.22f + t * 0.24f;
-                Ring(b, t % 2 == 0 ? seat : shade, r, 0f, 0.42f, top, 48);
-                Ring(b, marble, r - 0.19f, top, 0.06f, 0.025f, 48);
-            }
-            for (int s = 0; s < 8; s++)
-            {
-                var dir = Quaternion.Euler(0f, s * 45f + 22.5f, 0f) * Vector3.forward;
-                for (int t = 0; t < 6; t++)
-                {
-                    float r = FloorRadius + 0.2f + t * 0.2f;
-                    b.Box(marble, c + dir * r + Vector3.up * (FloorY + 0.05f + t * 0.12f), new Vector3(0.22f, 0.1f, 0.2f), Quaternion.LookRotation(dir));
-                }
-            }
-
-            // The outer wall: two storeys of arcades (columns with a beam above each storey), a solid attic on top.
-            const int bays = 36;
-            float wallR = OuterRadius;
-            for (int i = 0; i < bays; i++)
-            {
-                var dir = Quaternion.Euler(0f, i * 360f / bays, 0f) * Vector3.forward;
-                for (int storey = 0; storey < 2; storey++)
-                {
-                    float y0 = FloorY + storey * 0.48f, h = 0.4f;
-                    var foot = c + dir * wallR + Vector3.up * y0;
-                    b.Cylinder(marble, foot, 0.075f, h);
-                    b.Box(shade, foot + Vector3.up * 0.02f, new Vector3(0.11f, 0.04f, 0.11f), Quaternion.LookRotation(dir));
-                    b.Box(shade, foot + Vector3.up * (h - 0.015f), new Vector3(0.12f, 0.03f, 0.12f), Quaternion.LookRotation(dir));
-                    // An inner pier behind each column so the arcade has depth and the seats have a back.
-                    b.Box(seat, c + dir * (wallR - 0.22f) + Vector3.up * (y0 + h / 2f), new Vector3(0.12f, h, 0.18f), Quaternion.LookRotation(dir));
-                }
-            }
-            Ring(b, marble, wallR - 0.1f, FloorY + 0.4f, 0.36f, 0.08f, bays);
-            Ring(b, marble, wallR - 0.1f, FloorY + 0.88f, 0.36f, 0.08f, bays);
-            Ring(b, shade, wallR - 0.1f, FloorY + 0.96f, 0.3f, WallTop - FloorY - 0.96f, bays);
-            Ring(b, marble, wallR - 0.08f, WallTop, 0.4f, 0.05f, bays);
-            // A terracotta frieze band on the attic, with gold studs.
-            Ring(b, terracotta, wallR + 0.065f, FloorY + 1.1f, 0.02f, 0.12f, bays);
-            for (int i = 0; i < bays; i++)
-            {
-                var dir = Quaternion.Euler(0f, (i + 0.5f) * 360f / bays, 0f) * Vector3.forward;
-                b.Ball(gold, c + dir * (wallR + 0.08f) + Vector3.up * (FloorY + 1.16f), Vector3.one * 0.045f, false);
-            }
-
-            // Grand entrance on the south (toward the board): a pediment over two big columns.
-            var south = c + Vector3.back * (wallR + 0.35f);
-            foreach (float x in new[] { -0.35f, 0.35f })
-            {
-                b.Cylinder(marble, south + new Vector3(x, 0f, 0f), 0.14f, 1.1f);
-                b.Box(shade, south + new Vector3(x, 1.1f, 0f), new Vector3(0.2f, 0.05f, 0.2f));
-            }
-            b.Box(marble, south + Vector3.up * 1.17f, new Vector3(1.05f, 0.1f, 0.3f));
-            b.Add(Pediment(), marble, Matrix4x4.TRS(south + Vector3.up * 1.22f, Quaternion.identity, new Vector3(1.1f, 0.28f, 0.3f)));
-            b.Box(gold, south + new Vector3(0f, 1.3f, -0.155f), new Vector3(0.12f, 0.12f, 0.01f));
-        }
-
-        /// <summary>A ring of boxes round the arena's middle (radius r, from height y, thickness and height given).</summary>
-        void Ring(Batcher b, Material m, float r, float y, float thickness, float height, int segments)
-        {
-            float width = 2f * Mathf.PI * r / segments * 1.04f;
-            for (int i = 0; i < segments; i++)
-            {
-                var dir = Quaternion.Euler(0f, (i + 0.5f) * 360f / segments, 0f) * Vector3.forward;
-                b.Box(m, Center + dir * r + Vector3.up * (y + height / 2f), new Vector3(width, height, thickness), Quaternion.LookRotation(dir));
-            }
-        }
-
         /// <summary>A big gold $ laid into the lawn inside a gold ring, the way the reference arena has its logo.</summary>
         void Mosaic(Material gold, Vector3 at)
         {
@@ -297,28 +195,6 @@ namespace Monopoly.Game
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
             label.color = new Color(1f, 0.82f, 0.25f);
-        }
-
-        static Mesh pediment;
-
-        /// <summary>A triangular prism 1 unit wide, 1 tall and 1 deep, base on y = 0 (the gable over the entrance).</summary>
-        static Mesh Pediment()
-        {
-            if (pediment != null) return pediment;
-            var v = new[]
-            {
-                new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, -0.5f), new Vector3(0f, 1f, -0.5f),
-                new Vector3(-0.5f, 0f, 0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(0f, 1f, 0.5f),
-            };
-            pediment = new Mesh { name = "Pediment", hideFlags = HideFlags.HideAndDontSave };
-            pediment.vertices = new[] { v[0], v[2], v[1], v[3], v[4], v[5], v[0], v[3], v[5], v[0], v[5], v[2], v[1], v[2], v[5], v[1], v[5], v[4] };
-            var tris = new int[18];
-            for (int i = 0; i < 18; i++) tris[i] = i;
-            pediment.triangles = tris;
-            pediment.uv = new Vector2[18];
-            pediment.RecalculateNormals();
-            pediment.RecalculateBounds();
-            return pediment;
         }
 
         /// <summary>Flames flicker and pennants flutter; call every frame.</summary>

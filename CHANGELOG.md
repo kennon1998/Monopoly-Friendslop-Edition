@@ -2,6 +2,20 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-11-20: Code cleanup: dead fallbacks and duplicates removed
+
+No change to how the game looks or plays.
+
+### Removed
+- **The primitive stand-ins for the city's Blender models** (about 1,700 lines). Every building, prop, vehicle, tree and the colosseum had box-and-cylinder code that only ran if its model file was missing, and every model is in the project, so none of it ever ran. That covers the 22 property buildings, towers, landmark, stations, utilities, fountains, the museum, the jail cell, towers and fences, the Ferris wheel, train, boats, palms, blimp, cars, sale signs, mortgage banners, scaffolds, crane, crates, garden pieces and the procedural tree and palm generator. A missing model now logs an error naming it instead of quietly drawing boxes.
+- Materials, helpers and a few members that only those stand-ins used.
+
+### Changed
+- **The settings rows** (graphics, sound, gameplay) were written out twice, once for the main menu and once for the in-game menu; both screens now draw the same shared rows. The main menu's first heading now reads Graphics, like the in-game menu, and its rows are a couple of pixels tighter.
+
+### Checked
+- A headless Unity build of the board, city, arena, every lot at every level (for sale, houses, hotels, mortgaged) and the jail logs no errors, and gives the same scene as before (renderers, vertices, materials and objects all match).
+
 ## 2026-11-19: Jail cell key in Explore City
 
 ### Added

@@ -23,12 +23,6 @@ namespace Monopoly.Game
             airliner = new GameObject("Airliner").transform;
             airliner.SetParent(root, false);
             var model = library.Spawn("Vehicles", "Airliner", airliner);
-            if (model == null)
-            {
-                Destroy(airliner.gameObject);
-                airliner = null;
-                return;
-            }
             airliner.localScale = Vector3.one * 1.15f;
             navLights = Parts(model, "_LightL", "_LightR");
             strobes = Parts(model, "_Strobe");
@@ -104,12 +98,6 @@ namespace Monopoly.Game
             heli = new GameObject("Helicopter").transform;
             heli.SetParent(root, false);
             var model = library.Spawn("Vehicles", "Helicopter", heli);
-            if (model == null)
-            {
-                Destroy(heli.gameObject);
-                heli = null;
-                return;
-            }
             heli.localScale = Vector3.one * 1.2f;
             heliLights = Parts(model, "_Lights");
             heliRotor = new GameObject("Rotor").transform;
